@@ -1,4 +1,4 @@
-/* Focus Board - Bottom Navigation, Direct Share, Permanent XP, Global XP Rank & Smart AI Guru */
+/* Focus Board - Bottom Navigation (4 Tabs), Profile/More, Share, Permanent XP, Global XP Rank & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -89,17 +89,89 @@
       badge.onclick = function () {
         openXpLeaderboard();
       };
-      var editBtn = bar.querySelector("button");
-      if (editBtn) {
-        bar.insertBefore(badge, editBtn);
-      } else {
-        bar.appendChild(badge);
-      }
+      bar.appendChild(badge);
     }
     var xp = getTotalXP();
     badge.textContent = "⚡ " + xp + " XP 🏆";
     badge.title = "XP Leaderboard dekhein (" + getLevelInfo(xp) + ")";
   }
+
+  function ensureMoreProfileScreen() {
+    var sc = document.getElementById("moreProfileScreen");
+    if (sc) return sc;
+    var container = document.querySelector(".app-container");
+    if (!container) return null;
+    sc = document.createElement("div");
+    sc.id = "moreProfileScreen";
+    sc.className = "hidden";
+    sc.innerHTML =
+      '<h2 style="margin-bottom:10px;">⋮ Profile &amp; Options</h2>' +
+      '<div id="moreXpCard" class="xp-my-rank-card"></div>' +
+      '<div class="card">' +
+      '<h3 style="margin-bottom:8px;">✏️ Edit Profile</h3>' +
+      '<input type="text" id="moreStudentName" placeholder="Apna Naam likhein" />' +
+      '<input type="text" id="moreStudentClass" placeholder="Class (jaise: 12th Arts)" />' +
+      '<button class="primary-btn" onclick="saveProfileFromMore()">Save Profile</button>' +
+      '<p id="moreProfileMsg" style="font-size:12px;color:#4ade80;margin-top:6px;"></p>' +
+      "</div>" +
+      '<div class="study-card-list" style="margin-top:10px;">' +
+      '<button class="study-sub-card" onclick="openXpLeaderboard()"><div class="study-sub-left"><span class="study-sub-ico">🏆</span><div><span class="study-sub-title">XP Leaderboard</span><span class="study-sub-meta">Apni Global XP Rank dekhein</span></div></div><span>→</span></button>' +
+      '<button class="study-sub-card" onclick="openPerformance()"><div class="study-sub-left"><span class="study-sub-ico">📊</span><div><span class="study-sub-title">My Performance</span><span class="study-sub-meta">Sahi, Galat aur Accuracy dekhein</span></div></div><span>→</span></button>' +
+      '<button class="study-sub-card" onclick="shareApp()"><div class="study-sub-left"><span class="study-sub-ico">📤</span><div><span class="study-sub-title">Share App</span><span class="study-sub-meta">Doston ko Focus Board bhejein</span></div></div><span>→</span></button>' +
+      "</div>";
+    container.appendChild(sc);
+    return sc;
+  }
+
+  function populateMoreProfile() {
+    ensureMoreProfileScreen();
+    var prof = getStudentProfile();
+    var xp = getTotalXP();
+    var nInp = document.getElementById("moreStudentName");
+    var cInp = document.getElementById("moreStudentClass");
+    var msg = document.getElementById("moreProfileMsg");
+    var card = document.getElementById("moreXpCard");
+    if (nInp) nInp.value = prof.name === "Guest Student" ? "" : prof.name;
+    if (cInp) cInp.value = prof.cls || "12th Arts";
+    if (msg) msg.textContent = "";
+    if (card) {
+      card.innerHTML =
+        '<div><strong style="font-size:15px;color:#f8fafc;">' +
+        escapeHtml(prof.name || "Guest Student") +
+        '</strong><br><span style="font-size:12px;color:#cbd5e1;">' +
+        escapeHtml(prof.cls || "12th Arts") +
+        " • " +
+        getLevelInfo(xp) +
+        '</span></div><div class="xp-my-rank-num" style="font-size:18px;">⚡ ' +
+        xp +
+        " XP</div>";
+    }
+  }
+
+  window.saveProfileFromMore = function () {
+    var nInp = document.getElementById("moreStudentName");
+    var cInp = document.getElementById("moreStudentClass");
+    var name = nInp ? nInp.value.trim() : "";
+    var cls = cInp ? cInp.value.trim() : "12th Arts";
+    if (!name) {
+      alert("Kripya apna naam likhein!");
+      return;
+    }
+    var homeN = document.getElementById("studentName");
+    var homeC = document.getElementById("studentClass");
+    if (homeN) homeN.value = name;
+    if (homeC) homeC.value = cls;
+    if (typeof window.saveProfile === "function") {
+      window.saveProfile();
+    } else {
+      try {
+        localStorage.setItem("studentProfile", JSON.stringify({ name: name, cls: cls }));
+      } catch (e) {}
+    }
+    populateMoreProfile();
+    var msg = document.getElementById("moreProfileMsg");
+    if (msg) msg.textContent = "✓ Profile save ho gaya!";
+  };
 
   function ensureXpScreen() {
     var sc = document.getElementById("xpLeaderboardScreen");
@@ -283,7 +355,8 @@
     var btns = {
       study: document.getElementById("navBtnStudy"),
       home: document.getElementById("navBtnHome"),
-      ai: document.getElementById("navBtnAi")
+      ai: document.getElementById("navBtnAi"),
+      more: document.getElementById("navBtnMore")
     };
     Object.keys(btns).forEach(function (k) {
       if (btns[k]) btns[k].classList.toggle("active", k === tab);
@@ -298,7 +371,7 @@
   var prevHideAll = window.hideAllScreens;
   window.hideAllScreens = function () {
     if (typeof prevHideAll === "function") prevHideAll();
-    ["studyScreen", "aiGuruScreen", "xpLeaderboardScreen"].forEach(function (id) {
+    ["studyScreen", "aiGuruScreen", "xpLeaderboardScreen", "moreProfileScreen"].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.classList.add("hidden");
     });
@@ -326,6 +399,10 @@
       document.getElementById("studyScreen").classList.remove("hidden");
     } else if (tab === "ai") {
       document.getElementById("aiGuruScreen").classList.remove("hidden");
+    } else if (tab === "more") {
+      var sc = ensureMoreProfileScreen();
+      if (sc) sc.classList.remove("hidden");
+      populateMoreProfile();
     } else {
       document.getElementById("homeScreen").classList.remove("hidden");
       renderHomeXP();
