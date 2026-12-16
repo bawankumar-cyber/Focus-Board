@@ -1,4 +1,4 @@
-/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP, Notif Sound & AI Guru */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP, 1-Tap Install, Notif Sound & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -497,6 +497,7 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openPerformance();"><span>📊 My Performance</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openDoubts();"><span>💬 Ask a Doubt</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); shareApp();"><span>📤 Share App</span><span>→</span></button>' +
+      '<button class="drawer-menu-item" onclick="closeSideMenu(); triggerInstallApp();"><span>📲 Install App</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openAppLockModal();"><span>🔒 App Lock (Password)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="toggleNotifSound()"><span id="drawerSoundLabel">🔔 Notification Sound: ON</span><span>🔊</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openLoginModal();"><span>📱 Switch / Login Account</span><span>→</span></button>' +
@@ -724,6 +725,69 @@
       '<div class="pw-quote-from"><span>❤️</span><span>From Focus Board</span></div>';
     home.appendChild(box);
   }
+
+  /* ---------- 1-TAP PWA INSTALL APP BUTTON ---------- */
+  var _deferredInstallPrompt = null;
+
+  function isAppInstalled() {
+    return (
+      (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function showInstallBannerIfNeeded() {
+    if (isAppInstalled() || !_deferredInstallPrompt) return;
+    var home = document.getElementById("homeScreen");
+    if (!home || document.getElementById("fbInstallBanner")) return;
+    var bar = home.querySelector(".profile-bar");
+    var box = document.createElement("div");
+    box.id = "fbInstallBanner";
+    box.style.cssText =
+      "display:flex;align-items:center;justify-content:space-between;gap:10px;" +
+      "background:linear-gradient(135deg,rgba(56,189,248,0.18),rgba(74,222,128,0.15));" +
+      "border:1px solid rgba(56,189,248,0.45);border-radius:14px;padding:10px 12px;margin-bottom:12px;";
+    box.innerHTML =
+      '<div style="font-size:12px;color:#f8fafc;line-height:1.35;"><strong>📲 Focus Board App</strong><br><span style="color:#cbd5e1;">1-Tap mein phone par install karein</span></div>' +
+      '<button type="button" onclick="triggerInstallApp()" style="background:#38bdf8;color:#0f172a;border:none;border-radius:10px;padding:8px 14px;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;">Install</button>';
+    if (bar && bar.nextSibling) {
+      home.insertBefore(box, bar.nextSibling);
+    } else {
+      home.insertBefore(box, home.firstChild);
+    }
+  }
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    _deferredInstallPrompt = e;
+    showInstallBannerIfNeeded();
+  });
+
+  window.addEventListener("appinstalled", function () {
+    _deferredInstallPrompt = null;
+    var b = document.getElementById("fbInstallBanner");
+    if (b) b.remove();
+  });
+
+  window.triggerInstallApp = async function () {
+    if (isAppInstalled()) {
+      alert("✅ Focus Board App aapke phone mein pehle se installed hai!");
+      return;
+    }
+    if (_deferredInstallPrompt) {
+      try {
+        _deferredInstallPrompt.prompt();
+        var res = await _deferredInstallPrompt.userChoice;
+        if (res && res.outcome === "accepted") {
+          _deferredInstallPrompt = null;
+          var b = document.getElementById("fbInstallBanner");
+          if (b) b.remove();
+        }
+        return;
+      } catch (e) {}
+    }
+    alert("📲 App install karne ke liye Chrome browser ke upar-daayein ⋮ (3 dots) menu mein 'Install app' ya 'Add to Home screen' par tap karein.");
+  };
 
   /* ---------- NOTIFICATION SOUND EFFECT (WEB AUDIO CHIME) ---------- */
   var _fbAudioCtx = null;
