@@ -233,6 +233,7 @@
     }
     try {
       localStorage.setItem("focusBoardAppLock", pass);
+      sessionStorage.setItem("focusBoardUnlocked", "1");
     } catch (e) {}
     closeAppLockModal();
     alert("🔒 App Lock lag gaya hai! Agli baar app kholne par yahi password maanga jayega.");
@@ -261,6 +262,7 @@
     }
     try {
       localStorage.setItem("focusBoardAppLock", newVal);
+      sessionStorage.setItem("focusBoardUnlocked", "1");
     } catch (e) {}
     closeAppLockModal();
     alert("✅ App Lock Password badal gaya hai!");
@@ -287,6 +289,9 @@
   function showAppUnlockScreen() {
     var lockedPass = getAppLockPass();
     if (!lockedPass) return;
+    try {
+      if (sessionStorage.getItem("focusBoardUnlocked") === "1") return;
+    } catch (e) {}
     var modal = document.getElementById("appUnlockModal");
     if (!modal) {
       modal = document.createElement("div");
@@ -314,6 +319,9 @@
     var msg = document.getElementById("unlockMsg");
     var val = inp ? inp.value : "";
     if (val === getAppLockPass()) {
+      try {
+        sessionStorage.setItem("focusBoardUnlocked", "1");
+      } catch (e) {}
       var modal = document.getElementById("appUnlockModal");
       if (modal) modal.classList.add("hidden");
     } else {
