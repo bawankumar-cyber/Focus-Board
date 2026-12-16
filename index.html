@@ -1,0 +1,208 @@
+<div class="app-container">
+  <header class="app-header">
+    <div class="header-flex">
+      <div class="brand-row" onclick="secretTap()">
+        <svg class="fb-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Focus Board Logo">
+          <defs>
+            <linearGradient id="fbRing" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#facc15"/>
+              <stop offset="50%" stop-color="#4ade80"/>
+              <stop offset="100%" stop-color="#06b6d4"/>
+            </linearGradient>
+            <linearGradient id="fbMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#3f3f46"/>
+              <stop offset="50%" stop-color="#18181b"/>
+              <stop offset="100%" stop-color="#09090b"/>
+            </linearGradient>
+          </defs>
+          <circle cx="60" cy="60" r="56" fill="#ffffff" stroke="url(#fbRing)" stroke-width="5"/>
+          <text x="60" y="68" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="48" fill="url(#fbMetal)" letter-spacing="-2">FB</text>
+          <path d="M22 86 Q48 68 74 78 T102 74 Q76 88 52 80 T22 86 Z" fill="#f59e0b"/>
+          <path d="M26 91 Q52 78 76 86 T98 83 Q72 93 50 87 T26 91 Z" fill="#18181b"/>
+        </svg>
+        <div class="brand-text">
+          <h1 id="appTitle">Focus Board</h1>
+          <p class="subtitle">Class 12 Arts • Bihar Board</p>
+        </div>
+      </div>
+
+      <button class="bell-btn" onclick="openNotifications()" aria-label="Notifications">
+        🔔<span id="bellBadge" class="bell-badge hidden"></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- HOME SCREEN -->
+  <div id="homeScreen">
+    <div class="profile-bar">
+      <div>
+        <span class="profile-label">Student:</span>
+        <strong id="profileDisplay">Guest Student</strong>
+      </div>
+      <button class="small-btn" onclick="toggleProfileForm()">Edit</button>
+    </div>
+
+    <div id="updateBanner" class="update-banner hidden">
+      <span id="updateText"></span>
+      <button class="small-btn" onclick="dismissUpdate()">OK</button>
+    </div>
+
+    <div id="profileForm" class="card hidden">
+      <input type="text" id="studentName" placeholder="Apna Naam likhein" />
+      <input type="text" id="studentClass" placeholder="Class (jaise: 12th Arts)" />
+      <button class="primary-btn" onclick="saveProfile()">Save Profile</button>
+    </div>
+
+    <p class="section-label">Apna Subject Chunein</p>
+    <div class="subject-grid">
+      <button class="subject-btn hist" onclick="openChapters('History')">
+        <span class="sub-icon">🏛️</span>
+        <span>History</span>
+      </button>
+      <button class="subject-btn geo" onclick="openChapters('Geography')">
+        <span class="sub-icon">🌍</span>
+        <span>Geography</span>
+      </button>
+      <button class="subject-btn pol" onclick="openChapters('Political Science')">
+        <span class="sub-icon">⚖️</span>
+        <span>Political Science</span>
+      </button>
+      <button class="subject-btn hin" onclick="openChapters('Hindi')">
+        <span class="sub-icon">📖</span>
+        <span>Hindi</span>
+      </button>
+    </div>
+
+    <button class="doubt-main-btn" onclick="openDoubts()">💬 Ask a Doubt (Live Forum)</button>
+    <button class="perf-main-btn" onclick="openPerformance()">📊 My Performance</button>
+  </div>
+
+  <!-- CHAPTER SCREEN -->
+  <div id="chapterScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2 id="chapterTitle">Chapters</h2>
+    <div id="chapterList"></div>
+  </div>
+
+  <!-- QUIZ SCREEN -->
+  <div id="quizScreen" class="hidden">
+    <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
+    <div class="quiz-top">
+      <span id="status"></span>
+      <span id="timer">Time: 15s</span>
+    </div>
+    <div class="card quiz-box">
+      <h3 id="question"></h3>
+      <div id="options"></div>
+      <p id="result"></p>
+    </div>
+    <button id="nextBtn" class="primary-btn" onclick="nextQuestion()">Next Question →</button>
+    <button id="restartBtn" class="primary-btn hidden" onclick="restartQuiz()">🔄 Play Again</button>
+    <button id="homeBtn" class="secondary-btn hidden" onclick="goHome()">🏠 Home</button>
+  </div>
+
+  <!-- NOTES SCREEN -->
+  <div id="notesScreen" class="hidden">
+    <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
+    <h2 id="notesTitle">Notes</h2>
+    <div id="notesFeed"></div>
+  </div>
+
+  <!-- DOUBT SCREEN -->
+  <div id="doubtScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>💬 Ask a Doubt</h2>
+    <div class="card">
+      <select id="doubtSubject">
+        <option value="History">History</option>
+        <option value="Geography">Geography</option>
+        <option value="Political Science">Political Science</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <textarea id="doubtInput" rows="3" placeholder="Apna sawal ya doubt yahan likhein..."></textarea>
+      <button class="primary-btn" onclick="postDoubt()">Post Doubt</button>
+    </div>
+    <div id="doubtFeed"></div>
+  </div>
+
+  <!-- PERFORMANCE SCREEN -->
+  <div id="performanceScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>📊 My Performance</h2>
+    <div class="perf-grid">
+      <div class="perf-card total">
+        <span class="perf-num" id="perfSolved">0</span>
+        <span class="perf-label">Total Solved</span>
+      </div>
+      <div class="perf-card right">
+        <span class="perf-num" id="perfCorrect">0</span>
+        <span class="perf-label">Sahi Jawab</span>
+      </div>
+      <div class="perf-card wrong">
+        <span class="perf-num" id="perfWrong">0</span>
+        <span class="perf-label">Galat Jawab</span>
+      </div>
+      <div class="perf-card skip">
+        <span class="perf-num" id="perfSkipped">0</span>
+        <span class="perf-label">Skip Kiye</span>
+      </div>
+    </div>
+    <div class="card" style="text-align:center;">
+      <p style="color:#94a3b8;font-size:13px;">Overall Accuracy</p>
+      <h3 id="perfAccuracy" style="font-size:26px;color:#38bdf8;margin-top:4px;">0%</h3>
+    </div>
+    <button class="danger-btn" onclick="resetPerformance()">🗑️ Reset Performance</button>
+  </div>
+
+  <!-- NOTIFICATIONS SCREEN -->
+  <div id="notifScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>🔔 Live Notifications</h2>
+    <div id="notifFeed"></div>
+  </div>
+
+  <!-- ADMIN SCREEN -->
+  <div id="adminScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>🔐 Admin Panel</h2>
+
+    <div class="card">
+      <h3>Add New Quiz Question</h3>
+      <select id="adminSubject" onchange="updateChapterDropdown('adminSubject', 'adminChapter')">
+        <option value="History">History</option>
+        <option value="Geography">Geography</option>
+        <option value="Political Science">Political Science</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <select id="adminChapter"></select>
+      <input type="text" id="newQ" placeholder="Naya Sawal likhein" />
+      <input type="text" id="opt0" placeholder="Option 1" />
+      <input type="text" id="opt1" placeholder="Option 2" />
+      <input type="text" id="opt2" placeholder="Option 3" />
+      <input type="text" id="opt3" placeholder="Option 4" />
+      <select id="correctOpt">
+        <option value="0">Correct: Option 1</option>
+        <option value="1">Correct: Option 2</option>
+        <option value="2">Correct: Option 3</option>
+        <option value="3">Correct: Option 4</option>
+      </select>
+      <button class="primary-btn" onclick="addQuestionToFirebase()">Save Question</button>
+      <p id="adminMsg"></p>
+    </div>
+
+    <div class="card">
+      <h3>Add Study Note</h3>
+      <select id="noteAdminSubject" onchange="updateChapterDropdown('noteAdminSubject', 'noteChapter')">
+        <option value="History">History</option>
+        <option value="Geography">Geography</option>
+        <option value="Political Science">Political Science</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <select id="noteChapter"></select>
+      <input type="text" id="noteTitle" placeholder="Note Title" />
+      <textarea id="noteContent" rows="4" placeholder="Note ka content likhein..."></textarea>
+      <button class="primary-btn" onclick="addNoteToFirebase()">Save Note</button>
+      <p id="noteMsg"></p>
+    </div>
+  </div>
+</div>
