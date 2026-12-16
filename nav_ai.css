@@ -1,16 +1,29 @@
-/* Bottom Navigation Bar (4 Tabs in 1 Line) + Top-Left PW 3-Line Drawer + Login Modal + Share + Permanent XP */
+/* Bottom Navigation Bar (4 Tabs in 1 Line) + Top-Left PW 3-Line Drawer + Login Modal + Share + Permanent XP + Motivational Footer */
 body {
   padding-bottom: 90px !important;
 }
 .header-left {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  min-width: 0;
+}
+.fb-logo {
+  width: 42px !important;
+  height: 42px !important;
+}
+.brand-text h1 {
+  font-size: 18px !important;
+  white-space: nowrap;
+}
+.brand-text .subtitle {
+  font-size: 11px !important;
+  white-space: nowrap;
 }
 .pw-menu-btn {
   background: transparent;
   border: none;
-  padding: 6px 4px;
+  padding: 6px 2px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -23,20 +36,42 @@ body {
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  flex-shrink: 0;
 }
 .share-btn {
   background: rgba(56, 189, 248, 0.15);
   border: 1px solid rgba(56, 189, 248, 0.35);
   color: #38bdf8;
-  width: 40px;
-  height: 40px;
+  width: 38px;
+  height: 38px;
   border-radius: 12px;
-  font-size: 18px;
+  font-size: 17px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
+}
+.pw-quote-footer {
+  margin-top: 22px;
+  padding: 14px 4px 4px 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+.pw-quote-text {
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: rgba(148, 163, 184, 0.62);
+  letter-spacing: -0.2px;
+}
+.pw-quote-from {
+  margin-top: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: rgba(148, 163, 184, 0.75);
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 .xp-pill {
   background: linear-gradient(135deg, rgba(250, 204, 21, 0.22), rgba(245, 158, 11, 0.18));
