@@ -1,5 +1,28 @@
-/* Focus Board - Bottom Navigation (Study | Home | AI Guru) & Smart AI Guru Search */
+/* Focus Board - Bottom Navigation, Direct Share & Smart AI Guru Search */
 (function () {
+  window.shareApp = async function () {
+    var appUrl = "https://bawankumar-cyber.github.io/Focus-Board/";
+    var shareText = "Class 12th Arts (Bihar Board) ke Quiz, Notes aur AI Guru ke liye Focus Board App kholein:";
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: "Focus Board - Class 12 Arts",
+          text: shareText,
+          url: appUrl
+        });
+        return;
+      } catch (e) {}
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(appUrl);
+        alert("App link copy ho gaya hai! Ab aap WhatsApp par paste karke share kar sakte hain:\n" + appUrl);
+        return;
+      }
+    } catch (e) {}
+    window.open("https://wa.me/?text=" + encodeURIComponent(shareText + " " + appUrl), "_blank");
+  };
+
   function setActiveNav(tab) {
     var btns = {
       study: document.getElementById("navBtnStudy"),
