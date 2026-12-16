@@ -702,10 +702,25 @@
     };
   }
 
+
+  function ensureQuoteFooter() {
+    var home = document.getElementById("homeScreen");
+    if (!home || document.getElementById("pwQuoteFooter")) return;
+    var box = document.createElement("div");
+    box.id = "pwQuoteFooter";
+    box.className = "pw-quote-footer";
+    box.innerHTML =
+      '<div class="pw-quote-text">Padhlo chahe kahi se,<br>Manzil milegi yahi se...</div>' +
+      '<div class="pw-quote-from"><span>❤️</span><span>From Focus Board</span></div>';
+    home.appendChild(box);
+  }
+
   window.addEventListener("DOMContentLoaded", function () {
     renderHomeXP();
+    ensureQuoteFooter();
     checkInitialLogin();
   });
+  ensureQuoteFooter();
   renderHomeXP();
 
   window.shareApp = async function () {
