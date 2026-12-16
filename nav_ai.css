@@ -1,6 +1,24 @@
-/* Bottom Navigation Bar + Study & AI Guru Screens */
+/* Bottom Navigation Bar + Share Button + Study & AI Guru Screens */
 .app-container {
   padding-bottom: 86px !important;
+}
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.share-btn {
+  background: rgba(56, 189, 248, 0.15);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #38bdf8;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
 }
 .bottom-nav {
   position: fixed;
