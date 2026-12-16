@@ -1,4 +1,4 @@
-/* Bottom Navigation Bar (4 Tabs in 1 Line) + Top-Left PW 3-Line Drawer + Share + Permanent XP */
+/* Bottom Navigation Bar (4 Tabs in 1 Line) + Top-Left PW 3-Line Drawer + Login Modal + Share + Permanent XP */
 body {
   padding-bottom: 90px !important;
 }
@@ -51,6 +51,44 @@ body {
 }
 .xp-pill:active {
   transform: scale(0.96);
+}
+/* Login Modal */
+.fb-login-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 23, 0.86);
+  backdrop-filter: blur(8px);
+  z-index: 10001;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.fb-login-card {
+  width: 100%;
+  max-width: 390px;
+  background: #0f172a;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 18px;
+  padding: 20px 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+}
+.fb-login-card h2 {
+  margin: 0 0 6px 0;
+  font-size: 19px;
+  color: #f8fafc;
+}
+.fb-login-card p {
+  margin: 0 0 14px 0;
+  font-size: 12px;
+  color: #94a3b8;
+  line-height: 1.45;
+}
+.fb-login-msg {
+  font-size: 12px;
+  margin-top: 8px;
+  min-height: 16px;
+  color: #38bdf8;
 }
 /* Side Drawer (Top-Left 3-Line Menu) */
 .side-drawer-backdrop {
