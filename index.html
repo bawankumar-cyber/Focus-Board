@@ -409,23 +409,23 @@
       <p id="noteMsg"></p>
     </div>
   </div>
-
-  <!-- BOTTOM NAVIGATION BAR -->
-  <nav id="bottomNav" class="bottom-nav">
-    <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
-      <span class="bnav-ico">📚</span>
-      <span>Study</span>
-    </button>
-    <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
-      <span class="bnav-ico">🏠</span>
-      <span>Home</span>
-    </button>
-    <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
-      <span class="bnav-ico">🤖</span>
-      <span>AI Guru</span>
-    </button>
-  </nav>
 </div>
+
+<!-- BOTTOM NAVIGATION BAR (Outside app-container so it stays pinned to screen bottom) -->
+<nav id="bottomNav" class="bottom-nav">
+  <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
+    <span class="bnav-ico">📚</span>
+    <span>Study</span>
+  </button>
+  <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
+    <span class="bnav-ico">🏠</span>
+    <span>Home</span>
+  </button>
+  <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
+    <span class="bnav-ico">🤖</span>
+    <span>AI Guru</span>
+  </button>
+</nav>
 
 <script src="./script.js"></script>
 <script src="./result.js"></script>
