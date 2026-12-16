@@ -8,6 +8,7 @@
   <meta name="theme-color" content="#0b1120">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./result.css">
+  <link rel="stylesheet" href="./nav_ai.css">
 </head>
 <body>
 <div class="app-container">
@@ -87,6 +88,64 @@
 
     <button class="doubt-main-btn" onclick="openDoubts()">💬 Ask a Doubt (Live Forum)</button>
     <button class="perf-main-btn" onclick="openPerformance()">📊 My Performance</button>
+  </div>
+
+  <!-- STUDY SCREEN -->
+  <div id="studyScreen" class="hidden">
+    <h2 style="margin-bottom:10px;">📚 Study Subjects</h2>
+    <div class="study-card-list">
+      <button class="study-sub-card" onclick="openChapters('History')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">🏛️</span>
+          <div><span class="study-sub-title">History (इतिहास)</span><span class="study-sub-meta">15 Chapters • Quiz & Notes</span></div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Geography')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">🌍</span>
+          <div><span class="study-sub-title">Geography (भूगोल)</span><span class="study-sub-meta">22 Chapters • Quiz & Notes</span></div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Political Science')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">⚖️</span>
+          <div><span class="study-sub-title">Political Science (राजनीति विज्ञान)</span><span class="study-sub-meta">18 Chapters • Quiz & Notes</span></div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Hindi')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">📖</span>
+          <div><span class="study-sub-title">Hindi (दिगंत भाग-2)</span><span class="study-sub-meta">29 Chapters • Quiz & Notes</span></div>
+        </div>
+        <span>→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- AI GURU SCREEN -->
+  <div id="aiGuruScreen" class="hidden">
+    <div class="ai-header-box">
+      <h2>🤖 AI Guru</h2>
+      <p>Class 12 Arts ke kisi bhi sawal ya topic ka turant jawab paayein</p>
+    </div>
+    <div class="ai-chips">
+      <button class="ai-chip" onclick="askQuickGuru('हड़प्पा')">हड़प्पा</button>
+      <button class="ai-chip" onclick="askQuickGuru('संविधान')">संविधान</button>
+      <button class="ai-chip" onclick="askQuickGuru('जनसंख्या')">जनसंख्या</button>
+      <button class="ai-chip" onclick="askQuickGuru('प्रेमचंद')">प्रेमचंद</button>
+    </div>
+    <div id="aiChatFeed" class="ai-chat-feed">
+      <div class="ai-msg bot">
+        Namaste! Main <strong>AI Guru</strong> hoon. Neeche apna koi bhi sawal ya shabd likhein—main aapke 420 sawalon aur Notes mein se sahi jawab dhoondhkar bataunga!
+      </div>
+    </div>
+    <div class="ai-input-row">
+      <input type="text" id="aiGuruInput" placeholder="AI Guru se sawal puchein..." />
+      <button class="ai-send-btn" onclick="askAiGuru()">Bhejein</button>
+    </div>
   </div>
 
   <!-- CHAPTER SCREEN -->
@@ -320,8 +379,26 @@
     </div>
   </div>
 </div>
+
+<!-- BOTTOM NAVIGATION -->
+<nav id="bottomNav" class="bottom-nav">
+  <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
+    <span class="bnav-ico">📚</span>
+    <span>Study</span>
+  </button>
+  <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
+    <span class="bnav-ico">🏠</span>
+    <span>Home</span>
+  </button>
+  <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
+    <span class="bnav-ico">🤖</span>
+    <span>AI Guru</span>
+  </button>
+</nav>
+
 <script src="./script.js"></script>
 <script src="./result.js"></script>
+<script src="./nav_ai.js"></script>
 <script>
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js');
