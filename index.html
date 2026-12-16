@@ -55,7 +55,6 @@
         <span class="profile-label">Student:</span>
         <strong id="profileDisplay">Guest Student</strong>
       </div>
-      <button class="small-btn" onclick="toggleProfileForm()">Edit</button>
     </div>
 
     <div id="updateBanner" class="update-banner hidden">
@@ -411,7 +410,7 @@
   </div>
 </div>
 
-<!-- BOTTOM NAVIGATION BAR (Outside app-container so it stays pinned to screen bottom) -->
+<!-- BOTTOM NAVIGATION BAR (4 Tabs) -->
 <nav id="bottomNav" class="bottom-nav">
   <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
     <span class="bnav-ico">📚</span>
@@ -424,6 +423,10 @@
   <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
     <span class="bnav-ico">🤖</span>
     <span>AI Guru</span>
+  </button>
+  <button id="navBtnMore" class="bnav-btn" onclick="switchBottomTab('more')">
+    <span class="bnav-ico">⋮</span>
+    <span>Profile</span>
   </button>
 </nav>
 
