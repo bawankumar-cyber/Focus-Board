@@ -1,4 +1,4 @@
-/* Focus Board - Mobile/Gmail Login & Cloud Restore, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
+/* Focus Board - Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -33,6 +33,14 @@
       uid = "stu_guest";
     }
     return uid;
+  }
+
+  function getSavedPass() {
+    try {
+      return localStorage.getItem("focusBoardPass") || "";
+    } catch (e) {
+      return "";
+    }
   }
 
   function getStudentProfile() {
@@ -89,6 +97,7 @@
         var userPayload = {
           id: uid,
           contact: prof.contact || "",
+          password: getSavedPass(),
           name: prof.name || "Guest Student",
           cls: prof.cls || "12th Arts",
           xp: xpVal,
@@ -154,9 +163,13 @@
     modal.innerHTML =
       '<div class="fb-login-card">' +
       "<h2>🎓 Focus Board Login</h2>" +
-      "<p>Apna Mobile Number ya Gmail daalein. Kisi bhi naye phone par wahi number daalne se aapka XP, Rank aur Profile wapis aa jayega!</p>" +
+      "<p>Apna Mobile Number ya Gmail aur koi bhi Password (letters, numbers, symbols) daalein. Naye phone par bhi wahi details daalne se sab data wapis aa jayega!</p>" +
       '<input type="text" id="loginContactInput" placeholder="Mobile Number (10 digits) ya Gmail" />' +
-      '<input type="text" id="loginNameInput" placeholder="Apna Naam (Pehli baar ke liye)" />' +
+      '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
+      '<input type="password" id="loginPasswordInput" placeholder="Password (letter, number, symbol kuchh bhi)" style="margin:0;flex:1;" />' +
+      '<button type="button" onclick="toggleLoginPass()" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+      "</div>" +
+      '<input type="text" id="loginNameInput" placeholder="Apna Naam (Naye account ke liye)" />' +
       '<input type="text" id="loginClassInput" value="12th Arts" placeholder="Class (jaise: 12th Arts)" />' +
       '<button id="loginSubmitBtn" class="primary-btn" onclick="submitPhoneEmailLogin()">Login / Shuru Karein →</button>' +
       '<p id="loginStatusMsg" class="fb-login-msg"></p>' +
@@ -164,6 +177,13 @@
     document.body.appendChild(modal);
     return modal;
   }
+
+  window.toggleLoginPass = function () {
+    var pInp = document.getElementById("loginPasswordInput");
+    if (pInp) {
+      pInp.type = pInp.type === "password" ? "text" : "password";
+    }
+  };
 
   window.openLoginModal = function () {
     var modal = ensureLoginModal();
@@ -174,13 +194,16 @@
 
   window.submitPhoneEmailLogin = async function () {
     var cInp = document.getElementById("loginContactInput");
+    var pInp = document.getElementById("loginPasswordInput");
     var nInp = document.getElementById("loginNameInput");
     var clInp = document.getElementById("loginClassInput");
     var msg = document.getElementById("loginStatusMsg");
     var btn = document.getElementById("loginSubmitBtn");
 
     var rawContact = cInp ? cInp.value.trim() : "";
+    var enteredPass = pInp ? pInp.value : "";
     var userKey = makeUserKey(rawContact);
+
     if (!userKey) {
       if (msg) {
         msg.style.color = "#f87171";
@@ -188,11 +211,18 @@
       }
       return;
     }
+    if (!enteredPass) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "Kripya apna Password zaroor daalein!";
+      }
+      return;
+    }
 
     if (btn) btn.disabled = true;
     if (msg) {
       msg.style.color = "#38bdf8";
-      msg.textContent = "⏳ Account check ho raha hai...";
+      msg.textContent = "⏳ Account aur Password check ho raha hai...";
     }
 
     var remote = null;
@@ -202,10 +232,20 @@
     } catch (e) {}
 
     if (remote && remote.name) {
+      if (remote.password && remote.password !== enteredPass) {
+        if (btn) btn.disabled = false;
+        if (msg) {
+          msg.style.color = "#f87171";
+          msg.textContent = "❌ Password galat hai! Kripya sahi password daalein.";
+        }
+        return;
+      }
+
       var restoredXP = Math.max(getTotalXP(), parseInt(remote.xp, 10) || 0);
       try {
         localStorage.setItem("focusBoardUserKey", userKey);
         localStorage.setItem("focusBoardStudentId", userKey);
+        localStorage.setItem("focusBoardPass", enteredPass);
         localStorage.setItem("studentXP", String(restoredXP));
         if (remote.stats && typeof saveStats === "function") {
           saveStats(remote.stats);
@@ -235,6 +275,7 @@
     try {
       localStorage.setItem("focusBoardUserKey", userKey);
       localStorage.setItem("focusBoardStudentId", userKey);
+      localStorage.setItem("focusBoardPass", enteredPass);
     } catch (e) {}
     applyProfileToUI(name, cls || "12th Arts", rawContact);
     renderHomeXP();
