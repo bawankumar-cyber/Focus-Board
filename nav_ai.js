@@ -1,4 +1,4 @@
-/* Focus Board - PW Top-Left 3-Line Drawer, 1-Line 4-Tab Bottom Nav, Share, Permanent XP & AI Guru */
+/* Focus Board - Mobile/Gmail Login & Cloud Restore, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -8,10 +8,23 @@
     return "🌱 Beginner";
   }
 
+  function makeUserKey(raw) {
+    var val = String(raw || "").trim();
+    if (!val) return "";
+    if (val.indexOf("@") !== -1) {
+      return "em_" + val.toLowerCase().replace(/[^a-z0-9]/g, "_");
+    }
+    var digits = val.replace(/\D/g, "");
+    if (digits.length >= 10) {
+      return "ph_" + digits.slice(-10);
+    }
+    return "";
+  }
+
   function getStudentId() {
     var uid = "";
     try {
-      uid = localStorage.getItem("focusBoardStudentId") || "";
+      uid = localStorage.getItem("focusBoardUserKey") || localStorage.getItem("focusBoardStudentId") || "";
       if (!uid) {
         uid = "stu_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
         localStorage.setItem("focusBoardStudentId", uid);
@@ -23,10 +36,14 @@
   }
 
   function getStudentProfile() {
-    var prof = { name: "Guest Student", cls: "12th Arts" };
+    var prof = { name: "Guest Student", cls: "12th Arts", contact: "" };
     try {
       var saved = JSON.parse(localStorage.getItem("studentProfile"));
-      if (saved && saved.name) prof = saved;
+      if (saved && saved.name) {
+        prof.name = saved.name;
+        prof.cls = saved.cls || "12th Arts";
+        prof.contact = saved.contact || "";
+      }
     } catch (e) {}
     return prof;
   }
@@ -45,11 +62,14 @@
     return 0;
   }
 
-  async function syncXPToFirebase(xpVal) {
+  async function syncUserToFirebase(xpVal) {
     if (typeof dbURL === "undefined") return;
     var uid = getStudentId();
     var prof = getStudentProfile();
-    var payload = {
+    var stats = { correct: 0, wrong: 0, skipped: 0 };
+    if (typeof getStats === "function") stats = getStats();
+
+    var xpPayload = {
       id: uid,
       name: prof.name || "Guest Student",
       cls: prof.cls || "12th Arts",
@@ -57,12 +77,31 @@
       level: getLevelInfo(xpVal),
       updatedAt: Date.now()
     };
+
     try {
       await fetch(dbURL + "/xp_leaderboard/" + encodeURIComponent(uid) + ".json", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(xpPayload)
       });
+
+      if (uid.indexOf("ph_") === 0 || uid.indexOf("em_") === 0) {
+        var userPayload = {
+          id: uid,
+          contact: prof.contact || "",
+          name: prof.name || "Guest Student",
+          cls: prof.cls || "12th Arts",
+          xp: xpVal,
+          level: getLevelInfo(xpVal),
+          stats: stats,
+          updatedAt: Date.now()
+        };
+        await fetch(dbURL + "/users/" + encodeURIComponent(uid) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(userPayload)
+        });
+      }
     } catch (e) {}
   }
 
@@ -73,7 +112,7 @@
       localStorage.setItem("studentXP", String(updated));
     } catch (e) {}
     renderHomeXP();
-    syncXPToFirebase(updated);
+    syncUserToFirebase(updated);
     return updated;
   }
 
@@ -94,6 +133,126 @@
     var xp = getTotalXP();
     badge.textContent = "⚡ " + xp + " XP 🏆";
     badge.title = "XP Leaderboard dekhein (" + getLevelInfo(xp) + ")";
+  }
+
+  function applyProfileToUI(name, cls, contact) {
+    try {
+      localStorage.setItem("studentProfile", JSON.stringify({ name: name, cls: cls, contact: contact || "" }));
+    } catch (e) {}
+    var disp = document.getElementById("profileDisplay");
+    if (disp) disp.textContent = name + (cls ? " (" + cls + ")" : "");
+    var pf = document.getElementById("profileForm");
+    if (pf) pf.classList.add("hidden");
+  }
+
+  function ensureLoginModal() {
+    var modal = document.getElementById("fbLoginModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "fbLoginModal";
+    modal.className = "fb-login-backdrop hidden";
+    modal.innerHTML =
+      '<div class="fb-login-card">' +
+      "<h2>🎓 Focus Board Login</h2>" +
+      "<p>Apna Mobile Number ya Gmail daalein. Kisi bhi naye phone par wahi number daalne se aapka XP, Rank aur Profile wapis aa jayega!</p>" +
+      '<input type="text" id="loginContactInput" placeholder="Mobile Number (10 digits) ya Gmail" />' +
+      '<input type="text" id="loginNameInput" placeholder="Apna Naam (Pehli baar ke liye)" />' +
+      '<input type="text" id="loginClassInput" value="12th Arts" placeholder="Class (jaise: 12th Arts)" />' +
+      '<button id="loginSubmitBtn" class="primary-btn" onclick="submitPhoneEmailLogin()">Login / Shuru Karein →</button>' +
+      '<p id="loginStatusMsg" class="fb-login-msg"></p>' +
+      "</div>";
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.openLoginModal = function () {
+    var modal = ensureLoginModal();
+    var msg = document.getElementById("loginStatusMsg");
+    if (msg) msg.textContent = "";
+    modal.classList.remove("hidden");
+  };
+
+  window.submitPhoneEmailLogin = async function () {
+    var cInp = document.getElementById("loginContactInput");
+    var nInp = document.getElementById("loginNameInput");
+    var clInp = document.getElementById("loginClassInput");
+    var msg = document.getElementById("loginStatusMsg");
+    var btn = document.getElementById("loginSubmitBtn");
+
+    var rawContact = cInp ? cInp.value.trim() : "";
+    var userKey = makeUserKey(rawContact);
+    if (!userKey) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "Kripya sahi 10-digit Mobile Number ya Gmail likhein!";
+      }
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (msg) {
+      msg.style.color = "#38bdf8";
+      msg.textContent = "⏳ Account check ho raha hai...";
+    }
+
+    var remote = null;
+    try {
+      var res = await fetch(dbURL + "/users/" + encodeURIComponent(userKey) + ".json");
+      remote = await res.json();
+    } catch (e) {}
+
+    if (remote && remote.name) {
+      var restoredXP = Math.max(getTotalXP(), parseInt(remote.xp, 10) || 0);
+      try {
+        localStorage.setItem("focusBoardUserKey", userKey);
+        localStorage.setItem("focusBoardStudentId", userKey);
+        localStorage.setItem("studentXP", String(restoredXP));
+        if (remote.stats && typeof saveStats === "function") {
+          saveStats(remote.stats);
+        }
+      } catch (e) {}
+      applyProfileToUI(remote.name, remote.cls || "12th Arts", remote.contact || rawContact);
+      renderHomeXP();
+      await syncUserToFirebase(restoredXP);
+      if (btn) btn.disabled = false;
+      document.getElementById("fbLoginModal").classList.add("hidden");
+      alert("Welcome back, " + remote.name + "! Aapka ⚡ " + restoredXP + " XP aur pura data wapis aa gaya hai.");
+      return;
+    }
+
+    var name = nInp ? nInp.value.trim() : "";
+    var cls = clInp ? clInp.value.trim() : "12th Arts";
+    if (!name) {
+      if (btn) btn.disabled = false;
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "Naya account hai! Kripya neeche apna Naam bhi likhein.";
+      }
+      return;
+    }
+
+    var xpNow = getTotalXP();
+    try {
+      localStorage.setItem("focusBoardUserKey", userKey);
+      localStorage.setItem("focusBoardStudentId", userKey);
+    } catch (e) {}
+    applyProfileToUI(name, cls || "12th Arts", rawContact);
+    renderHomeXP();
+    await syncUserToFirebase(xpNow);
+    if (btn) btn.disabled = false;
+    document.getElementById("fbLoginModal").classList.add("hidden");
+  };
+
+  function checkInitialLogin() {
+    var savedKey = "";
+    try {
+      savedKey = localStorage.getItem("focusBoardUserKey") || "";
+    } catch (e) {}
+    if (!savedKey) {
+      openLoginModal();
+    } else {
+      syncUserToFirebase(getTotalXP());
+    }
   }
 
   function ensureSideDrawer() {
@@ -123,6 +282,7 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openPerformance();"><span>📊 My Performance</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openDoubts();"><span>💬 Ask a Doubt</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); shareApp();"><span>📤 Share App</span><span>→</span></button>' +
+      '<button class="drawer-menu-item" onclick="closeSideMenu(); openLoginModal();"><span>📱 Switch / Login Account</span><span>→</span></button>' +
       "</div>";
     document.body.appendChild(drawer);
     return drawer;
@@ -140,12 +300,14 @@
     if (cInp) cInp.value = prof.cls || "12th Arts";
     if (msg) msg.textContent = "";
     if (card) {
+      var contactLine = prof.contact ? " • " + escapeHtml(prof.contact) : "";
       card.innerHTML =
         '<div><strong style="font-size:15px;color:#f8fafc;">' +
         escapeHtml(prof.name || "Guest Student") +
         '</strong><br><span style="font-size:12px;color:#cbd5e1;">' +
         escapeHtml(prof.cls || "12th Arts") +
-        " • " +
+        contactLine +
+        "<br>" +
         getLevelInfo(xp) +
         '</span></div><div class="xp-my-rank-num" style="font-size:18px;">⚡ ' +
         xp +
@@ -168,17 +330,9 @@
       alert("Kripya apna naam likhein!");
       return;
     }
-    var homeN = document.getElementById("studentName");
-    var homeC = document.getElementById("studentClass");
-    if (homeN) homeN.value = name;
-    if (homeC) homeC.value = cls;
-    if (typeof window.saveProfile === "function") {
-      window.saveProfile();
-    } else {
-      try {
-        localStorage.setItem("studentProfile", JSON.stringify({ name: name, cls: cls }));
-      } catch (e) {}
-    }
+    var oldProf = getStudentProfile();
+    applyProfileToUI(name, cls, oldProf.contact || "");
+    syncUserToFirebase(getTotalXP());
     openSideMenu();
     var msg = document.getElementById("drawerProfileMsg");
     if (msg) msg.textContent = "✓ Profile save ho gaya!";
@@ -222,7 +376,7 @@
       '</span></div><div class="xp-my-rank-num">...</div>';
     listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Loading XP Ranking...</p>';
 
-    await syncXPToFirebase(myXP);
+    await syncUserToFirebase(myXP);
 
     try {
       var res = await fetch(dbURL + "/xp_leaderboard.json");
@@ -321,8 +475,13 @@
   var prevSaveProfile = window.saveProfile;
   if (typeof prevSaveProfile === "function") {
     window.saveProfile = function () {
+      var oldProf = getStudentProfile();
       prevSaveProfile();
-      syncXPToFirebase(getTotalXP());
+      var newProf = getStudentProfile();
+      if (oldProf.contact) {
+        applyProfileToUI(newProf.name, newProf.cls, oldProf.contact);
+      }
+      syncUserToFirebase(getTotalXP());
     };
   }
 
@@ -336,7 +495,7 @@
 
   window.addEventListener("DOMContentLoaded", function () {
     renderHomeXP();
-    syncXPToFirebase(getTotalXP());
+    checkInitialLogin();
   });
   renderHomeXP();
 
