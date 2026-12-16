@@ -96,21 +96,34 @@
     <div id="chapterList"></div>
   </div>
 
-  <!-- QUIZ SCREEN -->
+  <!-- QUIZ SCREEN (EXAM MODE) -->
   <div id="quizScreen" class="hidden">
-    <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
-    <div class="quiz-top">
-      <span id="status"></span>
-      <span id="timer">Time: 15s</span>
+    <div class="exam-top-bar">
+      <button class="back-btn" style="margin:0;" onclick="backToChapters()">← Back</button>
+      <span id="examTimer" class="exam-timer-pill">00:02:30</span>
+      <button class="exam-submit-btn" onclick="submitExamTest(false)">Submit Test</button>
     </div>
+    <div id="examSubName" class="exam-sub-name"></div>
+    <div id="examPalette" class="exam-palette"></div>
+
     <div class="card quiz-box">
-      <h3 id="question"></h3>
-      <div id="options"></div>
-      <p id="result"></p>
+      <div class="exam-q-meta">
+        <span id="examQBadge" class="exam-q-badge">1</span>
+        <span class="exam-pill">Marks: <b>+1</b> 0</span>
+        <span class="exam-pill">Type: Single</span>
+      </div>
+      <h3 id="examQText" class="exam-q-text"></h3>
+      <label class="mark-review-row">
+        <input type="checkbox" id="markReviewCb" onchange="toggleMarkReview()" />
+        <span>Mark for Review</span>
+      </label>
+      <div id="examOptions"></div>
     </div>
-    <button id="nextBtn" class="primary-btn" onclick="nextQuestion()">Next Question →</button>
-    <button id="restartBtn" class="primary-btn hidden" onclick="restartQuiz()">🔄 Play Again</button>
-    <button id="homeBtn" class="secondary-btn hidden" onclick="goHome()">🏠 Home</button>
+
+    <div class="exam-nav-row">
+      <button id="examPrevBtn" class="exam-prev-btn" onclick="prevExamQuestion()">← Previous</button>
+      <button id="examSaveNextBtn" class="exam-next-btn" onclick="saveAndNextQuestion()">Save & Next</button>
+    </div>
   </div>
 
   <!-- RESULT SUMMARY SCREEN -->
