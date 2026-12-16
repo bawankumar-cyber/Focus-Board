@@ -1,19 +1,19 @@
-/* Focus Board - Result Summary, Leaderboard & Solutions */
+/* Focus Board - Exam UI (PW Style), Result Summary, Leaderboard & Solutions */
 (function () {
-  var quizSession = {
+  var exam = {
+    questions: [],
+    current: 0,
     startTime: 0,
-    correct: 0,
-    wrong: 0,
-    skipped: 0,
+    timeLeft: 0,
+    timer: null,
+    submitted: false,
     logs: []
   };
 
   function formatTime(sec) {
     var m = Math.floor(sec / 60);
     var s = sec % 60;
-    var mm = m < 10 ? "0" + m : "" + m;
-    var ss = s < 10 ? "0" + s : "" + s;
-    return "00:" + mm + ":" + ss;
+    return "00:" + (m < 10 ? "0" + m : m) + ":" + (s < 10 ? "0" + s : s);
   }
 
   function formatDateNow() {
@@ -28,74 +28,251 @@
     }
   }
 
-  function recordCurrentLog(status, userChoiceText) {
-    if (typeof activeQuestions === "undefined" || !activeQuestions[current]) return;
-    if (quizSession.logs[current]) return;
-    var qData = activeQuestions[current];
-    var ansIdx = parseInt(qData.answer, 10);
-    if (isNaN(ansIdx) || ansIdx < 0 || ansIdx >= qData.options.length) ansIdx = 0;
-    quizSession.logs[current] = {
-      q: qData.q,
-      options: qData.options,
-      correctText: qData.options[ansIdx],
-      userChoice: userChoiceText || null,
-      status: status
-    };
+  function stopExamTimer() {
+    if (exam.timer) {
+      clearInterval(exam.timer);
+      exam.timer = null;
+    }
+    if (typeof timerId !== "undefined" && timerId) {
+      clearInterval(timerId);
+    }
   }
 
   var origHideAll = window.hideAllScreens;
   window.hideAllScreens = function () {
+    stopExamTimer();
     if (typeof origHideAll === "function") origHideAll();
     var rs = document.getElementById("resultSummaryScreen");
     if (rs) rs.classList.add("hidden");
   };
 
-  var origStartQuiz = window.startQuiz;
   window.startQuiz = async function (subject, chapter) {
-    quizSession = {
-      startTime: Date.now(),
-      correct: 0,
-      wrong: 0,
-      skipped: 0,
-      logs: []
-    };
-    await origStartQuiz(subject, chapter);
+    stopExamTimer();
+    currentSubject = subject;
+    currentChapter = chapter;
+    activeQuestions = [...(allQuestions[subject][chapter] || [])];
+
+    try {
+      var path = encodeURIComponent(subject) + "/" + encodeURIComponent(chapter);
+      var res = await fetch(dbURL + "/questions/" + path + ".json");
+      var extra = await res.json();
+      if (extra) {
+        Object.values(extra).forEach(function (item) {
+          if (item && item.q && Array.isArray(item.options) && item.options.length === 4) {
+            activeQuestions.push(item);
+          }
+        });
+      }
+    } catch (e) {}
+
+    shuffleArray(activeQuestions);
+
+    exam.questions = activeQuestions.map(function (qData) {
+      var ansIdx = parseInt(qData.answer, 10);
+      if (isNaN(ansIdx) || ansIdx < 0 || ansIdx >= qData.options.length) ansIdx = 0;
+      var correctText = qData.options[ansIdx];
+      var shuffledOpts = [...qData.options];
+      shuffleArray(shuffledOpts);
+      var cIdx = shuffledOpts.indexOf(correctText);
+      if (cIdx < 0) cIdx = 0;
+      return {
+        q: qData.q,
+        options: shuffledOpts,
+        correctIndex: cIdx,
+        correctText: correctText,
+        selectedIndex: null,
+        marked: false,
+        visited: false
+      };
+    });
+
+    exam.current = 0;
+    exam.startTime = Date.now();
+    exam.timeLeft = exam.questions.length * 30;
+    exam.submitted = false;
+    exam.logs = [];
+
+    hideAllScreens();
+    document.getElementById("quizScreen").classList.remove("hidden");
+    document.getElementById("examSubName").textContent = subject + " • " + chapter;
+
+    renderExamQuestion();
+    startExamTimer();
   };
 
-  var origCheckAnswer = window.checkAnswer;
-  window.checkAnswer = function (selectedBtn, selectedIndex) {
-    var wasAnswered = typeof currentAnswered !== "undefined" ? currentAnswered : false;
-    origCheckAnswer(selectedBtn, selectedIndex);
-    if (!wasAnswered) {
-      var chosenText = selectedBtn ? selectedBtn.textContent : "";
-      if (selectedIndex === currentCorrectIndex) {
-        quizSession.correct++;
-        recordCurrentLog("correct", chosenText);
-      } else {
-        quizSession.wrong++;
-        recordCurrentLog("wrong", chosenText);
+  function startExamTimer() {
+    var timerEl = document.getElementById("examTimer");
+    if (timerEl) {
+      timerEl.textContent = formatTime(exam.timeLeft);
+      timerEl.style.color = "#a5b4fc";
+    }
+    exam.timer = setInterval(function () {
+      exam.timeLeft--;
+      if (timerEl) {
+        timerEl.textContent = formatTime(Math.max(0, exam.timeLeft));
+        if (exam.timeLeft <= 20) timerEl.style.color = "#f87171";
+      }
+      if (exam.timeLeft <= 0) {
+        submitExamTest(true);
+      }
+    }, 1000);
+  }
+
+  function renderPalette() {
+    var pal = document.getElementById("examPalette");
+    if (!pal) return;
+    pal.innerHTML = "";
+    exam.questions.forEach(function (item, idx) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = idx + 1;
+      var cls = "pal-btn";
+      if (idx === exam.current) cls += " pal-current";
+      if (item.selectedIndex !== null && item.marked) {
+        cls += " pal-ans-mark";
+      } else if (item.selectedIndex !== null) {
+        cls += " pal-answered";
+      } else if (item.marked) {
+        cls += " pal-marked";
+      } else if (item.visited) {
+        cls += " pal-skipped";
+      }
+      btn.className = cls;
+      btn.onclick = function () {
+        exam.current = idx;
+        renderExamQuestion();
+      };
+      pal.appendChild(btn);
+    });
+  }
+
+  function renderExamQuestion() {
+    var qItem = exam.questions[exam.current];
+    if (!qItem) return;
+    qItem.visited = true;
+
+    renderPalette();
+
+    document.getElementById("examQBadge").textContent = exam.current + 1;
+    document.getElementById("examQText").textContent = qItem.q;
+
+    var markCb = document.getElementById("markReviewCb");
+    if (markCb) {
+      markCb.checked = !!qItem.marked;
+    }
+
+    var optBox = document.getElementById("examOptions");
+    optBox.innerHTML = "";
+    qItem.options.forEach(function (optText, idx) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      var isSelected = qItem.selectedIndex === idx;
+      btn.className = "exam-opt-card" + (isSelected ? " selected" : "");
+      btn.innerHTML =
+        '<span class="exam-opt-num">' + (idx + 1) + '</span>' +
+        '<span class="exam-opt-sep">|</span>' +
+        '<span class="exam-opt-txt"></span>' +
+        '<span class="exam-radio"></span>';
+      btn.querySelector(".exam-opt-txt").textContent = optText;
+      btn.onclick = function () {
+        qItem.selectedIndex = qItem.selectedIndex === idx ? null : idx;
+        renderExamQuestion();
+      };
+      optBox.appendChild(btn);
+    });
+
+    var prevBtn = document.getElementById("examPrevBtn");
+    if (prevBtn) {
+      prevBtn.disabled = exam.current === 0;
+    }
+    var nextBtn = document.getElementById("examSaveNextBtn");
+    if (nextBtn) {
+      nextBtn.textContent = exam.current === exam.questions.length - 1 ? "Save & Submit" : "Save & Next";
+    }
+  }
+
+  window.toggleMarkReview = function () {
+    var qItem = exam.questions[exam.current];
+    if (!qItem) return;
+    var markCb = document.getElementById("markReviewCb");
+    qItem.marked = markCb ? markCb.checked : !qItem.marked;
+    renderPalette();
+  };
+
+  window.prevExamQuestion = function () {
+    if (exam.current > 0) {
+      exam.current--;
+      renderExamQuestion();
+    }
+  };
+
+  window.saveAndNextQuestion = function () {
+    if (exam.current < exam.questions.length - 1) {
+      exam.current++;
+      renderExamQuestion();
+    } else {
+      submitExamTest(false);
+    }
+  };
+
+  window.submitExamTest = async function (auto) {
+    if (exam.submitted) return;
+    if (!auto) {
+      var unanswered = exam.questions.filter(function (q) { return q.selectedIndex === null; }).length;
+      if (unanswered > 0) {
+        var ok = confirm("Abhi " + unanswered + " sawal chhute hue hain. Kya aap test Submit karna chahte hain?");
+        if (!ok) return;
       }
     }
+    exam.submitted = true;
+    stopExamTimer();
+
+    var correct = 0;
+    var wrong = 0;
+    var skipped = 0;
+    exam.logs = [];
+
+    exam.questions.forEach(function (qItem) {
+      if (qItem.selectedIndex === null) {
+        skipped++;
+        exam.logs.push({
+          q: qItem.q,
+          correctText: qItem.correctText,
+          userChoice: null,
+          status: "skipped"
+        });
+      } else if (qItem.selectedIndex === qItem.correctIndex) {
+        correct++;
+        exam.logs.push({
+          q: qItem.q,
+          correctText: qItem.correctText,
+          userChoice: qItem.options[qItem.selectedIndex],
+          status: "correct"
+        });
+      } else {
+        wrong++;
+        exam.logs.push({
+          q: qItem.q,
+          correctText: qItem.correctText,
+          userChoice: qItem.options[qItem.selectedIndex],
+          status: "wrong"
+        });
+      }
+    });
+
+    if (typeof getStats === "function" && typeof saveStats === "function") {
+      var s = getStats();
+      s.correct += correct;
+      s.wrong += wrong;
+      s.skipped += skipped;
+      saveStats(s);
+    }
+
+    await showExamSummary(correct, wrong, skipped);
   };
 
-  var origTimeUp = window.timeUp;
-  window.timeUp = function () {
-    var wasAnswered = typeof currentAnswered !== "undefined" ? currentAnswered : false;
-    origTimeUp();
-    if (!wasAnswered) {
-      quizSession.skipped++;
-      recordCurrentLog("skipped", null);
-    }
-  };
-
-  var origNextQuestion = window.nextQuestion;
-  window.nextQuestion = function () {
-    var wasAnswered = typeof currentAnswered !== "undefined" ? currentAnswered : false;
-    if (!wasAnswered) {
-      quizSession.skipped++;
-      recordCurrentLog("skipped", null);
-    }
-    origNextQuestion();
+  window.restartQuiz = function () {
+    startQuiz(currentSubject, currentChapter);
   };
 
   window.switchResultTab = function (tab) {
@@ -129,11 +306,9 @@
     var box = document.getElementById("resSolutionsList");
     if (!box) return;
     box.innerHTML = "";
-    quizSession.logs.forEach(function (item, idx) {
-      if (!item) return;
+    exam.logs.forEach(function (item, idx) {
       var card = document.createElement("div");
       card.className = "sol-card";
-
       var badgeClass = item.status === "correct" ? "sol-ok" : (item.status === "wrong" ? "sol-bad" : "sol-skip");
       var badgeText = item.status === "correct" ? "Sahi (+1)" : (item.status === "wrong" ? "Galat" : "Skipped");
 
@@ -153,21 +328,17 @@
     });
   }
 
-  window.showFinalResult = async function () {
-    clearInterval(timerId);
+  async function showExamSummary(c, w, sk) {
     hideAllScreens();
     var rs = document.getElementById("resultSummaryScreen");
     if (!rs) return;
     rs.classList.remove("hidden");
     switchResultTab("summary");
 
-    var total = activeQuestions.length || 1;
-    var c = quizSession.correct;
-    var w = quizSession.wrong;
-    var sk = quizSession.skipped;
+    var total = exam.questions.length || 1;
     var acc = Math.round((c / total) * 100);
     var comp = Math.round(((c + w) / total) * 100);
-    var timeSec = Math.max(1, Math.round((Date.now() - quizSession.startTime) / 1000));
+    var timeSec = Math.max(1, Math.round((Date.now() - exam.startTime) / 1000));
 
     document.getElementById("resTestTitle").textContent = currentChapter + " (" + currentSubject + ")";
     document.getElementById("resTestMeta").textContent = total + " Questions • Attempted On: " + formatDateNow();
@@ -283,5 +454,5 @@
     } catch (e) {
       document.getElementById("resRankVal").textContent = "#1";
     }
-  };
+  }
 })();
