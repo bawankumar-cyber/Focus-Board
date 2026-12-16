@@ -1,4 +1,4 @@
-/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP, Notif Sound & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -498,6 +498,7 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openDoubts();"><span>💬 Ask a Doubt</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); shareApp();"><span>📤 Share App</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openAppLockModal();"><span>🔒 App Lock (Password)</span><span>→</span></button>' +
+      '<button class="drawer-menu-item" onclick="toggleNotifSound()"><span id="drawerSoundLabel">🔔 Notification Sound: ON</span><span>🔊</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openLoginModal();"><span>📱 Switch / Login Account</span><span>→</span></button>' +
       "</div>";
     document.body.appendChild(drawer);
@@ -512,6 +513,8 @@
     var cInp = document.getElementById("drawerStudentClass");
     var msg = document.getElementById("drawerProfileMsg");
     var card = document.getElementById("drawerXpCard");
+    var sLbl = document.getElementById("drawerSoundLabel");
+    if (sLbl) sLbl.textContent = "🔔 Notification Sound: " + (isNotifSoundOn() ? "ON" : "OFF");
     if (nInp) nInp.value = prof.name === "Guest Student" ? "" : prof.name;
     if (cInp) cInp.value = prof.cls || "12th Arts";
     if (msg) msg.textContent = "";
@@ -710,7 +713,6 @@
     };
   }
 
-
   function ensureQuoteFooter() {
     var home = document.getElementById("homeScreen");
     if (!home || document.getElementById("pwQuoteFooter")) return;
@@ -723,9 +725,95 @@
     home.appendChild(box);
   }
 
+  /* ---------- NOTIFICATION SOUND EFFECT (WEB AUDIO CHIME) ---------- */
+  var _fbAudioCtx = null;
+  function getAudioCtx() {
+    if (!_fbAudioCtx) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) _fbAudioCtx = new Ctx();
+    }
+    if (_fbAudioCtx && _fbAudioCtx.state === "suspended") {
+      try { _fbAudioCtx.resume(); } catch (e) {}
+    }
+    return _fbAudioCtx;
+  }
+
+  function isNotifSoundOn() {
+    try {
+      return localStorage.getItem("focusBoardNotifSound") !== "off";
+    } catch (e) {
+      return true;
+    }
+  }
+
+  window.playNotifSound = function () {
+    if (!isNotifSoundOn()) return;
+    try {
+      var ctx = getAudioCtx();
+      if (!ctx) return;
+      var now = ctx.currentTime;
+      var notes = [
+        { freq: 1046.5, start: 0, dur: 0.18 },
+        { freq: 1318.5, start: 0.11, dur: 0.32 }
+      ];
+      notes.forEach(function (n) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(n.freq, now + n.start);
+        gain.gain.setValueAtTime(0.001, now + n.start);
+        gain.gain.exponentialRampToValueAtTime(0.22, now + n.start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + n.start);
+        osc.stop(now + n.start + n.dur + 0.02);
+      });
+    } catch (e) {}
+  };
+
+  window.toggleNotifSound = function () {
+    var nextOn = !isNotifSoundOn();
+    try {
+      localStorage.setItem("focusBoardNotifSound", nextOn ? "on" : "off");
+    } catch (e) {}
+    var lbl = document.getElementById("drawerSoundLabel");
+    if (lbl) lbl.textContent = "🔔 Notification Sound: " + (nextOn ? "ON" : "OFF");
+    if (nextOn) playNotifSound();
+  };
+
+  function setupNotifSoundObserver() {
+    document.addEventListener("pointerdown", function () { getAudioCtx(); }, { once: true });
+    var badge = document.getElementById("bellBadge");
+    var banner = document.getElementById("updateBanner");
+    var wasBadgeVisible = badge ? !badge.classList.contains("hidden") : false;
+    var wasBannerVisible = banner ? !banner.classList.contains("hidden") : false;
+
+    if (typeof MutationObserver === "undefined") return;
+    if (badge) {
+      new MutationObserver(function () {
+        var nowVis = !badge.classList.contains("hidden");
+        if (nowVis && !wasBadgeVisible) {
+          playNotifSound();
+        }
+        wasBadgeVisible = nowVis;
+      }).observe(badge, { attributes: true, attributeFilter: ["class"], childList: true });
+    }
+    if (banner) {
+      new MutationObserver(function () {
+        var nowVis = !banner.classList.contains("hidden");
+        if (nowVis && !wasBannerVisible) {
+          playNotifSound();
+        }
+        wasBannerVisible = nowVis;
+      }).observe(banner, { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+
   window.addEventListener("DOMContentLoaded", function () {
     renderHomeXP();
     ensureQuoteFooter();
+    setupNotifSoundObserver();
     checkInitialLogin();
   });
   ensureQuoteFooter();
