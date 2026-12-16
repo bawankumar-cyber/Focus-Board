@@ -1,5 +1,261 @@
-/* Focus Board - Bottom Navigation, Direct Share & Smart AI Guru Search */
+/* Focus Board - Bottom Navigation, Direct Share, Permanent XP, Global XP Rank & Smart AI Guru */
 (function () {
+  function getLevelInfo(xp) {
+    if (xp >= 1000) return "👑 Board Legend";
+    if (xp >= 600) return "🏆 Topper";
+    if (xp >= 300) return "🔥 Scholar";
+    if (xp >= 100) return "📖 Learner";
+    return "🌱 Beginner";
+  }
+
+  function getStudentId() {
+    var uid = "";
+    try {
+      uid = localStorage.getItem("focusBoardStudentId") || "";
+      if (!uid) {
+        uid = "stu_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 7);
+        localStorage.setItem("focusBoardStudentId", uid);
+      }
+    } catch (e) {
+      uid = "stu_guest";
+    }
+    return uid;
+  }
+
+  function getStudentProfile() {
+    var prof = { name: "Guest Student", cls: "12th Arts" };
+    try {
+      var saved = JSON.parse(localStorage.getItem("studentProfile"));
+      if (saved && saved.name) prof = saved;
+    } catch (e) {}
+    return prof;
+  }
+
+  function getTotalXP() {
+    try {
+      var saved = localStorage.getItem("studentXP");
+      if (saved !== null) return Math.max(0, parseInt(saved, 10) || 0);
+      if (typeof getStats === "function") {
+        var st = getStats();
+        var initXP = ((st.correct || 0) + (st.wrong || 0)) * 2;
+        localStorage.setItem("studentXP", String(initXP));
+        return initXP;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  async function syncXPToFirebase(xpVal) {
+    if (typeof dbURL === "undefined") return;
+    var uid = getStudentId();
+    var prof = getStudentProfile();
+    var payload = {
+      id: uid,
+      name: prof.name || "Guest Student",
+      cls: prof.cls || "12th Arts",
+      xp: xpVal,
+      level: getLevelInfo(xpVal),
+      updatedAt: Date.now()
+    };
+    try {
+      await fetch(dbURL + "/xp_leaderboard/" + encodeURIComponent(uid) + ".json", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {}
+  }
+
+  function addXP(points) {
+    var current = getTotalXP();
+    var updated = current + points;
+    try {
+      localStorage.setItem("studentXP", String(updated));
+    } catch (e) {}
+    renderHomeXP();
+    syncXPToFirebase(updated);
+    return updated;
+  }
+
+  function renderHomeXP() {
+    var bar = document.querySelector("#homeScreen .profile-bar");
+    if (!bar) return;
+    var badge = document.getElementById("homeXpBadge");
+    if (!badge) {
+      badge = document.createElement("button");
+      badge.type = "button";
+      badge.id = "homeXpBadge";
+      badge.className = "xp-pill";
+      badge.onclick = function () {
+        openXpLeaderboard();
+      };
+      var editBtn = bar.querySelector("button");
+      if (editBtn) {
+        bar.insertBefore(badge, editBtn);
+      } else {
+        bar.appendChild(badge);
+      }
+    }
+    var xp = getTotalXP();
+    badge.textContent = "⚡ " + xp + " XP 🏆";
+    badge.title = "XP Leaderboard dekhein (" + getLevelInfo(xp) + ")";
+  }
+
+  function ensureXpScreen() {
+    var sc = document.getElementById("xpLeaderboardScreen");
+    if (sc) return sc;
+    var container = document.querySelector(".app-container");
+    if (!container) return null;
+    sc = document.createElement("div");
+    sc.id = "xpLeaderboardScreen";
+    sc.className = "hidden";
+    sc.innerHTML =
+      '<button class="back-btn" onclick="goHome()">← Back to Home</button>' +
+      '<h2 style="margin-bottom:10px;">🏆 XP Leaderboard</h2>' +
+      '<div id="xpMyRankCard" class="xp-my-rank-card"></div>' +
+      '<p style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Har 1 question khelne par +2 XP milte hain (XP kabhi delete nahi hota).</p>' +
+      '<div id="xpLeaderboardList"></div>';
+    container.appendChild(sc);
+    return sc;
+  }
+
+  window.openXpLeaderboard = async function () {
+    hideAllScreens();
+    var sc = ensureXpScreen();
+    if (!sc) return;
+    sc.classList.remove("hidden");
+
+    var myCard = document.getElementById("xpMyRankCard");
+    var listEl = document.getElementById("xpLeaderboardList");
+    var uid = getStudentId();
+    var myXP = getTotalXP();
+
+    myCard.innerHTML =
+      '<div><strong style="font-size:15px;color:#f8fafc;">Aapka XP Score</strong><br><span style="font-size:12px;color:#cbd5e1;">⚡ ' +
+      myXP +
+      " XP • " +
+      getLevelInfo(myXP) +
+      '</span></div><div class="xp-my-rank-num">...</div>';
+    listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Loading XP Ranking...</p>';
+
+    await syncXPToFirebase(myXP);
+
+    try {
+      var res = await fetch(dbURL + "/xp_leaderboard.json");
+      var data = await res.json();
+      var rows = data ? Object.values(data) : [];
+      rows.sort(function (a, b) {
+        if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
+        return (a.updatedAt || 0) - (b.updatedAt || 0);
+      });
+
+      var myIdx = rows.findIndex(function (r) { return r && r.id === uid; });
+      if (myIdx !== -1 && (rows[myIdx].xp || 0) > myXP) {
+        myXP = rows[myIdx].xp;
+        try { localStorage.setItem("studentXP", String(myXP)); } catch (e) {}
+        renderHomeXP();
+      }
+      var rankNum = myIdx !== -1 ? "#" + (myIdx + 1) : "#1";
+      myCard.innerHTML =
+        '<div><strong style="font-size:15px;color:#f8fafc;">Aapki Global Rank</strong><br><span style="font-size:12px;color:#cbd5e1;">⚡ ' +
+        myXP +
+        " XP • " +
+        getLevelInfo(myXP) +
+        '</span></div><div class="xp-my-rank-num">' +
+        rankNum +
+        "</div>";
+
+      listEl.innerHTML = "";
+      if (rows.length === 0) {
+        listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Abhi koi ranking data nahi hai.</p>';
+        return;
+      }
+      rows.slice(0, 50).forEach(function (item, idx) {
+        var row = document.createElement("div");
+        row.className = "xp-lb-row" + (item.id === uid ? " xp-lb-me" : "");
+        var pos = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : "#" + (idx + 1)));
+        row.innerHTML =
+          '<div class="xp-lb-left">' +
+          '<span class="xp-lb-pos">' + pos + "</span>" +
+          '<div><span class="xp-lb-name"></span><span class="xp-lb-lvl"></span></div>' +
+          "</div>" +
+          '<span class="xp-lb-pts"></span>';
+        row.querySelector(".xp-lb-name").textContent = (item.name || "Student") + (item.id === uid ? " (You)" : "");
+        row.querySelector(".xp-lb-lvl").textContent = item.level || getLevelInfo(item.xp || 0);
+        row.querySelector(".xp-lb-pts").textContent = "⚡ " + (item.xp || 0) + " XP";
+        listEl.appendChild(row);
+      });
+    } catch (e) {
+      listEl.innerHTML = '<p style="color:#f87171;font-size:13px;">Internet slow hai, XP list load nahi ho saki.</p>';
+    }
+  };
+
+  function showResultXPBanner(earned, totalXP) {
+    var pane = document.getElementById("resSummaryPane");
+    if (!pane) return;
+    var box = document.getElementById("resXpBanner");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "resXpBanner";
+      box.className = "xp-earned-banner";
+      box.onclick = function () {
+        openXpLeaderboard();
+      };
+      pane.insertBefore(box, pane.firstChild);
+    }
+    box.innerHTML =
+      '<div class="xp-earned-left">' +
+      "<strong>⚡ +" + earned + " XP Earned!</strong>" +
+      "<span>Total: " + totalXP + " XP • Rank dekhne ke liye tap karein →</span>" +
+      "</div>" +
+      '<span class="xp-level-tag">' + getLevelInfo(totalXP) + "</span>";
+  }
+
+  var prevSubmitExam = window.submitExamTest;
+  if (typeof prevSubmitExam === "function") {
+    window.submitExamTest = async function (auto) {
+      var beforePlayed = 0;
+      if (typeof getStats === "function") {
+        var b = getStats();
+        beforePlayed = (b.correct || 0) + (b.wrong || 0);
+      }
+      await prevSubmitExam(auto);
+      var afterPlayed = beforePlayed;
+      if (typeof getStats === "function") {
+        var a = getStats();
+        afterPlayed = (a.correct || 0) + (a.wrong || 0);
+      }
+      var newlyPlayed = Math.max(0, afterPlayed - beforePlayed);
+      if (newlyPlayed > 0) {
+        var earned = newlyPlayed * 2;
+        var totalXP = addXP(earned);
+        showResultXPBanner(earned, totalXP);
+      }
+    };
+  }
+
+  var prevSaveProfile = window.saveProfile;
+  if (typeof prevSaveProfile === "function") {
+    window.saveProfile = function () {
+      prevSaveProfile();
+      syncXPToFirebase(getTotalXP());
+    };
+  }
+
+  var prevResetPerf = window.resetPerformance;
+  if (typeof prevResetPerf === "function") {
+    window.resetPerformance = function () {
+      prevResetPerf();
+      renderHomeXP();
+    };
+  }
+
+  window.addEventListener("DOMContentLoaded", function () {
+    renderHomeXP();
+    syncXPToFirebase(getTotalXP());
+  });
+  renderHomeXP();
+
   window.shareApp = async function () {
     var appUrl = "https://bawankumar-cyber.github.io/Focus-Board/";
     var shareText = "Class 12th Arts (Bihar Board) ke Quiz, Notes aur AI Guru ke liye Focus Board App kholein:";
@@ -42,7 +298,7 @@
   var prevHideAll = window.hideAllScreens;
   window.hideAllScreens = function () {
     if (typeof prevHideAll === "function") prevHideAll();
-    ["studyScreen", "aiGuruScreen"].forEach(function (id) {
+    ["studyScreen", "aiGuruScreen", "xpLeaderboardScreen"].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.classList.add("hidden");
     });
@@ -60,6 +316,7 @@
     if (typeof prevGoHome === "function") prevGoHome();
     setActiveNav("home");
     showBottomNav(true);
+    renderHomeXP();
   };
 
   window.switchBottomTab = function (tab) {
@@ -71,6 +328,7 @@
       document.getElementById("aiGuruScreen").classList.remove("hidden");
     } else {
       document.getElementById("homeScreen").classList.remove("hidden");
+      renderHomeXP();
     }
   };
 
