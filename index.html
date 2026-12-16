@@ -1,14 +1,14 @@
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Focus Board - Class 12 Arts</title>
-  <link rel="manifest" href="./manifest.json">
-  <meta name="theme-color" content="#0b1120">
-  <link rel="stylesheet" href="./style.css">
-  <link rel="stylesheet" href="./result.css">
-  <link rel="stylesheet" href="./nav_ai.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <title>Focus Board • Class 12 Arts</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="./style.css" />
+  <link rel="stylesheet" href="./result.css" />
+  <link rel="stylesheet" href="./nav_ai.css" />
 </head>
 <body>
 <div class="app-container">
@@ -39,9 +39,12 @@
         </div>
       </div>
 
-      <button class="bell-btn" onclick="openNotifications()" aria-label="Notifications">
-        🔔<span id="bellBadge" class="bell-badge hidden"></span>
-      </button>
+      <div class="header-actions">
+        <button class="share-btn" onclick="shareApp()" aria-label="Share App">📤</button>
+        <button class="bell-btn" onclick="openNotifications()" aria-label="Notifications">
+          🔔<span id="bellBadge" class="bell-badge hidden"></span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -90,35 +93,47 @@
     <button class="perf-main-btn" onclick="openPerformance()">📊 My Performance</button>
   </div>
 
-  <!-- STUDY SCREEN -->
+  <!-- STUDY SCREEN (All Subjects + Chapters + Notes) -->
   <div id="studyScreen" class="hidden">
-    <h2 style="margin-bottom:10px;">📚 Study Subjects</h2>
+    <h2 style="margin-bottom:12px;">📚 Study Material</h2>
     <div class="study-card-list">
       <button class="study-sub-card" onclick="openChapters('History')">
         <div class="study-sub-left">
           <span class="study-sub-ico">🏛️</span>
-          <div><span class="study-sub-title">History (इतिहास)</span><span class="study-sub-meta">15 Chapters • Quiz & Notes</span></div>
+          <div>
+            <span class="study-sub-title">History (इतिहास)</span>
+            <span class="study-sub-meta">15 Chapters • Quiz + Notes</span>
+          </div>
         </div>
         <span>→</span>
       </button>
       <button class="study-sub-card" onclick="openChapters('Geography')">
         <div class="study-sub-left">
           <span class="study-sub-ico">🌍</span>
-          <div><span class="study-sub-title">Geography (भूगोल)</span><span class="study-sub-meta">22 Chapters • Quiz & Notes</span></div>
+          <div>
+            <span class="study-sub-title">Geography (भूगोल)</span>
+            <span class="study-sub-meta">22 Chapters • Quiz + Notes</span>
+          </div>
         </div>
         <span>→</span>
       </button>
       <button class="study-sub-card" onclick="openChapters('Political Science')">
         <div class="study-sub-left">
           <span class="study-sub-ico">⚖️</span>
-          <div><span class="study-sub-title">Political Science (राजनीति विज्ञान)</span><span class="study-sub-meta">18 Chapters • Quiz & Notes</span></div>
+          <div>
+            <span class="study-sub-title">Political Science (राजनीति)</span>
+            <span class="study-sub-meta">18 Chapters • Quiz + Notes</span>
+          </div>
         </div>
         <span>→</span>
       </button>
       <button class="study-sub-card" onclick="openChapters('Hindi')">
         <div class="study-sub-left">
           <span class="study-sub-ico">📖</span>
-          <div><span class="study-sub-title">Hindi (दिगंत भाग-2)</span><span class="study-sub-meta">29 Chapters • Quiz & Notes</span></div>
+          <div>
+            <span class="study-sub-title">Hindi (दिगंत भाग-2)</span>
+            <span class="study-sub-meta">29 Chapters • Quiz + Notes</span>
+          </div>
         </div>
         <span>→</span>
       </button>
@@ -129,22 +144,26 @@
   <div id="aiGuruScreen" class="hidden">
     <div class="ai-header-box">
       <h2>🤖 AI Guru</h2>
-      <p>Class 12 Arts ke kisi bhi sawal ya topic ka turant jawab paayein</p>
+      <p>Class 12th Arts ke syllabus aur Notes mein se turant jawab paayein</p>
     </div>
+
     <div class="ai-chips">
-      <button class="ai-chip" onclick="askQuickGuru('हड़प्पा')">हड़प्पा</button>
+      <button class="ai-chip" onclick="askQuickGuru('हड़प्पा')">हड़प्पा सभ्यता</button>
+      <button class="ai-chip" onclick="askQuickGuru('अकबर')">अकबर</button>
       <button class="ai-chip" onclick="askQuickGuru('संविधान')">संविधान</button>
-      <button class="ai-chip" onclick="askQuickGuru('जनसंख्या')">जनसंख्या</button>
-      <button class="ai-chip" onclick="askQuickGuru('प्रेमचंद')">प्रेमचंद</button>
+      <button class="ai-chip" onclick="askQuickGuru('गंगा')">भूगोल / नदियाँ</button>
+      <button class="ai-chip" onclick="askQuickGuru('प्रेमचंद')">हिंदी साहित्य</button>
     </div>
+
     <div id="aiChatFeed" class="ai-chat-feed">
       <div class="ai-msg bot">
-        Namaste! Main <strong>AI Guru</strong> hoon. Neeche apna koi bhi sawal ya shabd likhein—main aapke 420 sawalon aur Notes mein se sahi jawab dhoondhkar bataunga!
+        <strong>🤖 AI Guru:</strong> Namaste! Apna koi bhi sawal ya topic neeche likhein (Hindi ya English mein), main aapke 420 sawalon aur Notes mein se sahi jawab dhoondh dunga.
       </div>
     </div>
+
     <div class="ai-input-row">
-      <input type="text" id="aiGuruInput" placeholder="AI Guru se sawal puchein..." />
-      <button class="ai-send-btn" onclick="askAiGuru()">Bhejein</button>
+      <input type="text" id="aiGuruInput" placeholder="AI Guru se doubt poochein..." onkeydown="if(event.key==='Enter') askAiGuru()" />
+      <button class="ai-send-btn" onclick="askAiGuru()">Poochhein</button>
     </div>
   </div>
 
@@ -155,45 +174,51 @@
     <div id="chapterList"></div>
   </div>
 
-  <!-- QUIZ SCREEN (EXAM MODE) -->
+  <!-- QUIZ SCREEN (PW EXAM MODE) -->
   <div id="quizScreen" class="hidden">
-    <div class="exam-top-bar">
-      <button class="back-btn" style="margin:0;" onclick="backToChapters()">← Back</button>
-      <span id="examTimer" class="exam-timer-pill">00:02:30</span>
+    <div class="exam-topbar">
+      <div class="exam-top-left">
+        <span id="examTimer" class="exam-timer">⏱️ 00:02:30</span>
+        <span id="examSubName" class="exam-subname">Subject</span>
+      </div>
       <button class="exam-submit-btn" onclick="submitExamTest(false)">Submit Test</button>
     </div>
-    <div id="examSubName" class="exam-sub-name"></div>
+
     <div id="examPalette" class="exam-palette"></div>
 
-    <div class="card quiz-box">
-      <div class="exam-q-meta">
-        <span id="examQBadge" class="exam-q-badge">1</span>
-        <span class="exam-pill">Marks: <b>+1</b> 0</span>
-        <span class="exam-pill">Type: Single</span>
+    <div class="card exam-qcard">
+      <div class="exam-qmeta">
+        <span id="examQBadge" class="exam-qbadge">1</span>
+        <span class="exam-pill">Marks: <b style="color:#4ade80;">+1</b> <b style="color:#94a3b8;">0</b></span>
+        <span class="exam-pill">Type: <b>Single</b></span>
       </div>
-      <h3 id="examQText" class="exam-q-text"></h3>
-      <label class="mark-review-row">
+
+      <h3 id="examQText" class="exam-qtext"></h3>
+
+      <label class="exam-mark-row">
         <input type="checkbox" id="markReviewCb" onchange="toggleMarkReview()" />
         <span>Mark for Review</span>
       </label>
-      <div id="examOptions"></div>
+
+      <div id="examOptions" class="exam-options"></div>
     </div>
 
-    <div class="exam-nav-row">
+    <div class="exam-footer-btns">
       <button id="examPrevBtn" class="exam-prev-btn" onclick="prevExamQuestion()">← Previous</button>
-      <button id="examSaveNextBtn" class="exam-next-btn" onclick="saveAndNextQuestion()">Save & Next</button>
+      <button id="examSaveNextBtn" class="exam-next-btn" onclick="saveAndNextQuestion()">Save &amp; Next</button>
     </div>
   </div>
 
   <!-- RESULT SUMMARY SCREEN -->
   <div id="resultSummaryScreen" class="hidden">
-    <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
-    <div class="res-header-card">
-      <h2 id="resTestTitle" class="res-title">Quiz Summary</h2>
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+
+    <div class="res-hero-card">
+      <h2 id="resTestTitle">Objective Test</h2>
       <p id="resTestMeta" class="res-meta"></p>
-      <div class="res-action-row">
-        <button class="res-btn-outline" onclick="restartQuiz()">🔄 Reattempt</button>
-        <button class="res-btn-primary" onclick="switchResultTab('solutions')">📖 View Solutions</button>
+      <div class="res-hero-btns">
+        <button class="res-btn-outline" onclick="restartQuiz()">Reattempt</button>
+        <button class="res-btn-solid" onclick="switchResultTab('solutions')">View Solutions</button>
       </div>
     </div>
 
@@ -204,74 +229,80 @@
     </div>
 
     <div id="resSummaryPane">
-      <div class="res-top-grid">
-        <div class="res-stat-box">
+      <div class="res-stat-grid">
+        <div class="res-stat-card score">
           <span class="res-stat-label">SCORE</span>
-          <span id="resScoreVal" class="res-stat-num">0/5</span>
+          <strong id="resScoreVal" class="res-stat-val">0/0</strong>
         </div>
-        <div class="res-stat-box rank-box">
+        <div class="res-stat-card rank">
           <span class="res-stat-label">RANK</span>
-          <span id="resRankVal" class="res-stat-num">#1</span>
+          <strong id="resRankVal" class="res-stat-val">#1</strong>
         </div>
       </div>
 
-      <p class="section-label">Your Progress</p>
-      <div class="prog-card">
-        <div class="prog-top"><span>✅ Correct</span><span id="progCorrectVal">0/5</span></div>
-        <div class="prog-track"><div id="progCorrectBar" class="prog-fill fill-green"></div></div>
-        <div id="progCorrectSub" class="prog-sub">+0 Marks</div>
-      </div>
-      <div class="prog-card">
-        <div class="prog-top"><span>❌ Incorrect</span><span id="progWrongVal">0/5</span></div>
-        <div class="prog-track"><div id="progWrongBar" class="prog-fill fill-red"></div></div>
-      </div>
-      <div class="prog-card">
-        <div class="prog-top"><span>⏭️ Skipped</span><span id="progSkipVal">0/5</span></div>
-        <div class="prog-track"><div id="progSkipBar" class="prog-fill fill-yellow"></div></div>
-      </div>
-      <div class="prog-card">
-        <div class="prog-top"><span>🎯 Accuracy</span><span id="progAccVal">0%</span></div>
-        <div class="prog-track"><div id="progAccBar" class="prog-fill fill-blue"></div></div>
-      </div>
-      <div class="prog-card">
-        <div class="prog-top"><span>📊 Completed</span><span id="progCompVal">0%</span></div>
-        <div class="prog-track"><div id="progCompBar" class="prog-fill fill-purple"></div></div>
-      </div>
-      <div class="prog-card">
-        <div class="prog-top"><span>⏱️ Time Taken</span><span id="progTimeVal">00:00:00</span></div>
+      <div class="res-section-card">
+        <h3 class="res-sec-title">Your Progress</h3>
+
+        <div class="prog-item">
+          <div class="prog-head"><span>✅ Correct</span><strong id="progCorrectVal">0/0</strong></div>
+          <div class="prog-bar-bg"><div id="progCorrectBar" class="prog-bar-fill green"></div></div>
+          <span id="progCorrectSub" class="prog-sub">Marks Obtained: +0</span>
+        </div>
+
+        <div class="prog-item">
+          <div class="prog-head"><span>❌ Incorrect</span><strong id="progWrongVal">0/0</strong></div>
+          <div class="prog-bar-bg"><div id="progWrongBar" class="prog-bar-fill red"></div></div>
+        </div>
+
+        <div class="prog-item">
+          <div class="prog-head"><span>⏭️ Skipped</span><strong id="progSkipVal">0/0</strong></div>
+          <div class="prog-bar-bg"><div id="progSkipBar" class="prog-bar-fill gray"></div></div>
+        </div>
+
+        <div class="prog-item">
+          <div class="prog-head"><span>🎯 Accuracy</span><strong id="progAccVal">0%</strong></div>
+          <div class="prog-bar-bg"><div id="progAccBar" class="prog-bar-fill blue"></div></div>
+        </div>
+
+        <div class="prog-item">
+          <div class="prog-head"><span>📋 Completed</span><strong id="progCompVal">0%</strong></div>
+          <div class="prog-bar-bg"><div id="progCompBar" class="prog-bar-fill purple"></div></div>
+        </div>
+
+        <div class="prog-item">
+          <div class="prog-head"><span>⏱️ Time Taken</span><strong id="progTimeVal">00:00:00</strong></div>
+        </div>
       </div>
 
-      <p class="section-label">Performance Comparison</p>
-      <div class="card">
+      <div class="res-section-card">
+        <h3 class="res-sec-title">Performance Comparison</h3>
         <table class="cmp-table">
           <thead>
             <tr>
               <th>Metric</th>
-              <th class="cmp-you">You</th>
-              <th class="cmp-topper">Topper</th>
+              <th>Topper</th>
+              <th>You</th>
               <th>Average</th>
             </tr>
           </thead>
           <tbody>
-            <tr><td>Score</td><td id="cmpYouScore" class="cmp-you">0</td><td id="cmpTopScore" class="cmp-topper">0</td><td id="cmpAvgScore">0</td></tr>
-            <tr><td>Correct</td><td id="cmpYouCorrect" class="cmp-you">0</td><td id="cmpTopCorrect" class="cmp-topper">0</td><td id="cmpAvgCorrect">0</td></tr>
-            <tr><td>Incorrect</td><td id="cmpYouWrong" class="cmp-you">0</td><td id="cmpTopWrong" class="cmp-topper">0</td><td id="cmpAvgWrong">0</td></tr>
-            <tr><td>Skipped</td><td id="cmpYouSkip" class="cmp-you">0</td><td id="cmpTopSkip" class="cmp-topper">0</td><td id="cmpAvgSkip">0</td></tr>
-            <tr><td>Accuracy</td><td id="cmpYouAcc" class="cmp-you">0%</td><td id="cmpTopAcc" class="cmp-topper">0%</td><td id="cmpAvgAcc">0%</td></tr>
+            <tr><td>Score</td><td id="cmpTopScore">-</td><td id="cmpYouScore">-</td><td id="cmpAvgScore">-</td></tr>
+            <tr><td>Correct</td><td id="cmpTopCorrect">-</td><td id="cmpYouCorrect">-</td><td id="cmpAvgCorrect">-</td></tr>
+            <tr><td>Incorrect</td><td id="cmpTopWrong">-</td><td id="cmpYouWrong">-</td><td id="cmpAvgWrong">-</td></tr>
+            <tr><td>Skipped</td><td id="cmpTopSkip">-</td><td id="cmpYouSkip">-</td><td id="cmpAvgSkip">-</td></tr>
+            <tr><td>Accuracy</td><td id="cmpTopAcc">-</td><td id="cmpYouAcc">-</td><td id="cmpAvgAcc">-</td></tr>
           </tbody>
         </table>
       </div>
     </div>
 
     <div id="resLeaderboardPane" class="hidden">
-      <div id="resLeaderboardList"></div>
+      <div id="resLeaderboardList" class="res-section-card"></div>
     </div>
 
     <div id="resSolutionsPane" class="hidden">
       <div id="resSolutionsList"></div>
     </div>
-
-    <button class="secondary-btn" onclick="goHome()">🏠 Home</button>
   </div>
 
   <!-- NOTES SCREEN -->
@@ -378,30 +409,32 @@
       <p id="noteMsg"></p>
     </div>
   </div>
-</div>
 
-<!-- BOTTOM NAVIGATION -->
-<nav id="bottomNav" class="bottom-nav">
-  <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
-    <span class="bnav-ico">📚</span>
-    <span>Study</span>
-  </button>
-  <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
-    <span class="bnav-ico">🏠</span>
-    <span>Home</span>
-  </button>
-  <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
-    <span class="bnav-ico">🤖</span>
-    <span>AI Guru</span>
-  </button>
-</nav>
+  <!-- BOTTOM NAVIGATION BAR -->
+  <nav id="bottomNav" class="bottom-nav">
+    <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
+      <span class="bnav-ico">📚</span>
+      <span>Study</span>
+    </button>
+    <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
+      <span class="bnav-ico">🏠</span>
+      <span>Home</span>
+    </button>
+    <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
+      <span class="bnav-ico">🤖</span>
+      <span>AI Guru</span>
+    </button>
+  </nav>
+</div>
 
 <script src="./script.js"></script>
 <script src="./result.js"></script>
 <script src="./nav_ai.js"></script>
 <script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('./sw.js');
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js").catch(function () {});
+    });
   }
 </script>
 </body>
