@@ -1,4 +1,4 @@
-/* Focus Board - Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -38,6 +38,14 @@
   function getSavedPass() {
     try {
       return localStorage.getItem("focusBoardPass") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function getAppLockPass() {
+    try {
+      return localStorage.getItem("focusBoardAppLock") || "";
     } catch (e) {
       return "";
     }
@@ -154,6 +162,169 @@
     if (pf) pf.classList.add("hidden");
   }
 
+  /* ---------- APP LOCK (UNLIMITED PASSWORD: LETTERS, NUMBERS, SYMBOLS) ---------- */
+  window.togglePassVis = function (inputId) {
+    var inp = document.getElementById(inputId);
+    if (inp) inp.type = inp.type === "password" ? "text" : "password";
+  };
+
+  function ensureAppLockModal() {
+    var modal = document.getElementById("appLockModal");
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "appLockModal";
+    modal.className = "fb-login-backdrop hidden";
+    modal.innerHTML = '<div id="appLockCard" class="fb-login-card"></div>';
+    document.body.appendChild(modal);
+    return modal;
+  }
+
+  window.closeAppLockModal = function () {
+    var modal = document.getElementById("appLockModal");
+    if (modal) modal.classList.add("hidden");
+  };
+
+  window.openAppLockModal = function () {
+    var modal = ensureAppLockModal();
+    var card = document.getElementById("appLockCard");
+    var existing = getAppLockPass();
+
+    if (!existing) {
+      card.innerHTML =
+        "<h2>🔒 App Lock Set Karein</h2>" +
+        "<p>Apni marzi ka koi bhi unlimited Password daalein (letters, numbers, symbols kuchh bhi chalega).</p>" +
+        '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
+        '<input type="password" id="appLockNewPass" placeholder="Naya App Lock Password" style="margin:0;flex:1;" />' +
+        '<button type="button" onclick="togglePassVis(\'appLockNewPass\')" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+        "</div>" +
+        '<button class="primary-btn" onclick="saveNewAppLock()">🔒 App Lock On Karein</button>' +
+        '<button class="secondary-btn" onclick="closeAppLockModal()" style="margin-top:8px;width:100%;">Cancel</button>' +
+        '<p id="appLockMsg" class="fb-login-msg"></p>';
+    } else {
+      card.innerHTML =
+        "<h2>🔒 App Lock Settings</h2>" +
+        '<p style="color:#4ade80;font-weight:700;">✅ App Lock abhi ON hai</p>' +
+        '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
+        '<input type="password" id="appLockOldPass" placeholder="Purana Password daalein" style="margin:0;flex:1;" />' +
+        '<button type="button" onclick="togglePassVis(\'appLockOldPass\')" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+        "</div>" +
+        '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
+        '<input type="password" id="appLockNewPass" placeholder="Naya Password (badalne ke liye)" style="margin:0;flex:1;" />' +
+        '<button type="button" onclick="togglePassVis(\'appLockNewPass\')" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+        "</div>" +
+        '<button class="primary-btn" onclick="changeAppLockPass()">🔄 Password Change Karein</button>' +
+        '<button class="danger-btn" onclick="removeAppLock()" style="margin-top:8px;width:100%;">🔓 App Lock Hatayein (Off)</button>' +
+        '<button class="secondary-btn" onclick="closeAppLockModal()" style="margin-top:8px;width:100%;">Cancel</button>' +
+        '<p id="appLockMsg" class="fb-login-msg"></p>';
+    }
+    modal.classList.remove("hidden");
+  };
+
+  window.saveNewAppLock = function () {
+    var inp = document.getElementById("appLockNewPass");
+    var msg = document.getElementById("appLockMsg");
+    var pass = inp ? inp.value : "";
+    if (!pass) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "Kripya kam se kam 1 character ka password daalein!";
+      }
+      return;
+    }
+    try {
+      localStorage.setItem("focusBoardAppLock", pass);
+    } catch (e) {}
+    closeAppLockModal();
+    alert("🔒 App Lock lag gaya hai! Agli baar app kholne par yahi password maanga jayega.");
+  };
+
+  window.changeAppLockPass = function () {
+    var oldInp = document.getElementById("appLockOldPass");
+    var newInp = document.getElementById("appLockNewPass");
+    var msg = document.getElementById("appLockMsg");
+    var oldVal = oldInp ? oldInp.value : "";
+    var newVal = newInp ? newInp.value : "";
+
+    if (oldVal !== getAppLockPass()) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "❌ Purana Password galat hai!";
+      }
+      return;
+    }
+    if (!newVal) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "Kripya Naya Password daalein!";
+      }
+      return;
+    }
+    try {
+      localStorage.setItem("focusBoardAppLock", newVal);
+    } catch (e) {}
+    closeAppLockModal();
+    alert("✅ App Lock Password badal gaya hai!");
+  };
+
+  window.removeAppLock = function () {
+    var oldInp = document.getElementById("appLockOldPass");
+    var msg = document.getElementById("appLockMsg");
+    var oldVal = oldInp ? oldInp.value : "";
+    if (oldVal !== getAppLockPass()) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "❌ App Lock hatane ke liye sahi Purana Password daalein!";
+      }
+      return;
+    }
+    try {
+      localStorage.removeItem("focusBoardAppLock");
+    } catch (e) {}
+    closeAppLockModal();
+    alert("🔓 App Lock hata diya gaya hai.");
+  };
+
+  function showAppUnlockScreen() {
+    var lockedPass = getAppLockPass();
+    if (!lockedPass) return;
+    var modal = document.getElementById("appUnlockModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "appUnlockModal";
+      modal.className = "fb-login-backdrop";
+      modal.style.zIndex = "10005";
+      modal.innerHTML =
+        '<div class="fb-login-card">' +
+        "<h2>🔒 Focus Board Locked</h2>" +
+        "<p>App kholne ke liye apna App Lock Password daalein:</p>" +
+        '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
+        '<input type="password" id="unlockPassInput" placeholder="App Lock Password" style="margin:0;flex:1;" onkeydown="if(event.key===\'Enter\') unlockFocusApp()" />' +
+        '<button type="button" onclick="togglePassVis(\'unlockPassInput\')" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+        "</div>" +
+        '<button class="primary-btn" onclick="unlockFocusApp()">🔓 Unlock App</button>' +
+        '<p id="unlockMsg" class="fb-login-msg"></p>' +
+        "</div>";
+      document.body.appendChild(modal);
+    }
+    modal.classList.remove("hidden");
+  }
+
+  window.unlockFocusApp = function () {
+    var inp = document.getElementById("unlockPassInput");
+    var msg = document.getElementById("unlockMsg");
+    var val = inp ? inp.value : "";
+    if (val === getAppLockPass()) {
+      var modal = document.getElementById("appUnlockModal");
+      if (modal) modal.classList.add("hidden");
+    } else {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "❌ Galat Password! Dobara koshish karein.";
+      }
+    }
+  };
+
+  /* ---------- LOGIN MODAL ---------- */
   function ensureLoginModal() {
     var modal = document.getElementById("fbLoginModal");
     if (modal) return modal;
@@ -167,7 +338,7 @@
       '<input type="text" id="loginContactInput" placeholder="Mobile Number (10 digits) ya Gmail" />' +
       '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
       '<input type="password" id="loginPasswordInput" placeholder="Password (letter, number, symbol kuchh bhi)" style="margin:0;flex:1;" />' +
-      '<button type="button" onclick="toggleLoginPass()" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+      '<button type="button" onclick="togglePassVis(\'loginPasswordInput\')" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
       "</div>" +
       '<input type="text" id="loginNameInput" placeholder="Apna Naam (Naye account ke liye)" />' +
       '<input type="text" id="loginClassInput" value="12th Arts" placeholder="Class (jaise: 12th Arts)" />' +
@@ -177,13 +348,6 @@
     document.body.appendChild(modal);
     return modal;
   }
-
-  window.toggleLoginPass = function () {
-    var pInp = document.getElementById("loginPasswordInput");
-    if (pInp) {
-      pInp.type = pInp.type === "password" ? "text" : "password";
-    }
-  };
 
   window.openLoginModal = function () {
     var modal = ensureLoginModal();
@@ -285,6 +449,7 @@
   };
 
   function checkInitialLogin() {
+    showAppUnlockScreen();
     var savedKey = "";
     try {
       savedKey = localStorage.getItem("focusBoardUserKey") || "";
@@ -296,6 +461,7 @@
     }
   }
 
+  /* ---------- SIDE DRAWER (3-LINE MENU) ---------- */
   function ensureSideDrawer() {
     var drawer = document.getElementById("sideDrawer");
     if (drawer) return drawer;
@@ -323,6 +489,7 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openPerformance();"><span>📊 My Performance</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openDoubts();"><span>💬 Ask a Doubt</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); shareApp();"><span>📤 Share App</span><span>→</span></button>' +
+      '<button class="drawer-menu-item" onclick="closeSideMenu(); openAppLockModal();"><span>🔒 App Lock (Password)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openLoginModal();"><span>📱 Switch / Login Account</span><span>→</span></button>' +
       "</div>";
     document.body.appendChild(drawer);
@@ -379,6 +546,7 @@
     if (msg) msg.textContent = "✓ Profile save ho gaya!";
   };
 
+  /* ---------- XP LEADERBOARD ---------- */
   function ensureXpScreen() {
     var sc = document.getElementById("xpLeaderboardScreen");
     if (sc) return sc;
