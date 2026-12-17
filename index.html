@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="style.css?v=9" />
   <link rel="stylesheet" href="result.css?v=9" />
   <link rel="stylesheet" href="nav_ai.css?v=9" />
-  <style>html,body{overscroll-behavior-y:none;}#aiChatFeed{overscroll-behavior-y:contain;}</style>
+  <style>html,body{overscroll-behavior-y:none;}#aiChatFeed{overscroll-behavior-y:contain;}.brand-row,.brand-row *{-webkit-tap-highlight-color:transparent!important;user-select:none!important;-webkit-user-select:none!important;outline:none!important;cursor:default!important;}.brand-row:active,.brand-row:focus{background:transparent!important;box-shadow:none!important;transform:none!important;}</style>
 </head>
 <body>
 
@@ -462,10 +462,11 @@
 <script src="nav_ai.js?v=11"></script>
 <script src="offline_dl.js?v=1"></script>
 <script src="ai_bubble.js?v=7"></script>
+<script src="admin_manage.js?v=1"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=20").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=22").catch(function () {});
     });
   }
 </script>
