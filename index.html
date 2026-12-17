@@ -299,7 +299,14 @@
       </select>
       <select id="noteChapter"></select>
       <input type="text" id="noteTitle" placeholder="Note Title" />
-      <textarea id="noteContent" rows="4" placeholder="Note ka content likhein..."></textarea>
+      <textarea id="noteContent" rows="4" placeholder="Note ka short description (PDF laga rahe hain to khali bhi chhod sakte hain)..."></textarea>
+      <div id="notePdfBox" style="margin:10px 0;padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px dashed rgba(56,189,248,0.45);">
+        <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:6px;">📄 PDF Note Jodein (Optional)</div>
+        <input type="url" id="notePdfUrl" placeholder="Google Drive ya Direct PDF Link paste karein" style="margin-bottom:8px;" />
+        <div style="font-size:11px;color:#94a3b8;margin:4px 0;">— YA phone se PDF file chunein (max 1.5 MB) —</div>
+        <input type="file" id="notePdfFile" accept="application/pdf,.pdf" style="font-size:12px;color:#cbd5e1;margin-bottom:2px;" onchange="var info=document.getElementById('notePdfPicked');if(!this.files||!this.files[0]){info.textContent='';return;}var f=this.files[0],mb=f.size/(1024*1024);if(mb>1.5){info.style.color='#f87171';info.textContent='⚠️ File '+mb.toFixed(1)+' MB ki hai! Badi PDF ko Google Drive par daalkar upar link paste karein.';this.value='';}else{info.style.color='#4ade80';info.textContent='✓ Selected: '+f.name+' ('+Math.round(f.size/1024)+' KB)';}" />
+        <div id="notePdfPicked" style="font-size:11px;color:#4ade80;margin-top:4px;"></div>
+      </div>
       <button class="primary-btn" onclick="addNoteToFirebase()">Save Note</button>
       <p id="noteMsg"></p>
     </div>
