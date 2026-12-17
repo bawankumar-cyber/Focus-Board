@@ -1,24 +1,34 @@
-// Focus Board v8 - Safe Network-First Service Worker
-self.addEventListener("install", function () {
+const CACHE_NAME = "focus-board-v9";
+
+self.addEventListener("install", function (e) {
   self.skipWaiting();
 });
 
-self.addEventListener("activate", function (event) {
-  event.waitUntil(
+self.addEventListener("activate", function (e) {
+  e.waitUntil(
     caches.keys().then(function (keys) {
-      return Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      return Promise.all(
+        keys.filter(function (k) {
+          return k !== CACHE_NAME;
+        }).map(function (k) {
+          return caches.delete(k);
+        })
+      );
     }).then(function () {
       return self.clients.claim();
     })
   );
 });
 
-self.addEventListener("fetch", function (event) {
-  event.respondWith(
-    fetch(event.request).catch(function () {
-      return new Response("Internet connection check karein aur refresh karein.", {
-        status: 503,
-        headers: { "Content-Type": "text/plain; charset=utf-8" }
+self.addEventListener("fetch", function (e) {
+  if (e.request.method !== "GET") return;
+  e.respondWith(
+    fetch(e.request).catch(function () {
+      return caches.match(e.request).then(function (cached) {
+        return cached || new Response("Internet slow ya offline hai. Kripya dubara koshish karein.", {
+          status: 503,
+          headers: { "Content-Type": "text/plain; charset=utf-8" }
+        });
       });
     })
   );
