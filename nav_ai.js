@@ -1,4 +1,4 @@
-/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP, 1-Tap Install, Notif Sound & AI Guru */
+/* Focus Board - Auto Update, App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP, 1-Tap Install, Notif Sound & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -498,6 +498,7 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openDoubts();"><span>💬 Ask a Doubt</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); shareApp();"><span>📤 Share App</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); triggerInstallApp();"><span>📲 Install App</span><span>→</span></button>' +
+      '<button class="drawer-menu-item" onclick="closeSideMenu(); forceUpdateApp(String(Date.now()).slice(-4));"><span>🔄 Check & Update App (v8)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openAppLockModal();"><span>🔒 App Lock (Password)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="toggleNotifSound()"><span id="drawerSoundLabel">🔔 Notification Sound: ON</span><span>🔊</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openLoginModal();"><span>📱 Switch / Login Account</span><span>→</span></button>' +
@@ -726,6 +727,68 @@
     home.appendChild(box);
   }
 
+  /* ---------- AUTO APP UPDATE CHECK & 1-TAP REFRESH ---------- */
+  var CURRENT_APP_VERSION = "8";
+
+  window.forceUpdateApp = async function (targetVer) {
+    try {
+      localStorage.setItem("focusBoardAppVersion", String(targetVer || CURRENT_APP_VERSION));
+    } catch (e) {}
+    try {
+      if ("caches" in window) {
+        var keys = await caches.keys();
+        await Promise.all(keys.map(function (k) { return caches.delete(k); }));
+      }
+    } catch (e) {}
+    try {
+      if ("serviceWorker" in navigator) {
+        var regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(function (r) { return r.unregister(); }));
+      }
+    } catch (e) {}
+    var baseUrl = window.location.origin + window.location.pathname;
+    window.location.replace(baseUrl + "?v=" + encodeURIComponent(targetVer || CURRENT_APP_VERSION) + "&t=" + Date.now());
+  };
+
+  function showAppUpdateBanner(latestVer, noteText) {
+    var home = document.getElementById("homeScreen");
+    if (!home || document.getElementById("fbAppUpdateBanner")) return;
+    var box = document.createElement("div");
+    box.id = "fbAppUpdateBanner";
+    box.style.cssText =
+      "display:flex;align-items:center;justify-content:space-between;gap:10px;" +
+      "background:linear-gradient(135deg,rgba(250,204,21,0.22),rgba(249,115,22,0.18));" +
+      "border:1px solid rgba(250,204,21,0.55);border-radius:14px;padding:10px 12px;margin-bottom:12px;";
+    box.innerHTML =
+      '<div style="font-size:12px;color:#f8fafc;line-height:1.35;">' +
+      '<strong>🚀 Naya Update Ready (v' + escapeHtml(latestVer) + ')</strong><br>' +
+      '<span style="color:#fde68a;">' + escapeHtml(noteText || "Naye sawal aur features load karne ke liye update karein") + '</span>' +
+      '</div>' +
+      '<button type="button" onclick="forceUpdateApp(\'' + escapeHtml(latestVer) + '\')" style="background:#facc15;color:#0f172a;border:none;border-radius:10px;padding:8px 12px;font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;">Update</button>';
+    home.insertBefore(box, home.firstChild);
+  }
+
+  async function checkForAppUpdate() {
+    var seenVer = "";
+    try {
+      seenVer = localStorage.getItem("focusBoardAppVersion") || "";
+    } catch (e) {}
+    if (seenVer && seenVer !== CURRENT_APP_VERSION) {
+      showAppUpdateBanner(CURRENT_APP_VERSION, "App ka naya version aa gaya hai!");
+    }
+    try {
+      var res = await fetch("./version.json?t=" + Date.now(), { cache: "no-store" });
+      if (res.ok) {
+        var data = await res.json();
+        if (data && data.version && String(data.version) !== CURRENT_APP_VERSION) {
+          showAppUpdateBanner(String(data.version), data.message || "Naye sawal aur features uplabdh hain!");
+        } else if (seenVer !== CURRENT_APP_VERSION) {
+          try { localStorage.setItem("focusBoardAppVersion", CURRENT_APP_VERSION); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
+
   /* ---------- 1-TAP PWA INSTALL APP BUTTON ---------- */
   var _deferredInstallPrompt = null;
 
@@ -878,6 +941,7 @@
     renderHomeXP();
     ensureQuoteFooter();
     setupNotifSoundObserver();
+    checkForAppUpdate();
     checkInitialLogin();
   });
   ensureQuoteFooter();
