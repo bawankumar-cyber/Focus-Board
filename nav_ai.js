@@ -715,6 +715,7 @@
     };
   }
 
+
   function ensureQuoteFooter() {
     var home = document.getElementById("homeScreen");
     if (!home || document.getElementById("pwQuoteFooter")) return;
@@ -727,10 +728,15 @@
     home.appendChild(box);
   }
 
+
+
+
+
   /* ---------- PDF NOTES SUPPORT (DRIVE LINK + PHONE PDF UPLOAD) ---------- */
   function normalizePdfLink(url) {
     var u = String(url || "").trim();
     if (!u) return "";
+    // Convert Google Drive /file/d/<ID>/view... to /preview for easy viewing
     var m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
     if (m && m[1]) {
       return "https://drive.google.com/file/d/" + m[1] + "/view?usp=sharing";
