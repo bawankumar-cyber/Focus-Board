@@ -450,6 +450,10 @@
     <span class="bnav-ico">🤖</span>
     <span>AI Guru</span>
   </button>
+  <button id="navBtnDl" class="bnav-btn" onclick="openDownloads()">
+    <span class="bnav-ico">⬇️</span>
+    <span>Downloads</span>
+  </button>
   <button id="navBtnXp" class="bnav-btn" onclick="switchBottomTab('xp')">
     <span class="bnav-ico">🏆</span>
     <span>XP Rank</span>
@@ -459,10 +463,11 @@
 <script src="script.js?v=9"></script>
 <script src="result.js?v=9"></script>
 <script src="nav_ai.js?v=11"></script>
+<script src="offline_dl.js?v=1"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=11").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=12").catch(function () {});
     });
   }
 </script>
