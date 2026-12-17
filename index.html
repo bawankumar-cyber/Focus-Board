@@ -13,6 +13,7 @@
   <link rel="stylesheet" href="style.css?v=9" />
   <link rel="stylesheet" href="result.css?v=9" />
   <link rel="stylesheet" href="nav_ai.css?v=9" />
+  <style>html,body{overscroll-behavior-y:none;}#aiChatFeed{overscroll-behavior-y:contain;}</style>
 </head>
 <body>
 
@@ -464,7 +465,7 @@
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=19").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=20").catch(function () {});
     });
   }
 </script>
