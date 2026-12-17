@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Persistent Chat History + Draggable Bubble (v5) */
+/* Focus Board - Professional Online AI Guru + Persistent Chat History + Draggable Bubble (v6) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -362,10 +362,155 @@
     renderAllHistory();
   };
 
-  /* ---------- ONLINE AI GURU CALL (NO OFFLINE FALLBACK) ---------- */
+  /* ---------- ONLINE AI GURU CALL (AUTO-WAIT & RETRY ON SLOW/DROP NETWORK) ---------- */
   function setSendDisabled(disabled) {
     var btn = document.getElementById("aiGuruSendBtn");
     if (btn) btn.disabled = !!disabled;
+  }
+
+  function makeThinkingEl(label) {
+    var row = document.createElement("div");
+    row.className = "aig-msg-row bot";
+    row.innerHTML =
+      '<div class="aig-bubble">' +
+      '  <div class="aig-thinking"><span class="aig-think-text">' + escapeHtml(label) + '</span><span class="aig-dots"><span></span><span></span><span></span></span></div>' +
+      '</div>';
+    return row;
+  }
+
+  function updateThinkingText(row, label) {
+    if (!row) return;
+    var el = row.querySelector(".aig-think-text");
+    if (el) el.textContent = label;
+  }
+
+  function sendWithAutoWait(contents, typingRow, onSuccess, onFinalFail) {
+    var startedAt = Date.now();
+    var MAX_WAIT_MS = 120000; // Wait calmly up to 2 minutes for internet
+    var ATTEMPT_TIMEOUT_MS = 30000;
+    var RETRY_DELAY_MS = 3000;
+    var finished = false;
+    var retryTimer = null;
+    var onlineHandler = null;
+    var waitHintTimer = setTimeout(function () {
+      if (!finished) updateThinkingText(typingRow, "बेहतर नेटवर्क का इंतज़ार कर रहा है");
+    }, 10000);
+
+    function cleanup() {
+      finished = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (waitHintTimer) clearTimeout(waitHintTimer);
+      if (onlineHandler) window.removeEventListener("online", onlineHandler);
+    }
+
+    function scheduleRetry() {
+      if (finished) return;
+      if (Date.now() - startedAt >= MAX_WAIT_MS) {
+        cleanup();
+        onFinalFail();
+        return;
+      }
+      updateThinkingText(typingRow, "बेहतर नेटवर्क का इंतज़ार कर रहा है");
+      if (!onlineHandler) {
+        onlineHandler = function () {
+          if (finished) return;
+          if (retryTimer) clearTimeout(retryTimer);
+          updateThinkingText(typingRow, "AI Guru सोच रहा है");
+          attempt();
+        };
+        window.addEventListener("online", onlineHandler);
+      }
+      retryTimer = setTimeout(function () {
+        if (finished) return;
+        if (navigator.onLine) updateThinkingText(typingRow, "AI Guru सोच रहा है");
+        attempt();
+      }, RETRY_DELAY_MS);
+    }
+
+    function attempt() {
+      if (finished) return;
+      if (Date.now() - startedAt >= MAX_WAIT_MS) {
+        cleanup();
+        onFinalFail();
+        return;
+      }
+
+      var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+      var tOut = ctrl ? setTimeout(function () { ctrl.abort(); }, ATTEMPT_TIMEOUT_MS) : null;
+
+      fetch(WORKER_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: contents }),
+        signal: ctrl ? ctrl.signal : undefined
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          return res.json();
+        })
+        .then(function (data) {
+          if (tOut) clearTimeout(tOut);
+          var reply = (data && typeof data.reply === "string") ? data.reply.trim() : "";
+          if (!reply || reply.indexOf("Maaf kijiye, abhi jawab nahi mil paya") === 0) {
+            throw new Error("Empty reply");
+          }
+          cleanup();
+          onSuccess(reply);
+        })
+        .catch(function () {
+          if (tOut) clearTimeout(tOut);
+          scheduleRetry();
+        });
+    }
+
+    attempt();
+  }
+
+  window.retryLastAiGuru = function (btnEl) {
+    if (isBusy) return;
+    var row = btnEl && btnEl.closest ? btnEl.closest(".aig-msg-row") : null;
+    if (row && row.parentNode) row.parentNode.removeChild(row);
+    if (!chatHistory.length) return;
+    isBusy = true;
+    setSendDisabled(true);
+    var feed = document.getElementById("aiChatFeed");
+    var typingRow = makeThinkingEl("AI Guru सोच रहा है");
+    if (feed) { feed.appendChild(typingRow); feed.scrollTop = feed.scrollHeight; }
+    var contents = chatHistory.slice(-MAX_CONTEXT).map(function (m) {
+      return { role: m.role === "user" ? "user" : "model", parts: [{ text: String(m.text || "") }] };
+    });
+    sendWithAutoWait(
+      contents,
+      typingRow,
+      function (reply) {
+        if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        var tBot = nowTime();
+        chatHistory.push({ role: "model", text: reply, time: tBot });
+        saveHistory(chatHistory);
+        appendMessageRow("bot", reply, tBot, false);
+        isBusy = false; setSendDisabled(false);
+      },
+      function () {
+        if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        showRetryError();
+        isBusy = false; setSendDisabled(false);
+      }
+    );
+  };
+
+  function showRetryError() {
+    var feed = document.getElementById("aiChatFeed");
+    if (!feed) return;
+    var row = document.createElement("div");
+    row.className = "aig-msg-row bot";
+    row.innerHTML =
+      '<div class="aig-bubble aig-error">' +
+      '  लंबे समय से नेटवर्क उपलब्ध नहीं हो पाया। जब इंटरनेट आ जाए तो नीचे दबाएँ:<br>' +
+      '  <button type="button" onclick="retryLastAiGuru(this)" style="margin-top:8px;padding:6px 12px;border-radius:8px;border:1px solid rgba(252,165,165,0.45);background:rgba(127,29,29,0.5);color:#fee2e2;font-size:12px;font-weight:600;cursor:pointer;">↻ दोबारा प्रयास करें</button>' +
+      '</div>' +
+      '<div class="aig-meta">AI Guru • ' + escapeHtml(nowTime()) + '</div>';
+    feed.appendChild(row);
+    feed.scrollTop = feed.scrollHeight;
   }
 
   window.askAiGuru = function () {
@@ -385,32 +530,16 @@
     saveHistory(chatHistory);
     appendMessageRow("user", q, tUser, false);
 
-    if (!navigator.onLine) {
-      appendMessageRow(
-        "bot",
-        "इंटरनेट कनेक्शन उपलब्ध नहीं है। AI Guru केवल ऑनलाइन काम करता है, कृपया इंटरनेट चालू करके दोबारा प्रयास करें।",
-        nowTime(),
-        true
-      );
-      return;
-    }
-
     isBusy = true;
     setSendDisabled(true);
 
     var feed = document.getElementById("aiChatFeed");
-    var typingRow = document.createElement("div");
-    typingRow.className = "aig-msg-row bot";
-    typingRow.innerHTML =
-      '<div class="aig-bubble">' +
-      '  <div class="aig-thinking"><span>AI Guru सोच रहा है</span><span class="aig-dots"><span></span><span></span><span></span></span></div>' +
-      '</div>';
+    var typingRow = makeThinkingEl("AI Guru सोच रहा है");
     if (feed) {
       feed.appendChild(typingRow);
       feed.scrollTop = feed.scrollHeight;
     }
 
-    // Build context from persisted history
     var contents = chatHistory.slice(-MAX_CONTEXT).map(function (m) {
       return {
         role: m.role === "user" ? "user" : "model",
@@ -418,52 +547,30 @@
       };
     });
 
-    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
-    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 25000) : null;
-
-    fetch(WORKER_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contents: contents }),
-      signal: ctrl ? ctrl.signal : undefined
-    })
-      .then(function (res) {
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        return res.json();
-      })
-      .then(function (data) {
-        if (timer) clearTimeout(timer);
-        if (typingRow && typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
-
-        var reply = (data && typeof data.reply === "string") ? data.reply.trim() : "";
-        if (!reply || reply.indexOf("Maaf kijiye, abhi jawab nahi mil paya") === 0) {
-          throw new Error("Empty reply");
-        }
-
+    sendWithAutoWait(
+      contents,
+      typingRow,
+      function (reply) {
+        if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
         var tBot = nowTime();
         chatHistory.push({ role: "model", text: reply, time: tBot });
         saveHistory(chatHistory);
         appendMessageRow("bot", reply, tBot, false);
-      })
-      .catch(function () {
-        if (timer) clearTimeout(timer);
-        if (typingRow && typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
-        appendMessageRow(
-          "bot",
-          "अभी AI Guru से उत्तर प्राप्त नहीं हो सका। कृपया अपना इंटरनेट कनेक्शन जाँचें और थोड़ी देर बाद पुनः प्रयास करें।",
-          nowTime(),
-          true
-        );
-      })
-      .finally(function () {
         isBusy = false;
         setSendDisabled(false);
         var box = document.getElementById("aiGuruInput");
         if (box) box.focus();
-      });
+      },
+      function () {
+        if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        showRetryError();
+        isBusy = false;
+        setSendDisabled(false);
+      }
+    );
   };
 
-  window.askQuickGuru = function (text) {
+    window.askQuickGuru = function (text) {
     upgradeAiGuruScreen();
     var inp = document.getElementById("aiGuruInput");
     if (inp) {
