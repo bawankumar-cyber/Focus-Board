@@ -1,4 +1,4 @@
-/* Focus Board - Auto Update, App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP, 1-Tap Install, Notif Sound & AI Guru */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -498,7 +498,7 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openDoubts();"><span>💬 Ask a Doubt</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); shareApp();"><span>📤 Share App</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); triggerInstallApp();"><span>📲 Install App</span><span>→</span></button>' +
-      '<button class="drawer-menu-item" onclick="closeSideMenu(); forceUpdateApp(String(Date.now()).slice(-4));"><span>🔄 Check & Update App (v8)</span><span>→</span></button>' +
+      '<button class="drawer-menu-item" onclick="closeSideMenu(); forceUpdateApp(String(Date.now()).slice(-4));"><span>🔄 Check & Update App (v9)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openAppLockModal();"><span>🔒 App Lock (Password)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="toggleNotifSound()"><span id="drawerSoundLabel">🔔 Notification Sound: ON</span><span>🔊</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openLoginModal();"><span>📱 Switch / Login Account</span><span>→</span></button>' +
@@ -715,6 +715,7 @@
     };
   }
 
+
   function ensureQuoteFooter() {
     var home = document.getElementById("homeScreen");
     if (!home || document.getElementById("pwQuoteFooter")) return;
@@ -727,8 +728,278 @@
     home.appendChild(box);
   }
 
+
+
+
+
+  /* ---------- PDF NOTES SUPPORT (DRIVE LINK + PHONE PDF UPLOAD) ---------- */
+  function normalizePdfLink(url) {
+    var u = String(url || "").trim();
+    if (!u) return "";
+    // Convert Google Drive /file/d/<ID>/view... to /preview for easy viewing
+    var m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (m && m[1]) {
+      return "https://drive.google.com/file/d/" + m[1] + "/view?usp=sharing";
+    }
+    return u;
+  }
+
+  function ensureNotePdfFields() {
+    var contentEl = document.getElementById("noteContent");
+    if (!contentEl || document.getElementById("notePdfBox")) return;
+    var wrap = document.createElement("div");
+    wrap.id = "notePdfBox";
+    wrap.style.cssText =
+      "margin:10px 0;padding:10px;border-radius:12px;" +
+      "background:rgba(15,23,42,0.7);border:1px dashed rgba(56,189,248,0.45);";
+    wrap.innerHTML =
+      '<div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:6px;">📄 PDF Note Jodein (Optional)</div>' +
+      '<input type="url" id="notePdfUrl" placeholder="Google Drive ya Direct PDF Link paste karein" style="margin-bottom:8px;" />' +
+      '<div style="font-size:11px;color:#94a3b8;margin:4px 0;">— YA phone se PDF file chunein (max 1.5 MB) —</div>' +
+      '<input type="file" id="notePdfFile" accept="application/pdf,.pdf" style="font-size:12px;color:#cbd5e1;margin-bottom:2px;" />' +
+      '<div id="notePdfPicked" style="font-size:11px;color:#4ade80;margin-top:4px;"></div>';
+
+    contentEl.placeholder = "Note ka short description (PDF laga rahe hain to khali bhi chhod sakte hain)...";
+    if (contentEl.parentNode) {
+      contentEl.parentNode.insertBefore(wrap, contentEl.nextSibling);
+    }
+
+    var fileInp = document.getElementById("notePdfFile");
+    if (fileInp) {
+      fileInp.addEventListener("change", function () {
+        var info = document.getElementById("notePdfPicked");
+        if (!fileInp.files || !fileInp.files[0]) {
+          if (info) info.textContent = "";
+          return;
+        }
+        var f = fileInp.files[0];
+        var mb = f.size / (1024 * 1024);
+        if (mb > 1.5) {
+          if (info) {
+            info.style.color = "#f87171";
+            info.textContent = "⚠️ File " + mb.toFixed(1) + " MB ki hai! Badi PDF ko Google Drive par daalkar upar link paste karein.";
+          }
+          fileInp.value = "";
+        } else {
+          if (info) {
+            info.style.color = "#4ade80";
+            info.textContent = "✓ Selected: " + f.name + " (" + Math.round(f.size / 1024) + " KB)";
+          }
+        }
+      });
+    }
+  }
+
+  function readFileAsDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { reject(new Error("read failed")); };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  window.openUploadedPdf = function (btnEl) {
+    var dataUrl = btnEl ? btnEl.getAttribute("data-pdf") : "";
+    var name = btnEl ? (btnEl.getAttribute("data-name") || "Focus-Board-Note.pdf") : "Focus-Board-Note.pdf";
+    if (!dataUrl) return;
+    try {
+      var parts = dataUrl.split(",");
+      var mimeMatch = parts[0].match(/:(.*?);/);
+      var mime = mimeMatch ? mimeMatch[1] : "application/pdf";
+      var bstr = atob(parts[1]);
+      var n = bstr.length;
+      var u8arr = new Uint8Array(n);
+      while (n--) u8arr[n] = bstr.charCodeAt(n);
+      var blob = new Blob([u8arr], { type: mime });
+      var blobUrl = URL.createObjectURL(blob);
+      var win = window.open(blobUrl, "_blank");
+      if (!win) {
+        var a = document.createElement("a");
+        a.href = blobUrl;
+        a.download = name;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    } catch (e) {
+      alert("PDF kholne mein dikkat aayi. Kripya Download button dabayein.");
+    }
+  };
+
+  var _prevOpenAdmin = window.openAdmin;
+  if (typeof _prevOpenAdmin === "function") {
+    window.openAdmin = function () {
+      _prevOpenAdmin();
+      ensureNotePdfFields();
+    };
+  }
+
+  window.addNoteToFirebase = async function () {
+    ensureNotePdfFields();
+    var subject = document.getElementById("noteAdminSubject").value;
+    var chapter = document.getElementById("noteChapter").value;
+    var title = document.getElementById("noteTitle").value.trim();
+    var content = document.getElementById("noteContent").value.trim();
+    var pdfUrlEl = document.getElementById("notePdfUrl");
+    var pdfFileEl = document.getElementById("notePdfFile");
+    var msgEl = document.getElementById("noteMsg");
+
+    var pdfUrl = pdfUrlEl ? normalizePdfLink(pdfUrlEl.value) : "";
+    var file = pdfFileEl && pdfFileEl.files && pdfFileEl.files[0] ? pdfFileEl.files[0] : null;
+
+    if (!title) {
+      msgEl.style.color = "#f87171";
+      msgEl.textContent = "Kripya Note ka Title zaroor likhein!";
+      return;
+    }
+    if (!content && !pdfUrl && !file) {
+      msgEl.style.color = "#f87171";
+      msgEl.textContent = "Kripya text content likhein, ya PDF Link/File lagayein!";
+      return;
+    }
+
+    var payload = {
+      title: title,
+      content: content || (pdfUrl || file ? "PDF Note attached hai. Neeche button dabakar padhein." : "")
+    };
+
+    msgEl.style.color = "#38bdf8";
+    msgEl.textContent = "⏳ Note save ho raha hai...";
+
+    if (pdfUrl) {
+      payload.pdfUrl = pdfUrl;
+    } else if (file) {
+      if (file.size > 1.5 * 1024 * 1024) {
+        msgEl.style.color = "#f87171";
+        msgEl.textContent = "PDF 1.5 MB se badi hai! Google Drive link paste karein.";
+        return;
+      }
+      try {
+        payload.pdfData = await readFileAsDataUrl(file);
+        payload.pdfName = file.name || "notes.pdf";
+      } catch (e) {
+        msgEl.style.color = "#f87171";
+        msgEl.textContent = "PDF file padhne mein error aaya!";
+        return;
+      }
+    }
+
+    try {
+      var path = encodeURIComponent(subject) + "/" + encodeURIComponent(chapter);
+      var res = await fetch(dbURL + "/notes/" + path + ".json", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error("Save failed");
+
+      document.getElementById("noteTitle").value = "";
+      document.getElementById("noteContent").value = "";
+      if (pdfUrlEl) pdfUrlEl.value = "";
+      if (pdfFileEl) pdfFileEl.value = "";
+      var info = document.getElementById("notePdfPicked");
+      if (info) info.textContent = "";
+
+      msgEl.style.color = "#4ade80";
+      msgEl.textContent = payload.pdfUrl || payload.pdfData ? "✅ PDF Note save ho gaya!" : "✅ Note save ho gaya!";
+      if (typeof sendUpdateAlert === "function") {
+        var icon = payload.pdfUrl || payload.pdfData ? "📄 नया PDF नोट जुड़ा: " : "🔔 नया नोट जुड़ा: ";
+        sendUpdateAlert(icon + subject + " (" + chapter + ")");
+      }
+    } catch (e) {
+      msgEl.style.color = "#f87171";
+      msgEl.textContent = "❌ Save nahi hua! Internet ya file size check karein.";
+    }
+  };
+
+  window.openNotes = async function (subject, chapter) {
+    currentSubject = subject;
+    currentChapter = chapter;
+    hideAllScreens();
+    document.getElementById("notesScreen").classList.remove("hidden");
+    document.getElementById("notesTitle").textContent = chapter + " - Notes";
+
+    var feed = document.getElementById("notesFeed");
+    feed.innerHTML = "<p style='color:#94a3b8;font-size:13px;'>Loading notes...</p>";
+
+    try {
+      var path = encodeURIComponent(subject) + "/" + encodeURIComponent(chapter);
+      var res = await fetch(dbURL + "/notes/" + path + ".json");
+      var data = await res.json();
+      feed.innerHTML = "";
+
+      if (!data) {
+        feed.innerHTML = "<p style='color:#94a3b8;font-size:13px;'>Is chapter me abhi koi note nahi hai.</p>";
+        return;
+      }
+
+      Object.values(data).reverse().forEach(function (n) {
+        if (!n) return;
+        var card = document.createElement("div");
+        card.className = "doubt-card";
+
+        var titleEl = document.createElement("strong");
+        titleEl.style.fontSize = "15px";
+        titleEl.textContent = (n.pdfUrl || n.pdfData ? "📄 " : "📝 ") + (n.title || "Note");
+        card.appendChild(titleEl);
+
+        if (n.content) {
+          var bodyEl = document.createElement("p");
+          bodyEl.style.margin = "6px 0 0 0";
+          bodyEl.style.whiteSpace = "pre-line";
+          bodyEl.textContent = n.content;
+          card.appendChild(bodyEl);
+        }
+
+        if (n.pdfUrl) {
+          var linkBtn = document.createElement("a");
+          linkBtn.href = n.pdfUrl;
+          linkBtn.target = "_blank";
+          linkBtn.rel = "noopener";
+          linkBtn.textContent = "📄 Open / Read PDF";
+          linkBtn.style.cssText =
+            "display:inline-block;margin-top:10px;background:linear-gradient(135deg,#0284c7,#2563eb);" +
+            "color:#ffffff;text-decoration:none;padding:9px 14px;border-radius:10px;font-size:13px;font-weight:700;";
+          card.appendChild(linkBtn);
+        }
+
+        if (n.pdfData) {
+          var btnRow = document.createElement("div");
+          btnRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;";
+
+          var openBtn = document.createElement("button");
+          openBtn.type = "button";
+          openBtn.textContent = "📄 Open PDF";
+          openBtn.setAttribute("data-pdf", n.pdfData);
+          openBtn.setAttribute("data-name", n.pdfName || (n.title || "note") + ".pdf");
+          openBtn.style.cssText =
+            "background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border:none;" +
+            "padding:9px 14px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;";
+          openBtn.onclick = function () { openUploadedPdf(openBtn); };
+
+          var dlLink = document.createElement("a");
+          dlLink.href = n.pdfData;
+          dlLink.download = n.pdfName || (n.title || "note") + ".pdf";
+          dlLink.textContent = "📥 Download";
+          dlLink.style.cssText =
+            "display:inline-block;background:rgba(30,41,59,0.95);border:1px solid rgba(56,189,248,0.45);" +
+            "color:#38bdf8;text-decoration:none;padding:8px 14px;border-radius:10px;font-size:13px;font-weight:700;";
+
+          btnRow.appendChild(openBtn);
+          btnRow.appendChild(dlLink);
+          card.appendChild(btnRow);
+        }
+
+        feed.appendChild(card);
+      });
+    } catch (e) {
+      feed.innerHTML = "<p style='color:#f87171;font-size:13px;'>Notes load nahi ho sake. Internet check karein.</p>";
+    }
+  };
+
   /* ---------- AUTO APP UPDATE CHECK & 1-TAP REFRESH ---------- */
-  var CURRENT_APP_VERSION = "8";
+  var CURRENT_APP_VERSION = "9";
 
   window.forceUpdateApp = async function (targetVer) {
     try {
@@ -941,6 +1212,7 @@
     renderHomeXP();
     ensureQuoteFooter();
     setupNotifSoundObserver();
+    ensureNotePdfFields();
     checkForAppUpdate();
     checkInitialLogin();
   });
