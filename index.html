@@ -19,34 +19,45 @@
 <div class="app-container">
   <header class="app-header">
     <div class="header-flex">
-      <div class="brand-row" onclick="secretTap()">
-        <svg class="fb-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Focus Board Logo">
-          <defs>
-            <linearGradient id="fbRing" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#facc15"/>
-              <stop offset="50%" stop-color="#4ade80"/>
-              <stop offset="100%" stop-color="#06b6d4"/>
-            </linearGradient>
-            <linearGradient id="fbMetal" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#3f3f46"/>
-              <stop offset="50%" stop-color="#18181b"/>
-              <stop offset="100%" stop-color="#09090b"/>
-            </linearGradient>
-          </defs>
-          <circle cx="60" cy="60" r="56" fill="#ffffff" stroke="url(#fbRing)" stroke-width="5"/>
-          <text x="60" y="68" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="48" fill="url(#fbMetal)" letter-spacing="-2">FB</text>
-          <path d="M22 86 Q48 68 74 78 T102 74 Q76 88 52 80 T22 86 Z" fill="#f59e0b"/>
-          <path d="M26 91 Q52 78 76 86 T98 83 Q72 93 50 87 T26 91 Z" fill="#18181b"/>
-        </svg>
-        <div class="brand-text">
-          <h1 id="appTitle">Focus Board</h1>
-          <p class="subtitle">Class 12 Arts • Bihar Board</p>
+      <div class="header-left">
+        <button class="pw-menu-btn" onclick="openSideMenu()" aria-label="Menu">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+
+        <div class="brand-row" onclick="secretTap()">
+          <svg class="fb-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Focus Board Logo">
+            <defs>
+              <linearGradient id="fbRing" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#facc15"/>
+                <stop offset="50%" stop-color="#4ade80"/>
+                <stop offset="100%" stop-color="#06b6d4"/>
+              </linearGradient>
+              <linearGradient id="fbMetal" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#3f3f46"/>
+                <stop offset="50%" stop-color="#18181b"/>
+                <stop offset="100%" stop-color="#09090b"/>
+              </linearGradient>
+            </defs>
+            <circle cx="60" cy="60" r="56" fill="#ffffff" stroke="url(#fbRing)" stroke-width="5"/>
+            <text x="60" y="68" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="48" fill="url(#fbMetal)" letter-spacing="-2">FB</text>
+            <path d="M22 86 Q48 68 74 78 T102 74 Q76 88 52 80 T22 86 Z" fill="#f59e0b"/>
+            <path d="M26 91 Q52 78 76 86 T98 83 Q72 93 50 87 T26 91 Z" fill="#18181b"/>
+          </svg>
+          <div class="brand-text">
+            <h1 id="appTitle">Focus Board</h1>
+            <p class="subtitle">Class 12 Arts • Bihar Board</p>
+          </div>
         </div>
       </div>
 
-      <button class="bell-btn" onclick="openNotifications()" aria-label="Notifications">
-        🔔<span id="bellBadge" class="bell-badge hidden"></span>
-      </button>
+      <div class="header-actions">
+        <button class="share-btn" onclick="shareApp()" aria-label="Share App">📤 Share</button>
+        <button class="bell-btn" onclick="openNotifications()" aria-label="Notifications">
+          🔔<span id="bellBadge" class="bell-badge hidden"></span>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -93,6 +104,75 @@
 
     <button class="doubt-main-btn" onclick="openDoubts()">💬 Ask a Doubt (Live Forum)</button>
     <button class="perf-main-btn" onclick="openPerformance()">📊 My Performance</button>
+  </div>
+
+  <!-- STUDY SCREEN (BOTTOM TAB) -->
+  <div id="studyScreen" class="hidden">
+    <h2 style="margin-bottom:10px;">📚 Study &amp; Notes</h2>
+    <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Kisi bhi subject ko chun kar chapters, quizzes aur PDF notes padhein:</p>
+    <div class="study-card-list">
+      <button class="study-sub-card" onclick="openChapters('History')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">🏛️</span>
+          <div>
+            <div class="study-sub-title">History (इतिहास)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Geography')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">🌍</span>
+          <div>
+            <div class="study-sub-title">Geography (भूगोल)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Political Science')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">⚖️</span>
+          <div>
+            <div class="study-sub-title">Political Science (राजनीति विज्ञान)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Hindi')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">📖</span>
+          <div>
+            <div class="study-sub-title">Hindi (हिंदी)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- AI GURU SCREEN (BOTTOM TAB) -->
+  <div id="aiGuruScreen" class="hidden">
+    <div class="ai-header-box">
+      <h2>🤖 AI Guru</h2>
+      <p>Class 12 Arts ke kisi bhi topic, sawal ya chapter ke baare mein poochhein!</p>
+    </div>
+    <div class="ai-chips">
+      <button class="ai-chip" onclick="askQuickGuru('हड़प्पा सभ्यता की खोज')">हड़प्पा सभ्यता</button>
+      <button class="ai-chip" onclick="askQuickGuru('मौर्य साम्राज्य')">मौर्य साम्राज्य</button>
+      <button class="ai-chip" onclick="askQuickGuru('महाभारत')">महाभारत</button>
+      <button class="ai-chip" onclick="askQuickGuru('अशोक के अभिलेख')">अशोक</button>
+    </div>
+    <div id="aiChatFeed" class="ai-chat-feed">
+      <div class="ai-msg bot">Namaste! Main aapka <strong>Focus Board AI Guru</strong> hoon. Neeche apna sawal likhein aur main aapke syllabus aur notes se turant jawab khoj dunga.</div>
+    </div>
+    <div class="ai-input-row">
+      <input type="text" id="aiGuruInput" placeholder="Apna sawal yahan likhein..." onkeydown="if(event.key==='Enter') askAiGuru()" />
+      <button class="primary-btn" onclick="askAiGuru()" style="width:auto;padding:0 16px;">Send</button>
+    </div>
   </div>
 
   <!-- CHAPTER SCREEN -->
@@ -224,6 +304,26 @@
     </div>
   </div>
 </div>
+
+<!-- 1-LINE 4-TAB BOTTOM NAV -->
+<nav id="bottomNav" class="bottom-nav">
+  <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
+    <span class="bnav-ico">📚</span>
+    <span>Study</span>
+  </button>
+  <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
+    <span class="bnav-ico">🏠</span>
+    <span>Home</span>
+  </button>
+  <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
+    <span class="bnav-ico">🤖</span>
+    <span>AI Guru</span>
+  </button>
+  <button id="navBtnXp" class="bnav-btn" onclick="switchBottomTab('xp')">
+    <span class="bnav-ico">🏆</span>
+    <span>XP Rank</span>
+  </button>
+</nav>
 
 <script src="script.js?v=9"></script>
 <script src="result.js?v=9"></script>
