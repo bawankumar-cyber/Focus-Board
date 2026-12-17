@@ -881,6 +881,7 @@
     var zoneEl = document.getElementById("xpZoneBox");
     var listEl = document.getElementById("xpLeaderboardList");
     var uid = getStudentId();
+    var myProf = getStudentProfile();
     var myXP = getTotalXP();
 
     podiumEl.innerHTML = '<div class="xp-lvl-label">Level loading...</div>';
@@ -890,9 +891,83 @@
     await syncUserToFirebase(myXP);
 
     try {
-      var res = await fetch(dbURL + "/xp_leaderboard.json");
-      var data = await res.json();
-      var rows = data ? Object.values(data) : [];
+      var merged = {};
+
+      function absorbRecord(key, item) {
+        if (!item || typeof item !== "object") return;
+        var rid = String(item.id || key || "").trim();
+        if (!rid || rid === "null" || rid === "undefined") return;
+        var rname = String(item.name || "").trim();
+        var rxp = parseInt(item.xp, 10);
+        if (isNaN(rxp) || rxp < 0) rxp = 0;
+
+        /* Skip completely empty / corrupt nodes */
+        if (!rname && rxp === 0) return;
+
+        var existing = merged[rid];
+        if (!existing) {
+          merged[rid] = {
+            id: rid,
+            name: rname || "Student",
+            xp: rxp,
+            updatedAt: item.updatedAt || 0
+          };
+        } else {
+          if (rxp > existing.xp) existing.xp = rxp;
+          if (rname && rname !== "Guest Student" && rname !== "Student") {
+            existing.name = rname;
+          } else if (rname && (!existing.name || existing.name === "Student")) {
+            existing.name = rname;
+          }
+          if ((item.updatedAt || 0) > (existing.updatedAt || 0)) {
+            existing.updatedAt = item.updatedAt;
+          }
+        }
+      }
+
+      /* Read BOTH /xp_leaderboard and /users so every joined student appears */
+      var fetches = await Promise.all([
+        fetch(dbURL + "/xp_leaderboard.json").then(function (r) { return r.json(); }).catch(function () { return null; }),
+        fetch(dbURL + "/users.json").then(function (r) { return r.json(); }).catch(function () { return null; })
+      ]);
+
+      var lbData = fetches[0];
+      var usersData = fetches[1];
+
+      if (lbData && typeof lbData === "object") {
+        Object.keys(lbData).forEach(function (k) {
+          absorbRecord(k, lbData[k]);
+        });
+      }
+      if (usersData && typeof usersData === "object") {
+        Object.keys(usersData).forEach(function (k) {
+          absorbRecord(k, usersData[k]);
+        });
+      }
+
+      /* Ensure current user is ALWAYS present with real name & highest XP */
+      var myEntry = merged[uid];
+      if (!myEntry) {
+        merged[uid] = {
+          id: uid,
+          name: (myProf.name && myProf.name.trim()) ? myProf.name.trim() : "Guest Student",
+          xp: myXP,
+          updatedAt: Date.now()
+        };
+      } else {
+        if (myEntry.xp > myXP) {
+          myXP = myEntry.xp;
+          try { localStorage.setItem("studentXP", String(myXP)); } catch (e) {}
+          renderHomeXP();
+        } else {
+          myEntry.xp = myXP;
+        }
+        if (myProf.name && myProf.name !== "Guest Student") {
+          myEntry.name = myProf.name;
+        }
+      }
+
+      var rows = Object.keys(merged).map(function (k) { return merged[k]; });
       rows.sort(function (a, b) {
         if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
         return (a.updatedAt || 0) - (b.updatedAt || 0);
@@ -900,12 +975,6 @@
 
       var season = await syncSeasonState(rows);
       var myIdx = rows.findIndex(function (r) { return r && r.id === uid; });
-      if (myIdx !== -1 && (rows[myIdx].xp || 0) > myXP) {
-        myXP = rows[myIdx].xp;
-        try { localStorage.setItem("studentXP", String(myXP)); } catch (e) {}
-        renderHomeXP();
-      }
-
       var total = rows.length || 1;
       var myRank = myIdx !== -1 ? myIdx + 1 : 1;
       var myLevel = (season.levels && season.levels[uid]) ? season.levels[uid] : calcNumericLevel(myXP);
@@ -964,7 +1033,7 @@
         '  <span>' + proLabel + '</span><span>Ranks</span><span>1</span>' +
         '</div>';
 
-      /* Render Ranking List */
+      /* Render Clean Single-Line PW-Style Ranking List */
       listEl.innerHTML = "";
       if (rows.length === 0) {
         listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Abhi koi ranking data nahi hai.</p>';
@@ -978,20 +1047,16 @@
         var badgeHtml = rank <= 3
           ? '<span class="xp-rank-hex xp-hex-' + rank + '">' + rank + '</span>'
           : '<span class="xp-rank-sq">' + rank + '</span>';
-        var itemLvl = (season.levels && season.levels[item.id]) ? season.levels[item.id] : calcNumericLevel(item.xp || 0);
 
         row.innerHTML =
           '<div class="xp-pw-rleft">' + badgeHtml +
-          '  <div style="min-width:0;">' +
-          '    <span class="xp-pw-name"></span>' +
-          '    <span class="xp-pw-lvl-sub">Level ' + itemLvl + ' • ' + (item.level || getLevelInfo(item.xp || 0)) + '</span>' +
-          '  </div>' +
+          '  <span class="xp-pw-name"></span>' +
           '</div>' +
           '<div class="xp-pw-rright">' +
           '  <span class="xp-pw-pts">' + (item.xp || 0) + '</span>' +
           '  <span class="xp-pw-chip">XP</span>' +
           '</div>';
-        row.querySelector(".xp-pw-name").textContent = (item.name || "Student") + (isMe ? " (You)" : "");
+        row.querySelector(".xp-pw-name").textContent = item.name || "Student";
         listEl.appendChild(row);
       });
     } catch (e) {
