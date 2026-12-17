@@ -183,21 +183,154 @@
     <div id="chapterList"></div>
   </div>
 
-  <!-- QUIZ SCREEN -->
+  <!-- QUIZ SCREEN (PW-STYLE EXAM UI) -->
   <div id="quizScreen" class="hidden">
-    <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
-    <div class="quiz-top">
-      <span id="status"></span>
-      <span id="timer">Time: 15s</span>
+    <div class="exam-top-bar">
+      <div>
+        <div class="exam-timer-pill">🕒 <span id="examTimer">00:00</span></div>
+        <div id="examSubName" class="exam-sub-name">History</div>
+      </div>
+      <button class="exam-submit-btn" onclick="submitExamTest(false)">Submit Test</button>
     </div>
-    <div class="card quiz-box">
-      <h3 id="question"></h3>
-      <div id="options"></div>
-      <p id="result"></p>
+
+    <div id="examPalette" class="exam-palette"></div>
+
+    <div class="exam-q-meta">
+      <span id="examQBadge" class="exam-q-badge">1</span>
+      <span class="exam-pill">Marks: <b>+1</b> 0</span>
+      <span class="exam-pill">Type: Single</span>
     </div>
-    <button id="nextBtn" class="primary-btn" onclick="nextQuestion()">Next Question →</button>
-    <button id="restartBtn" class="primary-btn hidden" onclick="restartQuiz()">🔄 Play Again</button>
-    <button id="homeBtn" class="secondary-btn hidden" onclick="goHome()">🏠 Home</button>
+
+    <div id="examQText" class="exam-q-text"></div>
+
+    <label class="mark-review-row">
+      <input type="checkbox" id="markReviewCb" onchange="toggleMarkReview()" />
+      <span>Mark for Review</span>
+    </label>
+
+    <div id="examOptions"></div>
+
+    <div class="exam-nav-row">
+      <button id="examPrevBtn" class="exam-prev-btn" onclick="prevExamQuestion()">Previous</button>
+      <button id="examSaveNextBtn" class="exam-next-btn" onclick="saveAndNextQuestion()">Save &amp; Next</button>
+    </div>
+  </div>
+
+  <!-- RESULT SUMMARY SCREEN (PW-STYLE RESULT, LEADERBOARD & SOLUTIONS) -->
+  <div id="resultSummaryScreen" class="hidden">
+    <div class="res-header-card">
+      <h2 id="resTestTitle" class="res-title">Test Result</h2>
+      <p id="resTestMeta" class="res-meta"></p>
+      <div class="res-action-row">
+        <button class="res-btn-outline" onclick="restartQuiz()">Reattempt</button>
+        <button class="res-btn-primary" onclick="switchResultTab('solutions')">View Solutions</button>
+      </div>
+    </div>
+
+    <div class="res-tabs">
+      <button id="resTabSummary" class="res-tab active" onclick="switchResultTab('summary')">Result Summary</button>
+      <button id="resTabLeaderboard" class="res-tab" onclick="switchResultTab('leaderboard')">Leaderboard</button>
+      <button id="resTabSolutions" class="res-tab" onclick="switchResultTab('solutions')">Solutions</button>
+    </div>
+
+    <div id="resSummaryPane">
+      <div class="res-top-grid">
+        <div class="res-stat-box">
+          <span class="res-stat-label">SCORE</span>
+          <span id="resScoreVal" class="res-stat-num">0/0</span>
+        </div>
+        <div class="res-stat-box rank-box">
+          <span class="res-stat-label">RANK</span>
+          <span id="resRankVal" class="res-stat-num">#1</span>
+        </div>
+      </div>
+
+      <h3 style="font-size:14px;color:#e2e8f0;margin:12px 0 8px 0;">Your Progress</h3>
+
+      <div class="prog-card">
+        <div class="prog-top">
+          <span>✅ Correct</span>
+          <strong id="progCorrectVal">0/0</strong>
+        </div>
+        <div class="prog-track"><div id="progCorrectBar" class="prog-fill fill-green"></div></div>
+        <div class="prog-sub">Marks Obtained: <b id="progCorrectSub" style="color:#4ade80;">+0 Marks</b></div>
+      </div>
+
+      <div class="prog-card">
+        <div class="prog-top">
+          <span>❌ Incorrect</span>
+          <strong id="progWrongVal">0/0</strong>
+        </div>
+        <div class="prog-track"><div id="progWrongBar" class="prog-fill fill-red"></div></div>
+        <div class="prog-sub">Marks Lost: 0</div>
+      </div>
+
+      <div class="prog-card">
+        <div class="prog-top">
+          <span>⏭️ Skipped</span>
+          <strong id="progSkipVal">0/0</strong>
+        </div>
+        <div class="prog-track"><div id="progSkipBar" class="prog-fill fill-yellow"></div></div>
+        <div class="prog-sub">Marks Skipped: 0</div>
+      </div>
+
+      <div class="prog-card">
+        <div class="prog-top">
+          <span>🎯 Accuracy</span>
+          <strong id="progAccVal">0%</strong>
+        </div>
+        <div class="prog-track"><div id="progAccBar" class="prog-fill fill-blue"></div></div>
+      </div>
+
+      <div class="prog-card">
+        <div class="prog-top">
+          <span>📋 Completed</span>
+          <strong id="progCompVal">0%</strong>
+        </div>
+        <div class="prog-track"><div id="progCompBar" class="prog-fill fill-purple"></div></div>
+      </div>
+
+      <div class="prog-card">
+        <div class="prog-top" style="margin-bottom:0;">
+          <span>⏱️ Time Taken</span>
+          <strong id="progTimeVal">00:00</strong>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <h3 style="margin:0 0 8px 0;font-size:14px;">Performance Comparison</h3>
+        <table class="cmp-table">
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>You</th>
+              <th>Topper</th>
+              <th>Average</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>Score</td><td id="cmpYouScore" class="cmp-you">0</td><td id="cmpTopScore" class="cmp-topper">0</td><td id="cmpAvgScore">0</td></tr>
+            <tr><td>Correct</td><td id="cmpYouCorrect" class="cmp-you">0</td><td id="cmpTopCorrect" class="cmp-topper">0</td><td id="cmpAvgCorrect">0</td></tr>
+            <tr><td>Incorrect</td><td id="cmpYouWrong" class="cmp-you">0</td><td id="cmpTopWrong" class="cmp-topper">0</td><td id="cmpAvgWrong">0</td></tr>
+            <tr><td>Skipped</td><td id="cmpYouSkip" class="cmp-you">0</td><td id="cmpTopSkip" class="cmp-topper">0</td><td id="cmpAvgSkip">0</td></tr>
+            <tr><td>Accuracy</td><td id="cmpYouAcc" class="cmp-you">0%</td><td id="cmpTopAcc" class="cmp-topper">0%</td><td id="cmpAvgAcc">0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="res-action-row" style="margin-top:12px;">
+        <button class="res-btn-outline" onclick="backToChapters()">← Chapters</button>
+        <button class="res-btn-primary" onclick="goHome()">🏠 Home</button>
+      </div>
+    </div>
+
+    <div id="resLeaderboardPane" class="hidden">
+      <div id="resLeaderboardList"></div>
+    </div>
+
+    <div id="resSolutionsPane" class="hidden">
+      <div id="resSolutionsList"></div>
+    </div>
   </div>
 
   <!-- NOTES SCREEN -->
