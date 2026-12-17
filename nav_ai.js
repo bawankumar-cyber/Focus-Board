@@ -559,8 +559,292 @@
     if (msg) msg.textContent = "✓ Profile save ho gaya!";
   };
 
-  /* ---------- XP LEADERBOARD ---------- */
+  /* ---------- XP LEADERBOARD (PW-STYLE DARK THEME + 10-DAY ZONES) ---------- */
+  function ensureXpPwStyles() {
+    if (document.getElementById("xpPwStyles")) return;
+    var st = document.createElement("style");
+    st.id = "xpPwStyles";
+    st.textContent = `
+      .xp-pw-header {
+        display: flex; align-items: center; justify-content: space-between;
+        margin-bottom: 12px; gap: 8px;
+      }
+      .xp-pw-head-left { display: flex; align-items: center; gap: 10px; }
+      .xp-pw-back {
+        width: 34px; height: 34px; border-radius: 10px;
+        background: rgba(30,41,59,0.9); border: 1px solid rgba(148,163,184,0.22);
+        color: #f8fafc; font-size: 17px; cursor: pointer; display: flex;
+        align-items: center; justify-content: center;
+      }
+      .xp-pw-title { font-size: 18px; font-weight: 800; color: #f8fafc; margin: 0; }
+      .xp-pw-icons { display: flex; align-items: center; gap: 8px; }
+      .xp-pw-icon-btn {
+        width: 34px; height: 34px; border-radius: 50%;
+        background: rgba(30,41,59,0.85); border: 1px solid rgba(148,163,184,0.22);
+        color: #cbd5e1; font-size: 15px; cursor: pointer; display: flex;
+        align-items: center; justify-content: center;
+      }
+      .xp-podium-wrap {
+        position: relative; overflow: hidden;
+        background: radial-gradient(circle at 50% 45%, rgba(250,204,21,0.18), rgba(79,70,229,0.12) 45%, rgba(15,23,42,0.92) 80%);
+        border: 1px solid rgba(148,163,184,0.18);
+        border-radius: 18px; padding: 18px 8px 14px 8px; margin-bottom: 12px;
+      }
+      .xp-podium-beam {
+        position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+        width: 112px; height: 100%;
+        background: linear-gradient(180deg, rgba(250,204,21,0.22), rgba(250,204,21,0.06) 55%, rgba(250,204,21,0.2));
+        border-left: 1px solid rgba(250,204,21,0.18);
+        border-right: 1px solid rgba(250,204,21,0.18);
+        pointer-events: none;
+      }
+      .xp-podium-cap-top, .xp-podium-cap-bot {
+        position: absolute; left: 50%; transform: translateX(-50%);
+        width: 100px; height: 10px; border-radius: 99px;
+        background: linear-gradient(90deg, #1e293b, #475569, #1e293b);
+        border: 1px solid rgba(250,204,21,0.45);
+        box-shadow: 0 0 12px rgba(250,204,21,0.35);
+      }
+      .xp-podium-cap-top { top: -3px; }
+      .xp-podium-cap-bot { bottom: -3px; }
+      .xp-level-row {
+        position: relative; z-index: 2;
+        display: flex; align-items: center; justify-content: center; gap: 12px;
+        min-height: 92px;
+      }
+      .xp-lvl-shield {
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        color: #f8fafc; font-weight: 800; position: relative;
+      }
+      .xp-lvl-shield .shield-body {
+        display: flex; align-items: center; justify-content: center;
+        clip-path: polygon(50% 0%, 93% 20%, 84% 76%, 50% 100%, 16% 76%, 7% 20%);
+        font-weight: 900; box-shadow: 0 6px 14px rgba(0,0,0,0.4);
+      }
+      .xp-lvl-side-far .shield-body { width: 32px; height: 34px; font-size: 13px; background: linear-gradient(135deg,#d97706,#92400e); opacity: 0.78; }
+      .xp-lvl-side-near .shield-body { width: 42px; height: 45px; font-size: 16px; background: linear-gradient(135deg,#06b6d4,#0e7490); opacity: 0.92; }
+      .xp-lvl-locked .shield-body { background: linear-gradient(135deg,#475569,#1e293b) !important; color: #94a3b8; opacity: 0.65; }
+      .xp-lvl-center .shield-body {
+        width: 62px; height: 66px; font-size: 24px;
+        background: linear-gradient(135deg,#c084fc,#7c3aed,#4f46e5);
+        box-shadow: 0 0 22px rgba(168,85,247,0.65);
+      }
+      .xp-lvl-label {
+        position: relative; z-index: 2; text-align: center;
+        font-size: 15px; font-weight: 800; color: #f8fafc; margin-top: 6px;
+        text-shadow: 0 1px 6px rgba(0,0,0,0.6);
+      }
+      .xp-lvl-sub {
+        position: relative; z-index: 2; text-align: center;
+        font-size: 11px; color: #cbd5e1; margin-top: 2px;
+      }
+      .xp-zone-card {
+        background: rgba(15,23,42,0.88);
+        border: 1px solid rgba(148,163,184,0.2);
+        border-radius: 16px; padding: 12px; margin-bottom: 14px;
+      }
+      .xp-update-banner {
+        position: relative; text-align: center;
+        background: rgba(30,41,59,0.9);
+        border: 1px solid rgba(148,163,184,0.22);
+        border-radius: 12px; padding: 10px 30px; margin-bottom: 14px;
+      }
+      .xp-update-banner small { display: block; font-size: 12px; color: #cbd5e1; }
+      .xp-update-banner strong { display: block; font-size: 15px; color: #f8fafc; margin-top: 2px; }
+      .xp-zone-info-dot {
+        position: absolute; right: 10px; top: 10px;
+        width: 20px; height: 20px; border-radius: 50%;
+        border: 1px solid #64748b; background: transparent;
+        color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
+      }
+      .xp-zone-labels {
+        display: grid; grid-template-columns: 25fr 30fr 45fr;
+        font-size: 10.5px; text-align: center; margin-bottom: 6px; font-weight: 700;
+      }
+      .xp-z-dem { color: #f87171; }
+      .xp-z-saf { color: #fbbf24; }
+      .xp-z-pro { color: #4ade80; }
+      .xp-zone-graph {
+        position: relative; height: 68px; border-radius: 8px;
+        display: grid; grid-template-columns: 25fr 30fr 45fr;
+        overflow: visible; margin-bottom: 4px;
+      }
+      .xp-zg-dem { background: linear-gradient(180deg, rgba(239,68,68,0.03), rgba(239,68,68,0.22)); border-bottom: 6px solid #ef4444; border-radius: 6px 0 0 6px; border-right: 1px dashed rgba(148,163,184,0.22); }
+      .xp-zg-saf { background: linear-gradient(180deg, rgba(245,158,11,0.03), rgba(245,158,11,0.22)); border-bottom: 6px solid #f59e0b; border-right: 1px dashed rgba(148,163,184,0.22); }
+      .xp-zg-pro { background: linear-gradient(180deg, rgba(34,197,94,0.03), rgba(34,197,94,0.25)); border-bottom: 6px solid #22c55e; border-radius: 0 6px 6px 0; }
+      .xp-rank-marker {
+        position: absolute; bottom: -4px; transform: translateX(-50%);
+        display: flex; flex-direction: column; align-items: center;
+        transition: left 0.5s ease; z-index: 4;
+      }
+      .xp-rank-pill {
+        background: rgba(30,41,59,0.98);
+        border: 2px solid #38bdf8; color: #f8fafc;
+        font-size: 12px; font-weight: 800; padding: 5px 12px;
+        border-radius: 8px; white-space: nowrap;
+        box-shadow: 0 4px 12px rgba(56,189,248,0.35);
+      }
+      .xp-rank-stem { width: 2px; height: 10px; background: #38bdf8; }
+      .xp-rank-dot {
+        width: 12px; height: 12px; border-radius: 50%;
+        background: #38bdf8; border: 2px solid #f8fafc;
+        box-shadow: 0 0 10px rgba(56,189,248,0.85);
+      }
+      .xp-zone-scale {
+        display: flex; justify-content: space-between;
+        font-size: 10.5px; color: #94a3b8; margin-top: 6px; padding: 0 2px;
+      }
+      .xp-pw-row {
+        display: flex; align-items: center; justify-content: space-between;
+        background: rgba(30,41,59,0.88);
+        border: 1px solid rgba(148,163,184,0.16);
+        border-radius: 14px; padding: 10px 12px; margin-bottom: 9px;
+      }
+      .xp-pw-row.xp-pw-me {
+        border: 1.5px solid #38bdf8;
+        background: rgba(56,189,248,0.14);
+        box-shadow: 0 0 14px rgba(56,189,248,0.2);
+      }
+      .xp-pw-rleft { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .xp-rank-hex {
+        width: 34px; height: 34px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 900; font-size: 14px; color: #0f172a;
+        clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+      }
+      .xp-hex-1 { background: linear-gradient(135deg,#fde047,#f59e0b); }
+      .xp-hex-2 { background: linear-gradient(135deg,#60a5fa,#2563eb); color: #ffffff; }
+      .xp-hex-3 { background: linear-gradient(135deg,#4ade80,#16a34a); color: #ffffff; }
+      .xp-rank-sq {
+        width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 13px; color: #cbd5e1;
+        background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.25);
+      }
+      .xp-pw-name {
+        font-size: 14.5px; font-weight: 700; color: #f8fafc;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .xp-pw-lvl-sub { font-size: 11px; color: #94a3b8; display: block; margin-top: 1px; }
+      .xp-pw-rright { display: flex; align-items: center; gap: 7px; flex-shrink: 0; }
+      .xp-pw-pts { font-size: 16px; font-weight: 900; color: #f8fafc; }
+      .xp-pw-chip {
+        width: 28px; height: 28px; font-size: 9px; font-weight: 900;
+        color: #e2e8f0; background: linear-gradient(135deg,#475569,#334155);
+        border: 1px solid rgba(148,163,184,0.35);
+        display: flex; align-items: center; justify-content: center;
+        clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function calcNumericLevel(xp) {
+    return Math.max(1, Math.min(20, Math.floor((xp || 0) / 200) + 1));
+  }
+
+  function getZoneBounds(total) {
+    if (total <= 1) return { total: 1, promoEnd: 1, safetyEnd: 1 };
+    if (total === 2) return { total: 2, promoEnd: 1, safetyEnd: 2 };
+    var promoEnd = Math.max(1, Math.round(total * 0.45));
+    var safetyEnd = Math.max(promoEnd + 1, Math.round(total * 0.75));
+    if (safetyEnd >= total) safetyEnd = total - 1;
+    return { total: total, promoEnd: promoEnd, safetyEnd: safetyEnd };
+  }
+
+  function getZoneForRank(rank, total) {
+    var b = getZoneBounds(total);
+    if (rank <= b.promoEnd) return "promotion";
+    if (rank <= b.safetyEnd) return "safety";
+    return "demotion";
+  }
+
+  function getMarkerPercent(rank, total) {
+    if (total <= 1) return 84;
+    var b = getZoneBounds(total);
+    var zone = getZoneForRank(rank, total);
+    if (zone === "demotion") {
+      var dSpan = Math.max(1, total - b.safetyEnd);
+      var dPos = (total - rank) / dSpan;
+      return Math.max(6, Math.min(23, 6 + dPos * 16));
+    }
+    if (zone === "safety") {
+      var sSpan = Math.max(1, b.safetyEnd - b.promoEnd);
+      var sPos = (b.safetyEnd - rank) / sSpan;
+      return Math.max(27, Math.min(53, 27 + sPos * 25));
+    }
+    var pSpan = Math.max(1, b.promoEnd);
+    var pPos = (b.promoEnd - rank) / pSpan;
+    return Math.max(58, Math.min(93, 58 + pPos * 33));
+  }
+
+  window.showXpZoneRules = function () {
+    alert(
+      "🏆 XP Leaderboard 10-Day Rules:\n\n" +
+      "• Promotion Zone (हरा): 10 दिन बाद Level +1 बढ़ेगा।\n" +
+      "• Safety Zone (पीला): वही Level बना रहेगा।\n" +
+      "• Demotion Zone (लाल): 10 दिन बाद Level -1 नीचे होगा (Level 1 से नीचे नहीं जाएगा)।\n\n" +
+      "हर 1 Quiz सवाल खेलने पर +2 XP मिलते हैं!"
+    );
+  };
+
+  async function syncSeasonState(rows) {
+    var TEN_DAYS = 10 * 24 * 60 * 60 * 1000;
+    var now = Date.now();
+    var season = null;
+    try {
+      var sRes = await fetch(dbURL + "/xp_season.json");
+      season = await sRes.json();
+    } catch (e) {}
+
+    if (!season || !season.startAt) {
+      season = { number: 1, startAt: now, endAt: now + TEN_DAYS, levels: {} };
+      try {
+        await fetch(dbURL + "/xp_season.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(season)
+        });
+      } catch (e) {}
+      return season;
+    }
+
+    if (!season.levels) season.levels = {};
+
+    if (now >= (season.endAt || (season.startAt + TEN_DAYS))) {
+      var total = rows.length || 1;
+      rows.forEach(function (item, idx) {
+        if (!item || !item.id) return;
+        var curLvl = season.levels[item.id] || calcNumericLevel(item.xp || 0);
+        var z = getZoneForRank(idx + 1, total);
+        if (z === "promotion") curLvl = Math.min(20, curLvl + 1);
+        else if (z === "demotion") curLvl = Math.max(1, curLvl - 1);
+        season.levels[item.id] = curLvl;
+      });
+      season.number = (season.number || 1) + 1;
+      season.startAt = now;
+      season.endAt = now + TEN_DAYS;
+      try {
+        await fetch(dbURL + "/xp_season.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(season)
+        });
+      } catch (e) {}
+    }
+    return season;
+  }
+
+  function formatCountdown(endAt) {
+    var diff = Math.max(0, (endAt || Date.now()) - Date.now());
+    var days = Math.ceil(diff / (24 * 60 * 60 * 1000));
+    if (days >= 1) return days + (days === 1 ? " day" : " days");
+    var hrs = Math.max(1, Math.ceil(diff / (60 * 60 * 1000)));
+    return hrs + (hrs === 1 ? " hour" : " hours");
+  }
+
   function ensureXpScreen() {
+    ensureXpPwStyles();
     var sc = document.getElementById("xpLeaderboardScreen");
     if (sc) return sc;
     var container = document.querySelector(".app-container");
@@ -569,10 +853,18 @@
     sc.id = "xpLeaderboardScreen";
     sc.className = "hidden";
     sc.innerHTML =
-      '<button class="back-btn" onclick="goHome()">← Back to Home</button>' +
-      '<h2 style="margin-bottom:10px;">🏆 XP Leaderboard</h2>' +
-      '<div id="xpMyRankCard" class="xp-my-rank-card"></div>' +
-      '<p style="font-size:12px;color:#94a3b8;margin-bottom:10px;">Har 1 question khelne par +2 XP milte hain (XP kabhi delete nahi hota).</p>' +
+      '<div class="xp-pw-header">' +
+      '  <div class="xp-pw-head-left">' +
+      '    <button type="button" class="xp-pw-back" onclick="goHome()">←</button>' +
+      '    <h2 class="xp-pw-title">Leaderboard</h2>' +
+      '  </div>' +
+      '  <div class="xp-pw-icons">' +
+      '    <button type="button" class="xp-pw-icon-btn" onclick="openXpLeaderboard()" title="Refresh">↻</button>' +
+      '    <button type="button" class="xp-pw-icon-btn" onclick="showXpZoneRules()" title="Rules">ⓘ</button>' +
+      '  </div>' +
+      '</div>' +
+      '<div id="xpPodiumBox" class="xp-podium-wrap"></div>' +
+      '<div id="xpZoneBox" class="xp-zone-card"></div>' +
       '<div id="xpLeaderboardList"></div>';
     container.appendChild(sc);
     return sc;
@@ -585,17 +877,14 @@
     if (!sc) return;
     sc.classList.remove("hidden");
 
-    var myCard = document.getElementById("xpMyRankCard");
+    var podiumEl = document.getElementById("xpPodiumBox");
+    var zoneEl = document.getElementById("xpZoneBox");
     var listEl = document.getElementById("xpLeaderboardList");
     var uid = getStudentId();
     var myXP = getTotalXP();
 
-    myCard.innerHTML =
-      '<div><strong style="font-size:15px;color:#f8fafc;">Aapka XP Score</strong><br><span style="font-size:12px;color:#cbd5e1;">⚡ ' +
-      myXP +
-      " XP • " +
-      getLevelInfo(myXP) +
-      '</span></div><div class="xp-my-rank-num">...</div>';
+    podiumEl.innerHTML = '<div class="xp-lvl-label">Level loading...</div>';
+    zoneEl.innerHTML = '<p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">10-Day Zone loading...</p>';
     listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Loading XP Ranking...</p>';
 
     await syncUserToFirebase(myXP);
@@ -609,22 +898,73 @@
         return (a.updatedAt || 0) - (b.updatedAt || 0);
       });
 
+      var season = await syncSeasonState(rows);
       var myIdx = rows.findIndex(function (r) { return r && r.id === uid; });
       if (myIdx !== -1 && (rows[myIdx].xp || 0) > myXP) {
         myXP = rows[myIdx].xp;
         try { localStorage.setItem("studentXP", String(myXP)); } catch (e) {}
         renderHomeXP();
       }
-      var rankNum = myIdx !== -1 ? "#" + (myIdx + 1) : "#1";
-      myCard.innerHTML =
-        '<div><strong style="font-size:15px;color:#f8fafc;">Aapki Global Rank</strong><br><span style="font-size:12px;color:#cbd5e1;">⚡ ' +
-        myXP +
-        " XP • " +
-        getLevelInfo(myXP) +
-        '</span></div><div class="xp-my-rank-num">' +
-        rankNum +
-        "</div>";
 
+      var total = rows.length || 1;
+      var myRank = myIdx !== -1 ? myIdx + 1 : 1;
+      var myLevel = (season.levels && season.levels[uid]) ? season.levels[uid] : calcNumericLevel(myXP);
+
+      /* Render Podium Level Carousel */
+      var shieldsHtml = "";
+      [-2, -1, 0, 1, 2].forEach(function (offset) {
+        var lvl = myLevel + offset;
+        if (lvl < 1) {
+          shieldsHtml += '<div class="xp-lvl-shield xp-lvl-side-far" style="visibility:hidden;"><div class="shield-body">-</div></div>';
+          return;
+        }
+        var cls = offset === 0 ? "xp-lvl-center" : (Math.abs(offset) === 1 ? "xp-lvl-side-near" : "xp-lvl-side-far");
+        if (offset > 0) cls += " xp-lvl-locked";
+        shieldsHtml += '<div class="xp-lvl-shield ' + cls + '"><div class="shield-body">' + lvl + '</div></div>';
+      });
+      podiumEl.innerHTML =
+        '<div class="xp-podium-beam"><div class="xp-podium-cap-top"></div><div class="xp-podium-cap-bot"></div></div>' +
+        '<div class="xp-level-row">' + shieldsHtml + '</div>' +
+        '<div class="xp-lvl-label">Level ' + myLevel + '</div>' +
+        '<div class="xp-lvl-sub">⚡ ' + myXP + ' XP • ' + getLevelInfo(myXP) + '</div>';
+
+      /* Render 10-Day Countdown + 3-Zone Graph */
+      var b = getZoneBounds(total);
+      var pct = getMarkerPercent(myRank, total);
+      var myZone = getZoneForRank(myRank, total);
+      var zoneColor = myZone === "promotion" ? "#4ade80" : (myZone === "safety" ? "#fbbf24" : "#f87171");
+      var leftLabel = total;
+      var midLabel = b.safetyEnd;
+      var proLabel = b.promoEnd;
+
+      zoneEl.innerHTML =
+        '<div class="xp-update-banner">' +
+        '  <small>Leaderboard updates in</small>' +
+        '  <strong>' + formatCountdown(season.endAt) + '</strong>' +
+        '  <button type="button" class="xp-zone-info-dot" onclick="showXpZoneRules()">i</button>' +
+        '</div>' +
+        '<div class="xp-zone-labels">' +
+        '  <span class="xp-z-dem">Demotion zone</span>' +
+        '  <span class="xp-z-saf">Safety zone</span>' +
+        '  <span class="xp-z-pro">Promotion zone</span>' +
+        '</div>' +
+        '<div class="xp-zone-graph">' +
+        '  <div class="xp-zg-dem"></div>' +
+        '  <div class="xp-zg-saf"></div>' +
+        '  <div class="xp-zg-pro"></div>' +
+        '  <div class="xp-rank-marker" style="left:' + pct + '%;">' +
+        '    <div class="xp-rank-pill" style="border-color:' + zoneColor + ';">Rank: ' + myRank + '</div>' +
+        '    <div class="xp-rank-stem" style="background:' + zoneColor + ';"></div>' +
+        '    <div class="xp-rank-dot" style="background:' + zoneColor + ';"></div>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="xp-zone-scale">' +
+        '  <span>' + leftLabel + '</span><span>Ranks</span>' +
+        '  <span>' + midLabel + '</span><span>Ranks</span>' +
+        '  <span>' + proLabel + '</span><span>Ranks</span><span>1</span>' +
+        '</div>';
+
+      /* Render Ranking List */
       listEl.innerHTML = "";
       if (rows.length === 0) {
         listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Abhi koi ranking data nahi hai.</p>';
@@ -632,17 +972,26 @@
       }
       rows.slice(0, 50).forEach(function (item, idx) {
         var row = document.createElement("div");
-        row.className = "xp-lb-row" + (item.id === uid ? " xp-lb-me" : "");
-        var pos = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : "#" + (idx + 1)));
+        var isMe = item.id === uid;
+        row.className = "xp-pw-row" + (isMe ? " xp-pw-me" : "");
+        var rank = idx + 1;
+        var badgeHtml = rank <= 3
+          ? '<span class="xp-rank-hex xp-hex-' + rank + '">' + rank + '</span>'
+          : '<span class="xp-rank-sq">' + rank + '</span>';
+        var itemLvl = (season.levels && season.levels[item.id]) ? season.levels[item.id] : calcNumericLevel(item.xp || 0);
+
         row.innerHTML =
-          '<div class="xp-lb-left">' +
-          '<span class="xp-lb-pos">' + pos + "</span>" +
-          '<div><span class="xp-lb-name"></span><span class="xp-lb-lvl"></span></div>' +
-          "</div>" +
-          '<span class="xp-lb-pts"></span>';
-        row.querySelector(".xp-lb-name").textContent = (item.name || "Student") + (item.id === uid ? " (You)" : "");
-        row.querySelector(".xp-lb-lvl").textContent = item.level || getLevelInfo(item.xp || 0);
-        row.querySelector(".xp-lb-pts").textContent = "⚡ " + (item.xp || 0) + " XP";
+          '<div class="xp-pw-rleft">' + badgeHtml +
+          '  <div style="min-width:0;">' +
+          '    <span class="xp-pw-name"></span>' +
+          '    <span class="xp-pw-lvl-sub">Level ' + itemLvl + ' • ' + (item.level || getLevelInfo(item.xp || 0)) + '</span>' +
+          '  </div>' +
+          '</div>' +
+          '<div class="xp-pw-rright">' +
+          '  <span class="xp-pw-pts">' + (item.xp || 0) + '</span>' +
+          '  <span class="xp-pw-chip">XP</span>' +
+          '</div>';
+        row.querySelector(".xp-pw-name").textContent = (item.name || "Student") + (isMe ? " (You)" : "");
         listEl.appendChild(row);
       });
     } catch (e) {
