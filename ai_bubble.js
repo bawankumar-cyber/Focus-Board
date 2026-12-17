@@ -374,13 +374,18 @@
     feed.scrollTop = feed.scrollHeight;
   }
 
-  window.askAiGuru = function () {
-    var inp = document.getElementById("aiGuruInput");
-    if (!inp) return;
-    var q = inp.value.trim();
-    if (!q) return;
-    inp.value = "";
-    appendSmartMsg("user", q);
+  var GEMINI_WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
+  var GEMINI_HISTORY = [];
+
+  function formatGeminiReply(text) {
+    var safe = escapeHtml(String(text || ""));
+    safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    safe = safe.replace(/^\s*[\*\-]\s+/gm, "• ");
+    safe = safe.replace(/\n/g, "<br>");
+    return safe;
+  }
+
+  function runOfflineAi(q, isFallback) {
 
     /* 1. Friendly Conversation / Safety */
     var friendly = checkFriendlyChat(q);
@@ -440,7 +445,69 @@
       );
     }
 
+    if (isFallback) {
+      parts.push('<div style="margin-top:6px;font-size:10px;color:#94a3b8;opacity:0.85;">📴 Offline AI Guru (Network slow/band hone par auto-backup)</div>');
+    }
     appendSmartMsg("bot", parts.join(""));
+  }
+
+  window.askAiGuru = function () {
+    var inp = document.getElementById("aiGuruInput");
+    if (!inp) return;
+    var q = inp.value.trim();
+    if (!q) return;
+    inp.value = "";
+    appendSmartMsg("user", q);
+
+    if (!navigator.onLine) {
+      runOfflineAi(q, true);
+      return;
+    }
+
+    var feed = document.getElementById("aiChatFeed");
+    var typingEl = null;
+    if (feed) {
+      typingEl = document.createElement("div");
+      typingEl.className = "ai-msg bot ai-typing";
+      typingEl.innerHTML = '✨ <em>Gemini AI सोच रहा है...</em>';
+      feed.appendChild(typingEl);
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    var sendHistory = GEMINI_HISTORY.concat([{ role: "user", parts: [{ text: q }] }]);
+    if (sendHistory.length > 14) sendHistory = sendHistory.slice(-14);
+
+    var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 18000) : null;
+
+    fetch(GEMINI_WORKER_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contents: sendHistory }),
+      signal: ctrl ? ctrl.signal : undefined
+    })
+      .then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        if (timer) clearTimeout(timer);
+        if (typingEl && typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
+        var reply = (data && typeof data.reply === "string") ? data.reply.trim() : "";
+        if (!reply || reply.indexOf("Maaf kijiye, abhi jawab nahi mil paya") === 0) {
+          throw new Error("Empty reply");
+        }
+        GEMINI_HISTORY = sendHistory.concat([{ role: "model", parts: [{ text: reply }] }]);
+        if (GEMINI_HISTORY.length > 14) GEMINI_HISTORY = GEMINI_HISTORY.slice(-14);
+        var html = formatGeminiReply(reply) +
+          '<div style="margin-top:6px;font-size:10px;color:#a78bfa;opacity:0.9;">✨ Gemini AI • Focus Board</div>';
+        appendSmartMsg("bot", html);
+      })
+      .catch(function () {
+        if (timer) clearTimeout(timer);
+        if (typingEl && typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
+        runOfflineAi(q, true);
+      });
   };
 
   window.askQuickGuru = function (text) {
