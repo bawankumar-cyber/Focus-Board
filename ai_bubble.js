@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Persistent Chat History + Draggable Bubble (v6) */
+/* Focus Board - Professional Online AI Guru + Persistent Chat History + Draggable Bubble (v7) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -31,17 +31,31 @@
       #aiGuruFloat svg { width: 100%; height: 100%; pointer-events: none; display: block; }
       #aiGuruFloat.hidden-on-ai { opacity: 0; pointer-events: none; transform: scale(0.75); }
 
-      /* Professional AI Guru Screen */
+      /* Full-screen Professional AI Guru Mode (hides bottom nav & app header) */
+      body.ai-full-open { overflow: hidden; }
+      body.ai-full-open #bottomNav,
+      body.ai-full-open .bottom-nav,
+      body.ai-full-open .app-header { display: none !important; }
+
       #aiGuruScreen {
+        position: fixed; inset: 0; z-index: 9999;
         display: flex; flex-direction: column;
-        height: calc(100vh - 148px); min-height: 460px; max-height: 820px;
+        width: 100vw; height: 100vh; height: 100dvh;
         background: linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
-        border: 1px solid rgba(148, 163, 184, 0.14);
-        border-radius: 18px; overflow: hidden;
-        box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
-        padding: 0 !important;
+        border: none; border-radius: 0; overflow: hidden;
+        padding: 0 !important; margin: 0 !important;
       }
       #aiGuruScreen.hidden { display: none !important; }
+
+      .aig-back-btn {
+        width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        color: #f8fafc; cursor: pointer; padding: 0;
+        transition: background 0.15s, transform 0.1s;
+      }
+      .aig-back-btn:active { background: rgba(79, 70, 229, 0.35); transform: scale(0.94); }
 
       .aig-header {
         display: flex; align-items: center; justify-content: space-between;
@@ -279,6 +293,9 @@
     sc.innerHTML =
       '<div class="aig-header">' +
       '  <div class="aig-brand">' +
+      '    <button type="button" class="aig-back-btn" onclick="closeAiGuruFull()" aria-label="Back">' +
+      '      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
+      '    </button>' +
       '    <div class="aig-avatar-wrap">' + avatarSvg() + '</div>' +
       '    <div>' +
       '      <h2 class="aig-title">AI Guru</h2>' +
@@ -592,15 +609,30 @@
   }
   function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
 
+  window.closeAiGuruFull = function () {
+    document.body.classList.remove("ai-full-open");
+    if (typeof window.switchBottomTab === "function") {
+      window.switchBottomTab("home");
+    } else if (typeof window.goHome === "function") {
+      window.goHome();
+    } else {
+      var aiSc = document.getElementById("aiGuruScreen");
+      if (aiSc) aiSc.classList.add("hidden");
+    }
+    setTimeout(updateVisibility, 15);
+  };
+
   function updateVisibility() {
     var btn = document.getElementById("aiGuruFloat");
     var aiSc = document.getElementById("aiGuruScreen");
-    if (!btn) return;
-    if (aiSc && !aiSc.classList.contains("hidden")) {
+    var isOpen = !!(aiSc && !aiSc.classList.contains("hidden"));
+    if (isOpen) {
       upgradeAiGuruScreen();
-      btn.classList.add("hidden-on-ai");
+      document.body.classList.add("ai-full-open");
+      if (btn) btn.classList.add("hidden-on-ai");
     } else {
-      btn.classList.remove("hidden-on-ai");
+      document.body.classList.remove("ai-full-open");
+      if (btn) btn.classList.remove("hidden-on-ai");
     }
   }
 
