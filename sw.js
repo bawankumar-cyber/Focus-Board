@@ -1,35 +1,32 @@
-const CACHE_NAME = "focus-board-v9";
+const CACHE_NAME = "focus-board-v10";
 
-self.addEventListener("install", function (e) {
+self.addEventListener("install", (event) => {
   self.skipWaiting();
 });
 
-self.addEventListener("activate", function (e) {
-  e.waitUntil(
-    caches.keys().then(function (keys) {
-      return Promise.all(
-        keys.filter(function (k) {
-          return k !== CACHE_NAME;
-        }).map(function (k) {
-          return caches.delete(k);
+self.addEventListener("activate", (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys.map((key) => {
+          if (key !== CACHE_NAME) return caches.delete(key);
         })
-      );
-    }).then(function () {
-      return self.clients.claim();
-    })
+      )
+    ).then(() => self.clients.claim())
   );
 });
 
-self.addEventListener("fetch", function (e) {
-  if (e.request.method !== "GET") return;
-  e.respondWith(
-    fetch(e.request).catch(function () {
-      return caches.match(e.request).then(function (cached) {
-        return cached || new Response("Internet slow ya offline hai. Kripya dubara koshish karein.", {
-          status: 503,
-          headers: { "Content-Type": "text/plain; charset=utf-8" }
+self.addEventListener("fetch", (event) => {
+  if (event.request.method !== "GET") return;
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        const clone = res.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(event.request, clone).catch(() => {});
         });
-      });
-    })
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
