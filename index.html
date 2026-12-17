@@ -9,7 +9,9 @@
   <meta name="apple-mobile-web-app-title" content="Focus Board" />
   <title>Focus Board - Class 12th Arts</title>
 
-  <link rel="manifest" href="manifest.json?v=9" />
+  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="apple-touch-icon" href="logo.png" />
+  <link rel="manifest" href="manifest.json?v=10" />
   <link rel="stylesheet" href="style.css?v=9" />
   <link rel="stylesheet" href="result.css?v=9" />
   <link rel="stylesheet" href="nav_ai.css?v=9" />
@@ -30,24 +32,7 @@
         </button>
 
         <div class="brand-row" onclick="secretTap()">
-          <svg class="fb-logo" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-label="Focus Board Logo">
-            <defs>
-              <linearGradient id="fbRing" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#facc15"/>
-                <stop offset="50%" stop-color="#4ade80"/>
-                <stop offset="100%" stop-color="#06b6d4"/>
-              </linearGradient>
-              <linearGradient id="fbMetal" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stop-color="#3f3f46"/>
-                <stop offset="50%" stop-color="#18181b"/>
-                <stop offset="100%" stop-color="#09090b"/>
-              </linearGradient>
-            </defs>
-            <circle cx="60" cy="60" r="56" fill="#ffffff" stroke="url(#fbRing)" stroke-width="5"/>
-            <text x="60" y="68" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-weight="900" font-size="48" fill="url(#fbMetal)" letter-spacing="-2">FB</text>
-            <path d="M22 86 Q48 68 74 78 T102 74 Q76 88 52 80 T22 86 Z" fill="#f59e0b"/>
-            <path d="M26 91 Q52 78 76 86 T98 83 Q72 93 50 87 T26 91 Z" fill="#18181b"/>
-          </svg>
+          <img src="logo.png" alt="Focus Board" class="fb-logo" style="border-radius:50%;object-fit:cover;background:#fff;" />
           <div class="brand-text">
             <h1 id="appTitle">Focus Board</h1>
             <p class="subtitle">Class 12 Arts • Bihar Board</p>
@@ -467,7 +452,7 @@
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=24").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=25").catch(function () {});
     });
   }
 </script>
