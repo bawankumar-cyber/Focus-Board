@@ -155,10 +155,10 @@
     </div>
   </div>
 
-  <!-- AI GURU SCREEN (BOTTOM TAB) -->
+  <!-- AI GURU SCREEN -->
   <div id="aiGuruScreen" class="hidden">
     <div class="ai-header-box">
-      <h2>🤖 AI Guru</h2>
+      <h2>AI Guru</h2>
       <p>Class 12 Arts ke kisi bhi topic, sawal ya chapter ke baare mein poochhein!</p>
     </div>
     <div class="ai-chips">
@@ -168,7 +168,7 @@
       <button class="ai-chip" onclick="askQuickGuru('अशोक के अभिलेख')">अशोक</button>
     </div>
     <div id="aiChatFeed" class="ai-chat-feed">
-      <div class="ai-msg bot">Namaste! Main aapka <strong>Focus Board AI Guru</strong> hoon. Neeche apna sawal likhein aur main aapke syllabus aur notes se turant jawab khoj dunga.</div>
+      <div class="ai-msg bot">Namaste! Main aapka <strong>Focus Board AI Guru</strong> hoon. Hindi, English ya Hinglish mein kuchh bhi poochhein — chhoti spelling mistake ho tab bhi main samajh jaunga.</div>
     </div>
     <div class="ai-input-row">
       <input type="text" id="aiGuruInput" placeholder="Apna sawal yahan likhein..." onkeydown="if(event.key==='Enter') askAiGuru()" />
@@ -446,10 +446,6 @@
     <span class="bnav-ico">🏠</span>
     <span>Home</span>
   </button>
-  <button id="navBtnAi" class="bnav-btn" onclick="switchBottomTab('ai')">
-    <span class="bnav-ico">🤖</span>
-    <span>AI Guru</span>
-  </button>
   <button id="navBtnDl" class="bnav-btn" onclick="openDownloads()">
     <span class="bnav-ico">⬇️</span>
     <span>Downloads</span>
@@ -464,11 +460,11 @@
 <script src="result.js?v=9"></script>
 <script src="nav_ai.js?v=11"></script>
 <script src="offline_dl.js?v=1"></script>
-<script src="ai_bubble.js?v=1"></script>
+<script src="ai_bubble.js?v=2"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=13").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=14").catch(function () {});
     });
   }
 </script>
