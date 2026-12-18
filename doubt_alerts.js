@@ -1,4 +1,4 @@
-/* Focus Board — Live Doubt Alerts & Loud Sound (doubt_alerts.js v2)
+/* Focus Board — Live Doubt Alerts & Loud Sound (doubt_alerts.js v3)
  * - Firebase /doubts.json को हल्के ?shallow=true से मॉनिटर करता है (कोई Rule बदलने की ज़रूरत नहीं)
  * - नया Doubt आने पर: तेज़ चाइम साउंड + वाइब्रेशन + मोबाइल ब्राउज़र नोटिफिकेशन + इन-ऐप टोस्ट + घंटी बैज
  * - अपने ही भेजे Doubt पर खुद को अलर्ट नहीं देता
@@ -48,6 +48,7 @@
   function setAlertEnabled(on) {
     try {
       localStorage.setItem(PREF_KEY, on ? "1" : "0");
+      localStorage.setItem("focusBoardNotifSound", on ? "on" : "off");
     } catch (e) {}
     updateControlButtons();
   }
@@ -128,7 +129,12 @@
   }
 
   // Modern smartphone-grade notification chime (no harsh "pukum-pukum" beeps)
+  var _lastSoundTs = 0;
   function playLoudDoubtSound(overrideStyle) {
+    var nowMs = Date.now();
+    // Skip duplicate chime when bellBadge/updateBanner fire right after a doubt alert
+    if (!overrideStyle && nowMs - _lastSoundTs < 1800) return;
+    _lastSoundTs = nowMs;
     var style = overrideStyle || getSoundStyle();
     try {
       var ctx = getAudioCtx();
@@ -177,6 +183,9 @@
       }
     } catch (e) {}
   }
+
+    window.playFocusBoardSound = playLoudDoubtSound;
+  window.isFocusBoardSoundOn = isAlertEnabled;
 
     function recordMyDoubt(author, text) {
     var list = loadJson(MINE_KEY, []);
@@ -533,18 +542,18 @@
 
     document.querySelectorAll("[data-fb-da-toggle]").forEach(function (btn) {
       btn.className = "fb-da-btn " + (on ? "on" : "off");
-      btn.textContent = on ? "🔔 Doubt Alert: ON" : "🔕 Doubt Alert: OFF";
+      btn.textContent = on ? "🔔 सभी Alert Sound: ON" : "🔕 सभी Alert Sound: OFF";
     });
 
     document.querySelectorAll("[data-fb-da-note]").forEach(function (el) {
       if (!on) {
-        el.textContent = "अलर्ट बंद है — नया Doubt आने पर आवाज़ नहीं बजेगी।";
+        el.textContent = "अलर्ट बंद है — नए Note, Question या Doubt पर आवाज़ नहीं बजेगी।";
       } else if (perm === "granted") {
-        el.textContent = "✓ मोबाइल नोटिफिकेशन और तेज़ अलर्ट साउंड चालू है।";
+        el.textContent = "✓ नए Note, Question और Doubt सभी पर यही साउंड बजेगा।";
       } else if (perm === "denied") {
         el.textContent = "ब्राउज़र नोटिफिकेशन ब्लॉक है — ऐप खुला रहने पर फिर भी तेज़ आवाज़ और बैनर मिलेगा।";
       } else {
-        el.textContent = "चालू रखें ताकि नया Doubt आते ही तेज़ आवाज़ और नोटिफिकेशन तुरंत मिले।";
+        el.textContent = "एक ही सेटिंग से Note, Question और Doubt सभी पर यही आवाज़ बजेगी।";
       }
     });
   }
