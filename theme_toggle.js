@@ -7,6 +7,78 @@
     var st = document.createElement("style");
     st.id = "fbThemeStyles";
     st.textContent = `
+      /* Compact header so 3 right buttons NEVER overlap Focus Board / Bihar Board (Dark & Light) */
+      .header-flex {
+        display: flex !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        gap: 6px !important;
+        flex-wrap: nowrap !important;
+      }
+      .header-left {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+      }
+      .brand-row {
+        display: flex !important;
+        align-items: center !important;
+        gap: 6px !important;
+        min-width: 0 !important;
+        flex: 1 1 auto !important;
+      }
+      .fb-logo {
+        width: 34px !important;
+        height: 34px !important;
+        flex-shrink: 0 !important;
+      }
+      .brand-text {
+        min-width: 0 !important;
+        overflow: hidden !important;
+      }
+      #appTitle {
+        font-size: 16px !important;
+        line-height: 1.15 !important;
+        white-space: nowrap !important;
+        margin: 0 !important;
+      }
+      .subtitle {
+        font-size: 9.6px !important;
+        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        margin: 1px 0 0 0 !important;
+      }
+      .pw-menu-btn {
+        padding: 2px !important;
+        flex-shrink: 0 !important;
+      }
+      .header-actions {
+        display: flex !important;
+        align-items: center !important;
+        gap: 4px !important;
+        flex-shrink: 0 !important;
+      }
+      .header-actions .fb-theme-btn,
+      .header-actions .share-btn,
+      .header-actions .bell-btn {
+        width: 30px !important;
+        height: 30px !important;
+        min-width: 30px !important;
+        padding: 0 !important;
+        border-radius: 9px !important;
+        font-size: 14px !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        flex-shrink: 0 !important;
+      }
+      body.light-mode #installBanner p,
+      body.light-mode .install-sub {
+        color: #334155 !important;
+      }
+
       /* Toggle button in header */
       .fb-theme-btn {
         width: 38px; height: 38px; border-radius: 12px;
