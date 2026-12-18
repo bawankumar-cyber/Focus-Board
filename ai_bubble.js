@@ -66,18 +66,25 @@
       body.ai-full-open .bottom-nav,
       body.ai-full-open .app-header { display: none !important; }
 
+      #aiGuruScreen, #aiGuruScreen * {
+        box-sizing: border-box !important;
+      }
       #aiGuruScreen {
-        position: fixed; inset: 0; z-index: 9999;
+        position: fixed !important;
+        top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+        z-index: 9999;
         display: flex; flex-direction: column;
-        width: 100vw; height: 100vh; height: 100dvh;
+        width: 100% !important; max-width: 100% !important;
+        height: 100vh; height: 100dvh;
         background: linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
-        border: none; border-radius: 0; overflow: hidden;
+        border: none !important; border-radius: 0 !important; overflow: hidden;
         padding: 0 !important; margin: 0 !important;
+        transform: none !important;
       }
       #aiGuruScreen.hidden { display: none !important; }
 
       .aig-icon-btn {
-        width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+        width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
         display: inline-flex; align-items: center; justify-content: center;
         background: rgba(30, 41, 59, 0.9);
         border: 1px solid rgba(148, 163, 184, 0.22);
@@ -88,7 +95,7 @@
 
       .aig-header {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 12px 12px; gap: 8px;
+        width: 100%; padding: 12px 12px; gap: 6px;
         background: rgba(15, 23, 42, 0.96);
         border-bottom: 1px solid rgba(148, 163, 184, 0.14);
         flex-shrink: 0;
@@ -139,8 +146,8 @@
       .aig-chip:active { border-color: #818cf8; background: rgba(79, 70, 229, 0.24); }
 
       #aiChatFeed.aig-feed {
-        flex: 1; overflow-y: auto; padding: 14px 12px;
-        display: flex; flex-direction: column; gap: 11px;
+        flex: 1; overflow-y: auto; padding: 14px 14px 18px 14px;
+        display: flex; flex-direction: column; gap: 12px;
         background: transparent; margin: 0; max-height: none; border: none;
       }
 
@@ -223,17 +230,18 @@
         font-size: 15px; line-height: 1; cursor: pointer; flex-shrink: 0;
       }
 
-      /* Input bar */
+      /* Input bar — clean floating spacing above keyboard & Android nav bar */
       .aig-input-bar {
-        display: flex; align-items: center; gap: 7px;
-        padding: 10px 10px;
-        background: rgba(15, 23, 42, 0.96);
-        border-top: 1px solid rgba(148, 163, 184, 0.14);
+        display: flex; align-items: center; gap: 10px;
+        width: 100%; max-width: 100%;
+        padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px)) 14px;
+        background: rgba(15, 23, 42, 0.98);
+        border-top: 1px solid rgba(148, 163, 184, 0.16);
         flex-shrink: 0;
       }
       .aig-photo-btn {
-        width: 40px; height: 42px; border-radius: 12px; flex-shrink: 0;
-        border: 1px solid rgba(148, 163, 184, 0.25);
+        width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+        border: 1px solid rgba(148, 163, 184, 0.28);
         background: rgba(30, 41, 59, 0.95);
         color: #c7d2fe; cursor: pointer;
         display: flex; align-items: center; justify-content: center;
@@ -243,17 +251,17 @@
       .aig-photo-btn svg { width: 20px; height: 20px; }
 
       #aiGuruInput.aig-input {
-        flex: 1; margin: 0; padding: 10px 13px;
-        border-radius: 12px; min-width: 0;
+        flex: 1 1 auto; margin: 0; padding: 11px 16px;
+        border-radius: 22px; min-width: 0; width: 100%;
         background: rgba(30, 41, 59, 0.95);
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        color: #f8fafc; font-size: 13.5px; outline: none;
+        border: 1.5px solid rgba(148, 163, 184, 0.25);
+        color: #f8fafc; font-size: 14px; outline: none;
         transition: border-color 0.15s;
       }
       #aiGuruInput.aig-input:focus { border-color: #818cf8; }
       #aiGuruInput.aig-input::placeholder { color: #64748b; }
       .aig-send-btn {
-        width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+        width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
         border: none; cursor: pointer;
         background: linear-gradient(135deg, #4f46e5, #6366f1);
         color: #ffffff; display: flex; align-items: center; justify-content: center;
@@ -1159,8 +1167,8 @@
   /* ---------- PROFESSIONAL UI RENDER ---------- */
   function upgradeAiGuruScreen() {
     var sc = document.getElementById("aiGuruScreen");
-    if (!sc || sc.dataset.proReady === "6") return;
-    sc.dataset.proReady = "6";
+    if (!sc || sc.dataset.proReady === "7") return;
+    sc.dataset.proReady = "7";
 
     sc.innerHTML =
       '<div class="aig-header">' +
