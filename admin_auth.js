@@ -1,4 +1,4 @@
-/* Focus Board - Admin Gmail Lock (Google Sign-In + PIN) & 👑 Admin Badge v1 */
+/* Focus Board - Admin Gmail Lock (Google Sign-In + PIN) & 👑 Admin Badge + Secure Write Token v2 */
 (function () {
   var ALLOWED_ADMINS = [
     "bawanroy200902@gmail.com"
@@ -289,9 +289,48 @@
     }
   };
 
+  /* ---------- AUTO-ATTACH ADMIN ID TOKEN TO PROTECTED RTDB WRITES ---------- */
+  function installAuthFetchInterceptor() {
+    if (window.__fbAdminFetchPatched || typeof window.fetch !== "function") return;
+    window.__fbAdminFetchPatched = true;
+    var origFetch = window.fetch.bind(window);
+    var protectedBase = FIREBASE_CONFIG.databaseURL.replace(/\/+$/, "");
+
+    window.fetch = function (input, init) {
+      try {
+        var rawUrl = (typeof input === "string") ? input : (input && input.url ? input.url : "");
+        var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
+        var isWrite = (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE");
+        var isProtected =
+          rawUrl.indexOf(protectedBase + "/questions") === 0 ||
+          rawUrl.indexOf(protectedBase + "/notes") === 0 ||
+          rawUrl.indexOf(protectedBase + "/xp_season") === 0;
+
+        if (isWrite && isProtected && rawUrl.indexOf("auth=") === -1) {
+          return ensureFirebaseAuth()
+            .then(function (auth) {
+              var u = auth && auth.currentUser;
+              if (!u || !isAllowedEmail(u.email)) return null;
+              return u.getIdToken();
+            })
+            .then(function (token) {
+              if (!token) return origFetch(input, init);
+              var sep = rawUrl.indexOf("?") === -1 ? "?" : "&";
+              var authedUrl = rawUrl + sep + "auth=" + encodeURIComponent(token);
+              if (typeof input === "string") return origFetch(authedUrl, init);
+              return origFetch(authedUrl, init);
+            })
+            .catch(function () { return origFetch(input, init); });
+        }
+      } catch (e) {}
+      return origFetch(input, init);
+    };
+  }
+
   /* ---------- INIT ON PAGE LOAD ---------- */
   function init() {
     ensureStyles();
+    installAuthFetchInterceptor();
     try {
       if (localStorage.getItem(ADMIN_BADGE_KEY) === "1") applyAdminBadge();
     } catch (e) {}
