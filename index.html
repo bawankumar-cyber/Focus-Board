@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#0b1120" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Focus Board" />
   <title>Focus Board - Class 12th Arts</title>
 
-  <link rel="icon" type="image/png" href="logo.png" />
-  <link rel="apple-touch-icon" href="logo.png" />
-  <link rel="manifest" href="manifest.json?v=10" />
+  <link rel="icon" type="image/png" href="./logo.png?v=2" />
+  <link rel="apple-touch-icon" href="./logo.png?v=2" />
+  <link rel="manifest" href="./manifest.json?v=11" />
   <link rel="stylesheet" href="style.css?v=9" />
   <link rel="stylesheet" href="result.css?v=9" />
   <link rel="stylesheet" href="nav_ai.css?v=9" />
@@ -32,7 +32,7 @@
         </button>
 
         <div class="brand-row" onclick="secretTap()">
-          <img src="logo.png" alt="Focus Board" class="fb-logo" style="border-radius:50%;object-fit:cover;background:#fff;" />
+          <img src="./logo.png?v=2" alt="Focus Board" class="fb-logo" style="border-radius:50%;object-fit:cover;background:#fff;" />
           <div class="brand-text">
             <h1 id="appTitle">Focus Board</h1>
             <p class="subtitle">Class 12 Arts • Bihar Board</p>
@@ -452,7 +452,7 @@
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=25").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=26").catch(function () {});
     });
   }
 </script>
