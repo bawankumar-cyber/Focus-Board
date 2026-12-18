@@ -1,4 +1,4 @@
-/* Focus Board - Admin Gmail Lock (Google Sign-In + PIN) & 👑 Admin Badge + Secure Write Token v2 */
+/* Focus Board - Admin Gmail Lock (Google Sign-In + PIN) & 👑 Admin Badge + Secure Write Token v3 */
 (function () {
   var ALLOWED_ADMINS = [
     "bawanroy200902@gmail.com"
@@ -301,12 +301,16 @@
         var rawUrl = (typeof input === "string") ? input : (input && input.url ? input.url : "");
         var method = ((init && init.method) || (input && input.method) || "GET").toUpperCase();
         var isWrite = (method === "POST" || method === "PUT" || method === "PATCH" || method === "DELETE");
-        var isProtected =
+        var isProtectedWrite = isWrite && (
           rawUrl.indexOf(protectedBase + "/questions") === 0 ||
           rawUrl.indexOf(protectedBase + "/notes") === 0 ||
-          rawUrl.indexOf(protectedBase + "/xp_season") === 0;
+          rawUrl.indexOf(protectedBase + "/xp_season") === 0
+        );
+        var isAiUsageAdminOp =
+          rawUrl.indexOf(protectedBase + "/ai_usage") === 0 &&
+          (method === "GET" || method === "DELETE" || method === "PUT" || method === "PATCH");
 
-        if (isWrite && isProtected && rawUrl.indexOf("auth=") === -1) {
+        if ((isProtectedWrite || isAiUsageAdminOp) && rawUrl.indexOf("auth=") === -1) {
           return ensureFirebaseAuth()
             .then(function (auth) {
               var u = auth && auth.currentUser;
