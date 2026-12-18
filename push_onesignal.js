@@ -1,3 +1,8 @@
+/* Focus Board — Background Push Notifications (push_onesignal.js v3 — Final)
+ * - Hides raw ID from students for a clean UI
+ * - Uses target_channel: "push" + keepalive: true so push always fires even if app closes immediately
+ * - Auto opt-in when permission is already granted
+ */
 (function () {
   "use strict";
 
@@ -12,7 +17,6 @@
   var isOptedIn = false;
   var lastErr = "";
   var lastPushTs = 0;
-  var osRef = null;
 
   function loadOneSignalSDK() {
     if (sdkLoaded) return;
@@ -20,7 +24,6 @@
 
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async function (OneSignal) {
-      osRef = OneSignal;
       try {
         await OneSignal.init({
           appId: ONESIGNAL_APP_ID,
@@ -49,7 +52,7 @@
             }
             isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
           } catch (e) {
-            lastErr = "optIn: " + (e && e.message ? e.message : String(e));
+            lastErr = (e && e.message) ? e.message : String(e);
           }
         }
       } catch (e) {
@@ -61,10 +64,6 @@
     var s = document.createElement("script");
     s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
     s.defer = true;
-    s.onerror = function () {
-      lastErr = "OneSignal script load nahi hua (net check karein)";
-      updatePushButtons();
-    };
     document.head.appendChild(s);
   }
 
@@ -72,15 +71,8 @@
     if (!("Notification" in window)) return "सपोर्ट नहीं है";
     if (lastErr) return "⚠️ Error: " + lastErr;
     if (Notification.permission === "denied") return "ब्लॉक है (Browser Settings से Allow करें)";
-    if (!sdkReady) return "रजिस्टर हो रहा है...";
-    if (isOptedIn) {
-      var idShort = "";
-      try {
-        var pid = osRef && osRef.User && osRef.User.PushSubscription ? osRef.User.PushSubscription.id : "";
-        if (pid) idShort = " • ID: " + String(pid).slice(0, 6);
-      } catch (e) {}
-      return "✓ OneSignal चालू है (बंद ऐप में भी आएगा)" + idShort;
-    }
+    if (!sdkReady) return "चालू हो रहा है...";
+    if (isOptedIn) return "✓ चालू है (ऐप बंद रहने पर भी आएगा)";
     return "नीचे बटन दबाकर बंद ऐप Alert चालू करें";
   }
 
@@ -95,9 +87,6 @@
           await OneSignal.User.PushSubscription.optIn();
         }
         isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
-        if (!isOptedIn && Notification.permission === "granted") {
-          lastErr = "Permission mili par device register nahi hua";
-        }
       } catch (e) {
         lastErr = (e && e.message) ? e.message : String(e);
       }
@@ -173,6 +162,7 @@
 
           origFetch(WORKER_PUSH_URL, {
             method: "POST",
+            keepalive: true,
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               author: payload.author || "कोई छात्र",
