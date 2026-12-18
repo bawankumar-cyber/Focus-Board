@@ -500,7 +500,6 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); triggerInstallApp();"><span>📲 Install App</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); forceUpdateApp(String(Date.now()).slice(-4));"><span>🔄 Check & Update App (v9)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openAppLockModal();"><span>🔒 App Lock (Password)</span><span>→</span></button>' +
-      '<button class="drawer-menu-item" onclick="toggleNotifSound()"><span id="drawerSoundLabel">🔔 Notification Sound: ON</span><span>🔊</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openLoginModal();"><span>📱 Switch / Login Account</span><span>→</span></button>' +
       "</div>";
     document.body.appendChild(drawer);
@@ -515,8 +514,6 @@
     var cInp = document.getElementById("drawerStudentClass");
     var msg = document.getElementById("drawerProfileMsg");
     var card = document.getElementById("drawerXpCard");
-    var sLbl = document.getElementById("drawerSoundLabel");
-    if (sLbl) sLbl.textContent = "🔔 Notification Sound: " + (isNotifSoundOn() ? "ON" : "OFF");
     if (nInp) nInp.value = prof.name === "Guest Student" ? "" : prof.name;
     if (cInp) cInp.value = prof.cls || "12th Arts";
     if (msg) msg.textContent = "";
@@ -1551,8 +1548,12 @@
   }
 
   function isNotifSoundOn() {
+    if (typeof window.isFocusBoardSoundOn === "function") {
+      return window.isFocusBoardSoundOn();
+    }
     try {
-      return localStorage.getItem("focusBoardNotifSound") !== "off";
+      var v = localStorage.getItem("focusBoardDoubtAlertOn_v1");
+      return v === null ? true : v === "1";
     } catch (e) {
       return true;
     }
@@ -1560,28 +1561,9 @@
 
   window.playNotifSound = function () {
     if (!isNotifSoundOn()) return;
-    try {
-      var ctx = getAudioCtx();
-      if (!ctx) return;
-      var now = ctx.currentTime;
-      var notes = [
-        { freq: 1046.5, start: 0, dur: 0.18 },
-        { freq: 1318.5, start: 0.11, dur: 0.32 }
-      ];
-      notes.forEach(function (n) {
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(n.freq, now + n.start);
-        gain.gain.setValueAtTime(0.001, now + n.start);
-        gain.gain.exponentialRampToValueAtTime(0.22, now + n.start + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + n.start);
-        osc.stop(now + n.start + n.dur + 0.02);
-      });
-    } catch (e) {}
+    if (typeof window.playFocusBoardSound === "function") {
+      window.playFocusBoardSound();
+    }
   };
 
   window.toggleNotifSound = function () {
