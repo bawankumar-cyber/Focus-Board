@@ -2,57 +2,90 @@
   "use strict";
 
   var ONESIGNAL_APP_ID = "f4f8a036-ba3b-490d-b3a5-0da86499fd3e";
+  var SAFARI_WEB_ID = "web.onesignal.auto.20000090-ae08-4d2f-988d-291912c8a9bf";
   var WORKER_PUSH_URL = "https://focus-board-ai.bawanroy855102.workers.dev/push-doubt";
-  var SW_PATH = "push/onesignal/OneSignalSDKWorker.js";
+  var SW_PATH = "/Focus-Board/push/onesignal/OneSignalSDKWorker.js";
   var SW_SCOPE = "/Focus-Board/push/onesignal/";
 
   var sdkLoaded = false;
+  var sdkReady = false;
+  var isOptedIn = false;
+  var lastErr = "";
   var lastPushTs = 0;
-
-  function isConfigured() {
-    return (
-      typeof ONESIGNAL_APP_ID === "string" &&
-      ONESIGNAL_APP_ID.trim() !== "" &&
-      ONESIGNAL_APP_ID.indexOf("YOUR_") === -1
-    );
-  }
+  var osRef = null;
 
   function loadOneSignalSDK() {
-    if (sdkLoaded || !isConfigured()) return;
+    if (sdkLoaded) return;
     sdkLoaded = true;
 
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async function (OneSignal) {
+      osRef = OneSignal;
       try {
         await OneSignal.init({
-          appId: ONESIGNAL_APP_ID.trim(),
+          appId: ONESIGNAL_APP_ID,
+          safari_web_id: SAFARI_WEB_ID,
           serviceWorkerPath: SW_PATH,
           serviceWorkerParam: { scope: SW_SCOPE },
           notifyButton: { enable: false }
         });
-        updatePushButtons();
-      } catch (e) {}
+        sdkReady = true;
+        lastErr = "";
+
+        try {
+          isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+          if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.addEventListener) {
+            OneSignal.User.PushSubscription.addEventListener("change", function (ev) {
+              isOptedIn = Boolean(ev && ev.current && ev.current.optedIn);
+              updatePushButtons();
+            });
+          }
+        } catch (e) {}
+
+        if (("Notification" in window) && Notification.permission === "granted" && !isOptedIn) {
+          try {
+            if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optIn) {
+              await OneSignal.User.PushSubscription.optIn();
+            }
+            isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+          } catch (e) {
+            lastErr = "optIn: " + (e && e.message ? e.message : String(e));
+          }
+        }
+      } catch (e) {
+        lastErr = (e && e.message) ? e.message : String(e);
+      }
+      updatePushButtons();
     });
 
     var s = document.createElement("script");
     s.src = "https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js";
     s.defer = true;
+    s.onerror = function () {
+      lastErr = "OneSignal script load nahi hua (net check karein)";
+      updatePushButtons();
+    };
     document.head.appendChild(s);
   }
 
   function getStatusText() {
-    if (!isConfigured()) return "सेटअप बाकी (App ID जोड़ें)";
     if (!("Notification" in window)) return "सपोर्ट नहीं है";
-    if (Notification.permission === "granted") return "✓ चालू है (ऐप बंद रहने पर भी)";
+    if (lastErr) return "⚠️ Error: " + lastErr;
     if (Notification.permission === "denied") return "ब्लॉक है (Browser Settings से Allow करें)";
-    return "चालू करें (ऐप बंद रहने पर भी)";
+    if (!sdkReady) return "रजिस्टर हो रहा है...";
+    if (isOptedIn) {
+      var idShort = "";
+      try {
+        var pid = osRef && osRef.User && osRef.User.PushSubscription ? osRef.User.PushSubscription.id : "";
+        if (pid) idShort = " • ID: " + String(pid).slice(0, 6);
+      } catch (e) {}
+      return "✓ OneSignal चालू है (बंद ऐप में भी आएगा)" + idShort;
+    }
+    return "नीचे बटन दबाकर बंद ऐप Alert चालू करें";
   }
 
   function subscribeNow() {
-    if (!isConfigured()) {
-      alert("पहले push_onesignal.js में अपनी OneSignal App ID पेस्ट करें।");
-      return;
-    }
+    lastErr = "";
     loadOneSignalSDK();
     window.OneSignalDeferred = window.OneSignalDeferred || [];
     window.OneSignalDeferred.push(async function (OneSignal) {
@@ -61,16 +94,21 @@
         if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optIn) {
           await OneSignal.User.PushSubscription.optIn();
         }
-      } catch (e) {}
+        isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
+        if (!isOptedIn && Notification.permission === "granted") {
+          lastErr = "Permission mili par device register nahi hua";
+        }
+      } catch (e) {
+        lastErr = (e && e.message) ? e.message : String(e);
+      }
       updatePushButtons();
     });
   }
 
   function updatePushButtons() {
-    var granted = ("Notification" in window) && Notification.permission === "granted" && isConfigured();
     document.querySelectorAll("[data-fb-push-btn]").forEach(function (btn) {
-      btn.textContent = granted ? "📲 Background Push: ON" : "📲 बंद ऐप में भी Alert चालू करें";
-      btn.style.background = granted ? "#0ea5e9" : "#7c3aed";
+      btn.textContent = isOptedIn ? "📲 Background Push: ON" : "📲 बंद ऐप में भी Alert चालू करें";
+      btn.style.background = isOptedIn ? "#0ea5e9" : "#7c3aed";
       btn.style.color = "#fff";
     });
     document.querySelectorAll("[data-fb-push-status]").forEach(function (el) {
@@ -94,7 +132,7 @@
 
     var status = document.createElement("span");
     status.setAttribute("data-fb-push-status", "1");
-    status.style.cssText = "font-size:11px;color:#cbd5e1;";
+    status.style.cssText = "font-size:11px;color:#cbd5e1;width:100%;line-height:1.35;";
 
     wrap.appendChild(btn);
     wrap.appendChild(status);
