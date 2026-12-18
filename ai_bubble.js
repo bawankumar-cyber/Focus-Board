@@ -1,11 +1,15 @@
-/* Focus Board - Professional Online AI Guru + Persistent Chat History + Draggable Bubble (v7) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
-  var HIST_KEY = "focusBoardAiGuruHistory_v1";
+  var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
+  var SESSIONS_KEY = "focusBoardAiGuruSessions_v2";
+  var ACTIVE_SESSION_KEY = "focusBoardAiGuruActiveSession_v2";
   var WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
-  var MAX_STORED = 80;
-  var MAX_CONTEXT = 14;
+  var MAX_SESSIONS = 30;
+  var MAX_MSGS_PER_SESSION = 60;
+  var MAX_CONTEXT = 12;
   var isBusy = false;
+  var pendingImage = null; // { kind: 'image'|'pdf'|'text', mimeType, data, thumb, fileName, textContent }
 
   /* ---------- STYLES ---------- */
   function ensureStyles() {
@@ -31,7 +35,7 @@
       #aiGuruFloat svg { width: 100%; height: 100%; pointer-events: none; display: block; }
       #aiGuruFloat.hidden-on-ai { opacity: 0; pointer-events: none; transform: scale(0.75); }
 
-      /* Full-screen Professional AI Guru Mode (hides bottom nav & app header) */
+      /* Full-screen Professional AI Guru Mode */
       body.ai-full-open { overflow: hidden; }
       body.ai-full-open #bottomNav,
       body.ai-full-open .bottom-nav,
@@ -47,7 +51,7 @@
       }
       #aiGuruScreen.hidden { display: none !important; }
 
-      .aig-back-btn {
+      .aig-icon-btn {
         width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
         display: inline-flex; align-items: center; justify-content: center;
         background: rgba(30, 41, 59, 0.9);
@@ -55,44 +59,45 @@
         color: #f8fafc; cursor: pointer; padding: 0;
         transition: background 0.15s, transform 0.1s;
       }
-      .aig-back-btn:active { background: rgba(79, 70, 229, 0.35); transform: scale(0.94); }
+      .aig-icon-btn:active { background: rgba(79, 70, 229, 0.35); transform: scale(0.94); }
 
       .aig-header {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 13px 14px;
+        padding: 12px 12px; gap: 8px;
         background: rgba(15, 23, 42, 0.96);
         border-bottom: 1px solid rgba(148, 163, 184, 0.14);
         flex-shrink: 0;
       }
-      .aig-brand { display: flex; align-items: center; gap: 11px; }
+      .aig-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
       .aig-avatar-wrap {
-        width: 38px; height: 38px; border-radius: 12px; overflow: hidden; flex-shrink: 0;
+        width: 36px; height: 36px; border-radius: 11px; overflow: hidden; flex-shrink: 0;
         background: linear-gradient(135deg, #4f46e5, #7c3aed);
         border: 1px solid rgba(196, 181, 253, 0.35);
         display: flex; align-items: center; justify-content: center;
       }
       .aig-avatar-wrap svg { width: 100%; height: 100%; display: block; }
-      .aig-title { margin: 0; font-size: 15.5px; font-weight: 700; color: #f8fafc; letter-spacing: 0.2px; }
+      .aig-title { margin: 0; font-size: 15px; font-weight: 700; color: #f8fafc; letter-spacing: 0.2px; }
       .aig-status {
-        display: flex; align-items: center; gap: 6px;
-        font-size: 11.5px; color: #94a3b8; margin-top: 1px;
+        display: flex; align-items: center; gap: 5px;
+        font-size: 11px; color: #94a3b8; margin-top: 1px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
       }
       .aig-dot {
-        width: 7px; height: 7px; border-radius: 50%; background: #22c55e;
+        width: 6.5px; height: 6.5px; border-radius: 50%; background: #22c55e; flex-shrink: 0;
         box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
       }
-      .aig-clear-btn {
-        display: inline-flex; align-items: center; gap: 5px;
-        padding: 7px 11px; border-radius: 10px;
-        background: rgba(30, 41, 59, 0.9);
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        color: #cbd5e1; font-size: 11.5px; font-weight: 600;
-        cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s;
+      .aig-new-btn {
+        display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
+        padding: 7px 10px; border-radius: 10px;
+        background: rgba(79, 70, 229, 0.22);
+        border: 1px solid rgba(129, 140, 248, 0.4);
+        color: #e0e7ff; font-size: 11.5px; font-weight: 600;
+        cursor: pointer; transition: background 0.15s;
       }
-      .aig-clear-btn:active { background: rgba(239, 68, 68, 0.16); border-color: rgba(248, 113, 113, 0.45); color: #fca5a5; }
+      .aig-new-btn:active { background: rgba(79, 70, 229, 0.45); }
 
       .aig-chips {
-        display: flex; gap: 7px; overflow-x: auto; padding: 9px 12px;
+        display: flex; gap: 7px; overflow-x: auto; padding: 8px 12px;
         background: rgba(15, 23, 42, 0.6);
         border-bottom: 1px solid rgba(148, 163, 184, 0.1);
         flex-shrink: 0; scrollbar-width: none;
@@ -138,6 +143,11 @@
         border-color: rgba(248, 113, 113, 0.32);
         color: #fecaca;
       }
+      .aig-msg-img {
+        display: block; max-width: 220px; max-height: 220px; width: auto; height: auto;
+        border-radius: 10px; margin-bottom: 6px; object-fit: cover; cursor: zoom-in;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+      }
       .aig-bubble strong { color: #ffffff; font-weight: 700; }
       .aig-bubble code {
         background: rgba(15, 23, 42, 0.75); color: #93c5fd;
@@ -148,7 +158,7 @@
         font-size: 10.2px; color: #64748b; font-weight: 500;
       }
 
-      /* Animated thinking state (AI Guru only) */
+      /* Animated thinking state */
       .aig-thinking {
         display: inline-flex; align-items: center; gap: 8px;
         color: #cbd5e1; font-size: 13px; font-weight: 500;
@@ -165,16 +175,51 @@
         40% { transform: scale(1); opacity: 1; }
       }
 
+      /* Image preview bar above input */
+      .aig-img-preview-bar {
+        display: none; align-items: center; gap: 10px;
+        padding: 8px 12px;
+        background: rgba(15, 23, 42, 0.96);
+        border-top: 1px solid rgba(129, 140, 248, 0.28);
+        flex-shrink: 0;
+      }
+      .aig-img-preview-bar.show { display: flex; }
+      .aig-preview-thumb {
+        width: 48px; height: 48px; border-radius: 9px; object-fit: cover;
+        border: 1px solid rgba(165, 180, 252, 0.55); flex-shrink: 0;
+      }
+      .aig-preview-info { flex: 1; min-width: 0; }
+      .aig-preview-title { font-size: 12px; font-weight: 600; color: #e0e7ff; }
+      .aig-preview-sub { font-size: 10.5px; color: #94a3b8; }
+      .aig-preview-cancel {
+        width: 28px; height: 28px; border-radius: 50%;
+        border: 1px solid rgba(248, 113, 113, 0.45);
+        background: rgba(127, 29, 29, 0.35); color: #fecaca;
+        font-size: 15px; line-height: 1; cursor: pointer; flex-shrink: 0;
+      }
+
+      /* Input bar */
       .aig-input-bar {
-        display: flex; align-items: center; gap: 8px;
-        padding: 10px 11px;
+        display: flex; align-items: center; gap: 7px;
+        padding: 10px 10px;
         background: rgba(15, 23, 42, 0.96);
         border-top: 1px solid rgba(148, 163, 184, 0.14);
         flex-shrink: 0;
       }
+      .aig-photo-btn {
+        width: 40px; height: 42px; border-radius: 12px; flex-shrink: 0;
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        background: rgba(30, 41, 59, 0.95);
+        color: #c7d2fe; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      .aig-photo-btn:active { background: rgba(79, 70, 229, 0.32); border-color: #818cf8; }
+      .aig-photo-btn svg { width: 20px; height: 20px; }
+
       #aiGuruInput.aig-input {
-        flex: 1; margin: 0; padding: 10px 14px;
-        border-radius: 12px;
+        flex: 1; margin: 0; padding: 10px 13px;
+        border-radius: 12px; min-width: 0;
         background: rgba(30, 41, 59, 0.95);
         border: 1px solid rgba(148, 163, 184, 0.22);
         color: #f8fafc; font-size: 13.5px; outline: none;
@@ -201,6 +246,131 @@
       }
       .aig-welcome-title { font-size: 15px; font-weight: 700; color: #f8fafc; margin: 0 0 6px; }
       .aig-welcome-sub { font-size: 12.5px; color: #94a3b8; line-height: 1.5; margin: 0; }
+
+      /* Slide-in Chat History Drawer */
+      .aig-drawer-backdrop {
+        position: absolute; inset: 0; z-index: 10002;
+        background: rgba(2, 6, 23, 0.65);
+        opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      }
+      .aig-drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+      .aig-drawer {
+        position: absolute; top: 0; bottom: 0; left: 0; z-index: 10003;
+        width: 82%; max-width: 310px;
+        background: #0f172a;
+        border-right: 1px solid rgba(148, 163, 184, 0.2);
+        display: flex; flex-direction: column;
+        transform: translateX(-102%); transition: transform 0.24s ease;
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.5);
+      }
+      .aig-drawer.open { transform: translateX(0); }
+      .aig-drawer-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 14px 14px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+      }
+      .aig-drawer-head h3 { margin: 0; font-size: 15px; color: #f8fafc; font-weight: 700; }
+      .aig-drawer-new {
+        margin: 10px 12px 6px; padding: 10px 12px; border-radius: 11px;
+        background: linear-gradient(135deg, #4f46e5, #6366f1);
+        border: none; color: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+        text-align: center;
+      }
+      .aig-drawer-list {
+        flex: 1; overflow-y: auto; padding: 6px 10px 16px;
+        display: flex; flex-direction: column; gap: 6px;
+      }
+      .aig-hist-item {
+        display: flex; align-items: center; gap: 8px;
+        padding: 10px 11px; border-radius: 11px;
+        background: rgba(30, 41, 59, 0.65);
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        cursor: pointer; transition: background 0.15s, border-color 0.15s;
+      }
+      .aig-hist-item.active {
+        background: rgba(79, 70, 229, 0.22);
+        border-color: rgba(129, 140, 248, 0.55);
+      }
+      .aig-hist-main { flex: 1; min-width: 0; }
+      .aig-hist-title {
+        font-size: 13px; font-weight: 600; color: #f1f5f9;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .aig-hist-meta { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+      .aig-hist-del {
+        width: 28px; height: 28px; border-radius: 8px; flex-shrink: 0;
+        border: none; background: transparent; color: #94a3b8;
+        font-size: 14px; cursor: pointer;
+      }
+      .aig-hist-del:active { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+      .aig-hist-empty {
+        text-align: center; padding: 28px 12px; font-size: 12.5px; color: #64748b;
+      }
+
+      /* Fullscreen image zoom modal */
+      .aig-img-modal {
+        position: fixed; inset: 0; z-index: 10010;
+        background: rgba(2, 6, 23, 0.92);
+        display: none; align-items: center; justify-content: center; padding: 18px;
+      }
+      .aig-img-modal.open { display: flex; }
+      .aig-img-modal img {
+        max-width: 100%; max-height: 88vh; border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+      }
+      .aig-img-modal-close {
+        position: absolute; top: 16px; right: 16px;
+        width: 38px; height: 38px; border-radius: 50%;
+        background: rgba(30, 41, 59, 0.9); color: #fff;
+        border: 1px solid rgba(255, 255, 255, 0.25); font-size: 20px; cursor: pointer;
+      }
+
+      /* + Attach Menu Popup (Photo / Camera / File) */
+      .aig-attach-backdrop {
+        position: absolute; inset: 0; z-index: 10000;
+        background: transparent; display: none;
+      }
+      .aig-attach-backdrop.open { display: block; }
+      .aig-attach-menu {
+        position: absolute; left: 10px; bottom: 64px; z-index: 10001;
+        display: none; flex-direction: column; gap: 4px;
+        min-width: 195px; padding: 7px;
+        border-radius: 14px;
+        background: rgba(15, 23, 42, 0.98);
+        border: 1px solid rgba(148, 163, 184, 0.25);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      }
+      .aig-attach-menu.open { display: flex; }
+      .aig-attach-opt {
+        display: flex; align-items: center; gap: 11px;
+        padding: 10px 12px; border-radius: 10px;
+        border: none; background: transparent;
+        color: #f1f5f9; font-size: 13.5px; font-weight: 600;
+        cursor: pointer; text-align: left;
+        transition: background 0.14s;
+      }
+      .aig-attach-opt:active { background: rgba(79, 70, 229, 0.32); }
+      .aig-attach-ico {
+        width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        font-size: 16px;
+      }
+      .aig-attach-ico.gallery { background: rgba(56, 189, 248, 0.18); }
+      .aig-attach-ico.camera { background: rgba(168, 85, 247, 0.2); }
+      .aig-attach-ico.file { background: rgba(34, 197, 94, 0.18); }
+      .aig-file-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 6px 10px; border-radius: 9px; margin-bottom: 6px;
+        background: rgba(15, 23, 42, 0.45);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        font-size: 12px; color: #e2e8f0;
+      }
+      .aig-preview-file-ico {
+        width: 48px; height: 48px; border-radius: 9px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(34, 197, 94, 0.18);
+        border: 1px solid rgba(74, 222, 128, 0.45); font-size: 22px;
+      }
     `;
     document.head.appendChild(st);
   }
@@ -263,68 +433,473 @@
     }
   }
 
-  /* ---------- PERSISTENT CHAT HISTORY ---------- */
-  function loadHistory() {
+  function formatSessionDate(ts) {
     try {
-      var raw = localStorage.getItem(HIST_KEY);
-      if (!raw) return [];
-      var arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
+      var d = new Date(ts || Date.now());
+      return d.toLocaleDateString("hi-IN", { day: "numeric", month: "short" }) + " • " +
+        d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
     } catch (e) {
-      return [];
+      return "";
     }
   }
 
-  function saveHistory(arr) {
+  function makeSessionId() {
+    return "s_" + Date.now() + "_" + Math.floor(Math.random() * 1000);
+  }
+
+  function autoTitle(text, hasImg) {
+    var t = String(text || "").replace(/\s+/g, " ").trim();
+    if (!t && hasImg) return "तस्वीर वाला सवाल";
+    if (t.length > 34) t = t.slice(0, 34) + "...";
+    return (hasImg ? "" : "") + (t || "नई चैट");
+  }
+
+  /* ---------- MULTI-SESSION CHAT HISTORY ---------- */
+  function loadSessions() {
+    var list = [];
     try {
-      var trimmed = arr.slice(-MAX_STORED);
-      localStorage.setItem(HIST_KEY, JSON.stringify(trimmed));
+      var raw = localStorage.getItem(SESSIONS_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) list = parsed;
+      }
+    } catch (e) {}
+
+    // One-time migration from v7 single-thread history
+    if (!list.length) {
+      try {
+        var oldRaw = localStorage.getItem(OLD_HIST_KEY);
+        if (oldRaw) {
+          var oldArr = JSON.parse(oldRaw);
+          if (Array.isArray(oldArr) && oldArr.length) {
+            var firstUser = oldArr.find(function (m) { return m && m.role === "user" && m.text; });
+            list.push({
+              id: makeSessionId(),
+              title: autoTitle(firstUser ? firstUser.text : "पुरानी चैट", false),
+              createdAt: Date.now(),
+              updatedAt: Date.now(),
+              messages: oldArr.slice(-MAX_MSGS_PER_SESSION)
+            });
+            saveSessions(list);
+          }
+        }
+      } catch (e) {}
+    }
+
+    return list;
+  }
+
+  function saveSessions(list) {
+    var trimmed = list.slice(0, MAX_SESSIONS).map(function (s) {
+      return {
+        id: s.id,
+        title: s.title,
+        createdAt: s.createdAt,
+        updatedAt: s.updatedAt,
+        messages: (s.messages || []).slice(-MAX_MSGS_PER_SESSION)
+      };
+    });
+    try {
+      localStorage.setItem(SESSIONS_KEY, JSON.stringify(trimmed));
+    } catch (e) {
+      // If localStorage quota is tight because of thumbnails, drop oldest thumbnails and retry
+      try {
+        trimmed.forEach(function (s, idx) {
+          if (idx > 2 && Array.isArray(s.messages)) {
+            s.messages = s.messages.map(function (m) {
+              return { role: m.role, text: m.text, time: m.time };
+            });
+          }
+        });
+        localStorage.setItem(SESSIONS_KEY, JSON.stringify(trimmed));
+      } catch (e2) {}
+    }
+  }
+
+  var sessions = loadSessions();
+  var activeSessionId = (function () {
+    try {
+      var savedId = localStorage.getItem(ACTIVE_SESSION_KEY);
+      if (savedId && sessions.some(function (s) { return s.id === savedId; })) return savedId;
+    } catch (e) {}
+    return sessions.length ? sessions[0].id : null;
+  })();
+
+  function setActiveSessionId(id) {
+    activeSessionId = id;
+    try {
+      if (id) localStorage.setItem(ACTIVE_SESSION_KEY, id);
+      else localStorage.removeItem(ACTIVE_SESSION_KEY);
     } catch (e) {}
   }
 
-  var chatHistory = loadHistory();
+  function getActiveSession() {
+    if (!activeSessionId) return null;
+    for (var i = 0; i < sessions.length; i++) {
+      if (sessions[i].id === activeSessionId) return sessions[i];
+    }
+    return null;
+  }
+
+  function ensureActiveSession(firstText, hasImg) {
+    var s = getActiveSession();
+    if (!s) {
+      s = {
+        id: makeSessionId(),
+        title: autoTitle(firstText, hasImg),
+        createdAt: Date.now(),
+        updatedAt: Date.now(),
+        messages: []
+      };
+      sessions.unshift(s);
+      setActiveSessionId(s.id);
+    } else if (!s.messages || !s.messages.length) {
+      s.title = autoTitle(firstText, hasImg);
+    }
+    s.updatedAt = Date.now();
+    // Move active session to top of history list
+    var idx = sessions.indexOf(s);
+    if (idx > 0) {
+      sessions.splice(idx, 1);
+      sessions.unshift(s);
+    }
+    return s;
+  }
+
+  /* ---------- IMAGE COMPRESSION ---------- */
+  function compressImage(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var img = new Image();
+      img.onload = function () {
+        // Full upload size (max 1024px) for sharp vision reading
+        var maxSide = 1024;
+        var w = img.width, h = img.height;
+        if (w > maxSide || h > maxSide) {
+          if (w >= h) { h = Math.round(h * (maxSide / w)); w = maxSide; }
+          else { w = Math.round(w * (maxSide / h)); h = maxSide; }
+        }
+        var c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        var ctx = c.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        var fullDataUrl = c.toDataURL("image/jpeg", 0.78);
+        var base64 = fullDataUrl.split(",")[1] || "";
+
+        // Small thumbnail (max 380px) for fast localStorage history
+        var tMax = 380;
+        var tw = img.width, th = img.height;
+        if (tw > tMax || th > tMax) {
+          if (tw >= th) { th = Math.round(th * (tMax / tw)); tw = tMax; }
+          else { tw = Math.round(tw * (tMax / th)); th = tMax; }
+        }
+        var tc = document.createElement("canvas");
+        tc.width = tw; tc.height = th;
+        tc.getContext("2d").drawImage(img, 0, 0, tw, th);
+        var thumb = tc.toDataURL("image/jpeg", 0.6);
+
+        cb(null, { mimeType: "image/jpeg", data: base64, thumb: thumb });
+      };
+      img.onerror = function () { cb(new Error("Invalid image")); };
+      img.src = ev.target.result;
+    };
+    reader.onerror = function () { cb(new Error("Read error")); };
+    reader.readAsDataURL(file);
+  }
+
+  function updatePreviewBar() {
+    var bar = document.getElementById("aigImgPreviewBar");
+    var thumb = document.getElementById("aigPreviewThumb");
+    var fileIco = document.getElementById("aigPreviewFileIco");
+    var pTitle = document.getElementById("aigPreviewTitle");
+    if (!bar || !thumb) return;
+    if (!pendingImage) {
+      thumb.src = "";
+      thumb.style.display = "none";
+      if (fileIco) fileIco.style.display = "none";
+      bar.classList.remove("show");
+      return;
+    }
+    if (pendingImage.kind === "image" && pendingImage.thumb) {
+      thumb.src = pendingImage.thumb;
+      thumb.style.display = "block";
+      if (fileIco) fileIco.style.display = "none";
+      if (pTitle) pTitle.textContent = "तस्वीर जोड़ी गई";
+    } else {
+      thumb.src = "";
+      thumb.style.display = "none";
+      if (fileIco) fileIco.style.display = "flex";
+      if (pTitle) pTitle.textContent = pendingImage.fileName || "फ़ाइल जोड़ी गई";
+    }
+    bar.classList.add("show");
+  }
+
+  window.clearPendingAiImage = function () {
+    pendingImage = null;
+    ["aiGuruGalleryInput", "aiGuruCameraInput", "aiGuruAnyFileInput"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    updatePreviewBar();
+  };
+
+  window.toggleAiAttachMenu = function (forceOpen) {
+    var menu = document.getElementById("aigAttachMenu");
+    var bd = document.getElementById("aigAttachBackdrop");
+    if (!menu || !bd) return;
+    var open = typeof forceOpen === "boolean" ? forceOpen : !menu.classList.contains("open");
+    if (open) { menu.classList.add("open"); bd.classList.add("open"); }
+    else { menu.classList.remove("open"); bd.classList.remove("open"); }
+  };
+
+  window.pickAiGuruImage = function () {
+    window.toggleAiAttachMenu();
+  };
+
+  window.pickAiSource = function (mode) {
+    window.toggleAiAttachMenu(false);
+    var id = mode === "camera" ? "aiGuruCameraInput" : (mode === "file" ? "aiGuruAnyFileInput" : "aiGuruGalleryInput");
+    var el = document.getElementById(id);
+    if (el) el.click();
+  };
+
+  window.onAiGuruImageSelected = function (input) {
+    if (!input || !input.files || !input.files[0]) return;
+    var file = input.files[0];
+    var fName = file.name || "file";
+    var fType = (file.type || "").toLowerCase();
+    var lowerName = fName.toLowerCase();
+
+    if (fType.indexOf("image/") === 0) {
+      compressImage(file, function (err, res) {
+        if (err || !res || !res.data) {
+          window.alert("यह तस्वीर पढ़ी नहीं जा सकी, कोई दूसरी तस्वीर चुनें।");
+          input.value = "";
+          return;
+        }
+        pendingImage = { kind: "image", mimeType: res.mimeType, data: res.data, thumb: res.thumb, fileName: fName };
+        updatePreviewBar();
+        var box = document.getElementById("aiGuruInput");
+        if (box) box.focus();
+      });
+      return;
+    }
+
+    if (fType === "application/pdf" || lowerName.endsWith(".pdf")) {
+      if (file.size > 4 * 1024 * 1024) {
+        window.alert("PDF फ़ाइल 4 MB से छोटी होनी चाहिए।");
+        input.value = "";
+        return;
+      }
+      var pr = new FileReader();
+      pr.onload = function (ev) {
+        var b64 = String(ev.target.result || "").split(",")[1] || "";
+        if (!b64) { window.alert("PDF पढ़ी नहीं जा सकी।"); input.value = ""; return; }
+        pendingImage = { kind: "pdf", mimeType: "application/pdf", data: b64, thumb: "", fileName: fName };
+        updatePreviewBar();
+        var box = document.getElementById("aiGuruInput");
+        if (box) box.focus();
+      };
+      pr.onerror = function () { window.alert("PDF पढ़ी नहीं जा सकी।"); input.value = ""; };
+      pr.readAsDataURL(file);
+      return;
+    }
+
+    if (fType.indexOf("text/") === 0 || /\.(txt|md|csv|json|html|js|css|py)$/.test(lowerName)) {
+      var tr = new FileReader();
+      tr.onload = function (ev) {
+        var txt = String(ev.target.result || "").slice(0, 15000);
+        pendingImage = { kind: "text", mimeType: "text/plain", textContent: txt, thumb: "", fileName: fName };
+        updatePreviewBar();
+        var box = document.getElementById("aiGuruInput");
+        if (box) box.focus();
+      };
+      tr.onerror = function () { window.alert("फ़ाइल पढ़ी नहीं जा सकी।"); input.value = ""; };
+      tr.readAsText(file);
+      return;
+    }
+
+    window.alert("कृपया फोटो, PDF या टेक्स्ट फ़ाइल (.txt, .md, .csv) चुनें।");
+    input.value = "";
+  };
+
+  window.openAiImageModal = function (src) {
+    var modal = document.getElementById("aigImgModal");
+    var img = document.getElementById("aigImgModalImg");
+    if (!modal || !img || !src) return;
+    img.src = src;
+    modal.classList.add("open");
+  };
+  window.closeAiImageModal = function () {
+    var modal = document.getElementById("aigImgModal");
+    if (modal) modal.classList.remove("open");
+  };
+
+  /* ---------- HISTORY DRAWER ---------- */
+  window.toggleAiHistoryDrawer = function (forceOpen) {
+    var drawer = document.getElementById("aigHistoryDrawer");
+    var bd = document.getElementById("aigDrawerBackdrop");
+    if (!drawer || !bd) return;
+    var shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !drawer.classList.contains("open");
+    if (shouldOpen) {
+      renderHistoryDrawer();
+      drawer.classList.add("open");
+      bd.classList.add("open");
+    } else {
+      drawer.classList.remove("open");
+      bd.classList.remove("open");
+    }
+  };
+
+  function renderHistoryDrawer() {
+    var listEl = document.getElementById("aigDrawerList");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+
+    var valid = sessions.filter(function (s) { return s && s.messages && s.messages.length; });
+    if (!valid.length) {
+      listEl.innerHTML = '<div class="aig-hist-empty">अभी कोई पुरानी चैट सेव नहीं है।<br>सवाल पूछते ही यहाँ हिस्ट्री बन जाएगी।</div>';
+      return;
+    }
+
+    valid.forEach(function (s) {
+      var item = document.createElement("div");
+      item.className = "aig-hist-item" + (s.id === activeSessionId ? " active" : "");
+      item.onclick = function () {
+        setActiveSessionId(s.id);
+        renderAllHistory();
+        window.toggleAiHistoryDrawer(false);
+      };
+
+      var main = document.createElement("div");
+      main.className = "aig-hist-main";
+      main.innerHTML =
+        '<div class="aig-hist-title">' + escapeHtml(s.title || "नई चैट") + '</div>' +
+        '<div class="aig-hist-meta">' + escapeHtml(formatSessionDate(s.updatedAt)) + ' • ' + s.messages.length + ' संदेश</div>';
+
+      var del = document.createElement("button");
+      del.type = "button";
+      del.className = "aig-hist-del";
+      del.setAttribute("aria-label", "Delete chat");
+      del.innerHTML = "🗑️";
+      del.onclick = function (e) {
+        e.stopPropagation();
+        if (!window.confirm("क्या यह चैट हिस्ट्री से हटाएँ?")) return;
+        sessions = sessions.filter(function (x) { return x.id !== s.id; });
+        saveSessions(sessions);
+        if (activeSessionId === s.id) {
+          setActiveSessionId(sessions.length ? sessions[0].id : null);
+          renderAllHistory();
+        }
+        renderHistoryDrawer();
+      };
+
+      item.appendChild(main);
+      item.appendChild(del);
+      listEl.appendChild(item);
+    });
+  }
+
+  window.startNewAiGuruChat = function () {
+    if (isBusy) return;
+    window.clearPendingAiImage();
+    setActiveSessionId(null);
+    renderAllHistory();
+    window.toggleAiHistoryDrawer(false);
+    var box = document.getElementById("aiGuruInput");
+    if (box) box.focus();
+  };
 
   /* ---------- PROFESSIONAL UI RENDER ---------- */
   function upgradeAiGuruScreen() {
     var sc = document.getElementById("aiGuruScreen");
-    if (!sc || sc.dataset.proReady === "1") return;
-    sc.dataset.proReady = "1";
+    if (!sc || sc.dataset.proReady === "3") return;
+    sc.dataset.proReady = "3";
 
     sc.innerHTML =
       '<div class="aig-header">' +
       '  <div class="aig-brand">' +
-      '    <button type="button" class="aig-back-btn" onclick="closeAiGuruFull()" aria-label="Back">' +
+      '    <button type="button" class="aig-icon-btn" onclick="closeAiGuruFull()" aria-label="Back">' +
       '      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
       '    </button>' +
+      '    <button type="button" class="aig-icon-btn" onclick="toggleAiHistoryDrawer(true)" aria-label="Chat History" title="चैट हिस्ट्री">' +
+      '      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>' +
+      '    </button>' +
       '    <div class="aig-avatar-wrap">' + avatarSvg() + '</div>' +
-      '    <div>' +
+      '    <div style="min-width:0;">' +
       '      <h2 class="aig-title">AI Guru</h2>' +
-      '      <div class="aig-status"><span class="aig-dot"></span><span>Online • Class 12 Arts Mentor</span></div>' +
+      '      <div class="aig-status"><span class="aig-dot"></span><span>Online • Class 12 Arts</span></div>' +
       '    </div>' +
       '  </div>' +
-      '  <button type="button" class="aig-clear-btn" onclick="clearAiGuruHistory()" title="Clear Chat">' +
-      '    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4h6v2"></path></svg>' +
-      '    <span>New Chat</span>' +
+      '  <button type="button" class="aig-new-btn" onclick="startNewAiGuruChat()" title="नई चैट">' +
+      '    <span>+ New</span>' +
       '  </button>' +
       '</div>' +
       '<div class="aig-chips">' +
       '  <button type="button" class="aig-chip" onclick="askQuickGuru(\'हड़प्पा सभ्यता के मुख्य बिंदु संक्षेप में बताइए\')">हड़प्पा सभ्यता</button>' +
       '  <button type="button" class="aig-chip" onclick="askQuickGuru(\'भारतीय संविधान के प्रमुख मौलिक अधिकार बताइए\')">मौलिक अधिकार</button>' +
       '  <button type="button" class="aig-chip" onclick="askQuickGuru(\'शीत युद्ध के मुख्य कारण क्या थे?\')">शीत युद्ध</button>' +
-      '  <button type="button" class="aig-chip" onclick="askQuickGuru(\'बिहार बोर्ड Class 12 Arts की तैयारी कैसे करें?\')">Exam Strategy</button>' +
+      '  <button type="button" class="aig-chip" onclick="pickAiGuruImage()">+ फोटो से पूछें</button>' +
       '</div>' +
       '<div id="aiChatFeed" class="aig-feed"></div>' +
+      '<div id="aigAttachBackdrop" class="aig-attach-backdrop" onclick="toggleAiAttachMenu(false)"></div>' +
+      '<div id="aigAttachMenu" class="aig-attach-menu">' +
+      '  <button type="button" class="aig-attach-opt" onclick="pickAiSource(\'gallery\')">' +
+      '    <span class="aig-attach-ico gallery">🖼️</span><span>फोटो (Gallery)</span>' +
+      '  </button>' +
+      '  <button type="button" class="aig-attach-opt" onclick="pickAiSource(\'camera\')">' +
+      '    <span class="aig-attach-ico camera">📷</span><span>कैमरा (Camera)</span>' +
+      '  </button>' +
+      '  <button type="button" class="aig-attach-opt" onclick="pickAiSource(\'file\')">' +
+      '    <span class="aig-attach-ico file">📄</span><span>फ़ाइल (PDF / File)</span>' +
+      '  </button>' +
+      '</div>' +
+      '<div id="aigImgPreviewBar" class="aig-img-preview-bar">' +
+      '  <img id="aigPreviewThumb" class="aig-preview-thumb" alt="Selected" style="display:none;" />' +
+      '  <div id="aigPreviewFileIco" class="aig-preview-file-ico" style="display:none;">📄</div>' +
+      '  <div class="aig-preview-info">' +
+      '    <div id="aigPreviewTitle" class="aig-preview-title">तस्वीर जोड़ी गई</div>' +
+      '    <div class="aig-preview-sub">अपना सवाल लिखें या सीधे Send दबाएँ</div>' +
+      '  </div>' +
+      '  <button type="button" class="aig-preview-cancel" onclick="clearPendingAiImage()" aria-label="Remove">×</button>' +
+      '</div>' +
       '<div class="aig-input-bar">' +
-      '  <input type="text" id="aiGuruInput" class="aig-input" placeholder="अपना सवाल यहाँ लिखें..." autocomplete="off" onkeydown="if(event.key===\'Enter\') askAiGuru()" />' +
+      '  <input type="file" id="aiGuruGalleryInput" accept="image/*" style="display:none;" onchange="onAiGuruImageSelected(this)" />' +
+      '  <input type="file" id="aiGuruCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="onAiGuruImageSelected(this)" />' +
+      '  <input type="file" id="aiGuruAnyFileInput" accept=".pdf,.txt,.csv,.md,application/pdf,text/plain,image/*" style="display:none;" onchange="onAiGuruImageSelected(this)" />' +
+      '  <button type="button" class="aig-photo-btn" onclick="toggleAiAttachMenu()" aria-label="Attach" title="फोटो, कैमरा या फ़ाइल">' +
+      '    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
+      '  </button>' +
+      '  <input type="text" id="aiGuruInput" class="aig-input" placeholder="सवाल लिखें या फोटो भेजें..." autocomplete="off" onkeydown="if(event.key===\'Enter\') askAiGuru()" />' +
       '  <button type="button" id="aiGuruSendBtn" class="aig-send-btn" onclick="askAiGuru()" aria-label="Send">' +
       '    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>' +
       '  </button>' +
-      '</div>';
+      '</div>' +
+      '<div id="aigDrawerBackdrop" class="aig-drawer-backdrop" onclick="toggleAiHistoryDrawer(false)"></div>' +
+      '<aside id="aigHistoryDrawer" class="aig-drawer">' +
+      '  <div class="aig-drawer-head">' +
+      '    <h3>🕒 चैट हिस्ट्री</h3>' +
+      '    <button type="button" class="aig-icon-btn" onclick="toggleAiHistoryDrawer(false)" aria-label="Close">×</button>' +
+      '  </div>' +
+      '  <button type="button" class="aig-drawer-new" onclick="startNewAiGuruChat()">+ नई चैट शुरू करें</button>' +
+      '  <div id="aigDrawerList" class="aig-drawer-list"></div>' +
+      '</aside>';
+
+    if (!document.getElementById("aigImgModal")) {
+      var modal = document.createElement("div");
+      modal.id = "aigImgModal";
+      modal.className = "aig-img-modal";
+      modal.onclick = function (e) { if (e.target === modal) window.closeAiImageModal(); };
+      modal.innerHTML =
+        '<button type="button" class="aig-img-modal-close" onclick="closeAiImageModal()">×</button>' +
+        '<img id="aigImgModalImg" alt="Preview" />';
+      document.body.appendChild(modal);
+    }
 
     renderAllHistory();
   }
 
-  function appendMessageRow(role, text, timeStr, isError) {
+  function appendMessageRow(role, text, timeStr, isError, imgThumb, fileName) {
     var feed = document.getElementById("aiChatFeed");
     if (!feed) return;
 
@@ -336,8 +911,32 @@
 
     var bubble = document.createElement("div");
     bubble.className = "aig-bubble" + (isError ? " aig-error" : "");
-    if (role === "user") bubble.textContent = text;
-    else bubble.innerHTML = formatReply(text);
+
+    if (imgThumb) {
+      var im = document.createElement("img");
+      im.src = imgThumb;
+      im.className = "aig-msg-img";
+      im.alt = "Uploaded photo";
+      im.onclick = function () { window.openAiImageModal(imgThumb); };
+      bubble.appendChild(im);
+    } else if (fileName) {
+      var fb = document.createElement("div");
+      fb.className = "aig-file-badge";
+      fb.textContent = "📄 " + fileName;
+      bubble.appendChild(fb);
+    }
+
+    if (role === "user") {
+      if (text) {
+        var sp = document.createElement("span");
+        sp.textContent = text;
+        bubble.appendChild(sp);
+      }
+    } else {
+      var div = document.createElement("div");
+      div.innerHTML = formatReply(text);
+      bubble.appendChild(div);
+    }
 
     var meta = document.createElement("div");
     meta.className = "aig-meta";
@@ -355,31 +954,25 @@
     if (!feed) return;
     feed.innerHTML = "";
 
-    if (!chatHistory || chatHistory.length === 0) {
+    var active = getActiveSession();
+    var msgs = active && Array.isArray(active.messages) ? active.messages : [];
+
+    if (!msgs.length) {
       feed.innerHTML =
         '<div class="aig-welcome">' +
         '  <p class="aig-welcome-title">AI Guru में आपका स्वागत है</p>' +
-        '  <p class="aig-welcome-sub">History, Geography, Political Science और Hindi के किसी भी सवाल, नोट्स या डाउट को पूछें। आपकी पूरी बातचीत यहाँ अपने-आप सेव रहेगी।</p>' +
+        '  <p class="aig-welcome-sub">History, Geography, Political Science और Hindi के सवाल पूछें या <b>+</b> बटन से फोटो भेजकर हल/व्याख्या पाएँ। आपकी सारी पुरानी चैट ऊपर <b>🕒 हिस्ट्री</b> बटन में हमेशा सेव रहेगी।</p>' +
         '</div>';
       return;
     }
 
-    chatHistory.forEach(function (item) {
-      if (!item || !item.text) return;
-      appendMessageRow(item.role === "user" ? "user" : "bot", item.text, item.time || "", false);
+    msgs.forEach(function (item) {
+      if (!item || (!item.text && !item.imgThumb)) return;
+      appendMessageRow(item.role === "user" ? "user" : "bot", item.text || "", item.time || "", false, item.imgThumb || "", item.fileName || "");
     });
   }
 
-  /* ---------- CLEAR CHAT ---------- */
-  window.clearAiGuruHistory = function () {
-    if (!chatHistory.length) return;
-    if (!window.confirm("क्या आप AI Guru की पूरी चैट हिस्ट्री साफ़ करना चाहते हैं?")) return;
-    chatHistory = [];
-    try { localStorage.removeItem(HIST_KEY); } catch (e) {}
-    renderAllHistory();
-  };
-
-  /* ---------- ONLINE AI GURU CALL (AUTO-WAIT & RETRY ON SLOW/DROP NETWORK) ---------- */
+  /* ---------- ONLINE AI GURU CALL (AUTO-WAIT & RETRY) ---------- */
   function setSendDisabled(disabled) {
     var btn = document.getElementById("aiGuruSendBtn");
     if (btn) btn.disabled = !!disabled;
@@ -401,10 +994,28 @@
     if (el) el.textContent = label;
   }
 
+  function buildContents(messages, latestImage) {
+    var sliced = messages.slice(-MAX_CONTEXT);
+    return sliced.map(function (m, idx) {
+      var parts = [];
+      if (m.text) parts.push({ text: String(m.text) });
+      // Attach full high-res image only on the latest outgoing user turn
+      if (latestImage && idx === sliced.length - 1 && m.role === "user") {
+        if ((latestImage.kind === "image" || latestImage.kind === "pdf") && latestImage.data) {
+          parts.push({ inlineData: { mimeType: latestImage.mimeType, data: latestImage.data } });
+        } else if (latestImage.kind === "text" && latestImage.textContent) {
+          parts.push({ text: "\n\n[फ़ाइल: " + (latestImage.fileName || "file") + "]\n" + latestImage.textContent });
+        }
+      }
+      if (!parts.length) parts.push({ text: "इस तस्वीर को समझाइए।" });
+      return { role: m.role === "user" ? "user" : "model", parts: parts };
+    });
+  }
+
   function sendWithAutoWait(contents, typingRow, onSuccess, onFinalFail) {
     var startedAt = Date.now();
-    var MAX_WAIT_MS = 120000; // Wait calmly up to 2 minutes for internet
-    var ATTEMPT_TIMEOUT_MS = 30000;
+    var MAX_WAIT_MS = 120000;
+    var ATTEMPT_TIMEOUT_MS = 35000;
     var RETRY_DELAY_MS = 3000;
     var finished = false;
     var retryTimer = null;
@@ -487,24 +1098,25 @@
     if (isBusy) return;
     var row = btnEl && btnEl.closest ? btnEl.closest(".aig-msg-row") : null;
     if (row && row.parentNode) row.parentNode.removeChild(row);
-    if (!chatHistory.length) return;
+    var session = getActiveSession();
+    if (!session || !session.messages.length) return;
     isBusy = true;
     setSendDisabled(true);
     var feed = document.getElementById("aiChatFeed");
     var typingRow = makeThinkingEl("AI Guru सोच रहा है");
     if (feed) { feed.appendChild(typingRow); feed.scrollTop = feed.scrollHeight; }
-    var contents = chatHistory.slice(-MAX_CONTEXT).map(function (m) {
-      return { role: m.role === "user" ? "user" : "model", parts: [{ text: String(m.text || "") }] };
-    });
+
+    var contents = buildContents(session.messages, null);
     sendWithAutoWait(
       contents,
       typingRow,
       function (reply) {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
         var tBot = nowTime();
-        chatHistory.push({ role: "model", text: reply, time: tBot });
-        saveHistory(chatHistory);
-        appendMessageRow("bot", reply, tBot, false);
+        session.messages.push({ role: "model", text: reply, time: tBot });
+        session.updatedAt = Date.now();
+        saveSessions(sessions);
+        appendMessageRow("bot", reply, tBot, false, "");
         isBusy = false; setSendDisabled(false);
       },
       function () {
@@ -537,32 +1149,43 @@
     var inp = document.getElementById("aiGuruInput");
     if (!inp) return;
     var q = inp.value.trim();
-    if (!q) return;
+    var imgObj = pendingImage;
+
+    if (!q && !imgObj) return;
+    if (!q && imgObj) {
+      q = imgObj.kind === "image"
+        ? "इस तस्वीर को ध्यान से देखकर विस्तार से समझाएँ या हल करें।"
+        : "इस फ़ाइल को पढ़कर मुख्य बिंदु और उत्तर समझाएँ।";
+    }
 
     inp.value = "";
-    var tUser = nowTime();
+    window.clearPendingAiImage();
+    window.toggleAiAttachMenu(false);
 
-    // Save user message immediately to persistent history
-    chatHistory.push({ role: "user", text: q, time: tUser });
-    saveHistory(chatHistory);
-    appendMessageRow("user", q, tUser, false);
+    var tUser = nowTime();
+    var session = ensureActiveSession(q, !!(imgObj && imgObj.kind === "image"));
+    var savedFileName = (imgObj && imgObj.kind !== "image") ? imgObj.fileName : "";
+    session.messages.push({
+      role: "user",
+      text: q,
+      time: tUser,
+      imgThumb: imgObj ? (imgObj.thumb || "") : "",
+      fileName: savedFileName
+    });
+    saveSessions(sessions);
+    appendMessageRow("user", q, tUser, false, imgObj ? (imgObj.thumb || "") : "", savedFileName);
 
     isBusy = true;
     setSendDisabled(true);
 
     var feed = document.getElementById("aiChatFeed");
-    var typingRow = makeThinkingEl("AI Guru सोच रहा है");
+    var typingRow = makeThinkingEl(imgObj ? (imgObj.kind === "image" ? "तस्वीर पढ़कर जवाब तैयार कर रहा है" : "फ़ाइल पढ़कर जवाब तैयार कर रहा है") : "AI Guru सोच रहा है");
     if (feed) {
       feed.appendChild(typingRow);
       feed.scrollTop = feed.scrollHeight;
     }
 
-    var contents = chatHistory.slice(-MAX_CONTEXT).map(function (m) {
-      return {
-        role: m.role === "user" ? "user" : "model",
-        parts: [{ text: String(m.text || "") }]
-      };
-    });
+    var contents = buildContents(session.messages, imgObj);
 
     sendWithAutoWait(
       contents,
@@ -570,9 +1193,10 @@
       function (reply) {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
         var tBot = nowTime();
-        chatHistory.push({ role: "model", text: reply, time: tBot });
-        saveHistory(chatHistory);
-        appendMessageRow("bot", reply, tBot, false);
+        session.messages.push({ role: "model", text: reply, time: tBot });
+        session.updatedAt = Date.now();
+        saveSessions(sessions);
+        appendMessageRow("bot", reply, tBot, false, "");
         isBusy = false;
         setSendDisabled(false);
         var box = document.getElementById("aiGuruInput");
@@ -587,7 +1211,7 @@
     );
   };
 
-    window.askQuickGuru = function (text) {
+  window.askQuickGuru = function (text) {
     upgradeAiGuruScreen();
     var inp = document.getElementById("aiGuruInput");
     if (inp) {
@@ -611,6 +1235,7 @@
 
   window.closeAiGuruFull = function () {
     document.body.classList.remove("ai-full-open");
+    window.toggleAiHistoryDrawer(false);
     if (typeof window.switchBottomTab === "function") {
       window.switchBottomTab("home");
     } else if (typeof window.goHome === "function") {
