@@ -1,4 +1,4 @@
-/* Focus Board — Live Doubt Alerts & Loud Sound (doubt_alerts.js v1)
+/* Focus Board — Live Doubt Alerts & Loud Sound (doubt_alerts.js v2)
  * - Firebase /doubts.json को हल्के ?shallow=true से मॉनिटर करता है (कोई Rule बदलने की ज़रूरत नहीं)
  * - नया Doubt आने पर: तेज़ चाइम साउंड + वाइब्रेशन + मोबाइल ब्राउज़र नोटिफिकेशन + इन-ऐप टोस्ट + घंटी बैज
  * - अपने ही भेजे Doubt पर खुद को अलर्ट नहीं देता
@@ -10,6 +10,7 @@
   var SEEN_KEY = "focusBoardSeenDoubts_v1";
   var LOG_KEY = "focusBoardDoubtNotifLog_v1";
   var PREF_KEY = "focusBoardDoubtAlertOn_v1";
+  var SOUND_KEY = "focusBoardDoubtSoundStyle_v1";
   var MINE_KEY = "focusBoardMyDoubts_v1";
   var POLL_MS_ACTIVE = 10000;
   var POLL_MS_HIDDEN = 25000;
@@ -74,60 +75,110 @@
   document.addEventListener("touchstart", unlockAudioOnce, true);
   document.addEventListener("click", unlockAudioOnce, true);
 
-  // Loud crisp 3-tone notification chime using compressor so it stays loud & clear
-  function playLoudDoubtSound() {
+  function getSoundStyle() {
+    try {
+      return localStorage.getItem(SOUND_KEY) || "bell";
+    } catch (e) {
+      return "bell";
+    }
+  }
+
+  function setSoundStyle(style) {
+    try {
+      localStorage.setItem(SOUND_KEY, style);
+    } catch (e) {}
+  }
+
+  // Helper: single warm bell/chime note with natural harmonic overtone & soft decay
+  function playBellNote(ctx, dest, freq, start, dur, gainPeak) {
+    var osc1 = ctx.createOscillator();
+    var osc2 = ctx.createOscillator();
+    var osc3 = ctx.createOscillator();
+    var g1 = ctx.createGain();
+    var g2 = ctx.createGain();
+    var g3 = ctx.createGain();
+
+    // Fundamental + 2x soft octave + 3x crystalline sparkle overtone
+    osc1.type = "sine";
+    osc1.frequency.setValueAtTime(freq, start);
+    osc2.type = "sine";
+    osc2.frequency.setValueAtTime(freq * 2, start);
+    osc3.type = "sine";
+    osc3.frequency.setValueAtTime(freq * 3, start);
+
+    g1.gain.setValueAtTime(0.0001, start);
+    g1.gain.linearRampToValueAtTime(gainPeak, start + 0.008);
+    g1.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    g2.gain.setValueAtTime(0.0001, start);
+    g2.gain.linearRampToValueAtTime(gainPeak * 0.28, start + 0.006);
+    g2.gain.exponentialRampToValueAtTime(0.0001, start + dur * 0.65);
+
+    g3.gain.setValueAtTime(0.0001, start);
+    g3.gain.linearRampToValueAtTime(gainPeak * 0.12, start + 0.004);
+    g3.gain.exponentialRampToValueAtTime(0.0001, start + dur * 0.35);
+
+    osc1.connect(g1); g1.connect(dest);
+    osc2.connect(g2); g2.connect(dest);
+    osc3.connect(g3); g3.connect(dest);
+
+    osc1.start(start); osc1.stop(start + dur + 0.04);
+    osc2.start(start); osc2.stop(start + dur + 0.04);
+    osc3.start(start); osc3.stop(start + dur + 0.04);
+  }
+
+  // Modern smartphone-grade notification chime (no harsh "pukum-pukum" beeps)
+  function playLoudDoubtSound(overrideStyle) {
+    var style = overrideStyle || getSoundStyle();
     try {
       var ctx = getAudioCtx();
       if (!ctx) return;
 
       var now = ctx.currentTime;
       var comp = ctx.createDynamicsCompressor();
-      comp.threshold.setValueAtTime(-16, now);
-      comp.knee.setValueAtTime(12, now);
-      comp.ratio.setValueAtTime(8, now);
-      comp.attack.setValueAtTime(0.003, now);
-      comp.release.setValueAtTime(0.18, now);
+      comp.threshold.setValueAtTime(-14, now);
+      comp.knee.setValueAtTime(16, now);
+      comp.ratio.setValueAtTime(6, now);
+      comp.attack.setValueAtTime(0.004, now);
+      comp.release.setValueAtTime(0.22, now);
+
+      var filter = ctx.createBiquadFilter();
+      filter.type = "lowpass";
+      filter.frequency.setValueAtTime(5200, now);
 
       var master = ctx.createGain();
       master.gain.setValueAtTime(0.95, now);
 
+      filter.connect(comp);
       comp.connect(master);
       master.connect(ctx.destination);
 
-      // Two loud bright chime bursts so students notice immediately
-      var notes = [
-        { freq: 880, start: 0.00, dur: 0.16, type: "triangle", vol: 0.9 },
-        { freq: 1174.66, start: 0.15, dur: 0.18, type: "triangle", vol: 0.95 },
-        { freq: 1567.98, start: 0.30, dur: 0.30, type: "sine", vol: 1.0 },
-        { freq: 1174.66, start: 0.66, dur: 0.14, type: "triangle", vol: 0.9 },
-        { freq: 1567.98, start: 0.80, dur: 0.34, type: "sine", vol: 1.0 }
-      ];
-
-      notes.forEach(function (n) {
-        var osc = ctx.createOscillator();
-        var gain = ctx.createGain();
-        osc.type = n.type;
-        osc.frequency.setValueAtTime(n.freq, now + n.start);
-
-        gain.gain.setValueAtTime(0.001, now + n.start);
-        gain.gain.linearRampToValueAtTime(n.vol, now + n.start + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
-
-        osc.connect(gain);
-        gain.connect(comp);
-        osc.start(now + n.start);
-        osc.stop(now + n.start + n.dur + 0.02);
-      });
+      if (style === "dingdong") {
+        // Classic bright two-note Ding-Dong chime (E5 -> C5 with rich glass tail)
+        playBellNote(ctx, filter, 659.25, now + 0.00, 0.72, 0.90);
+        playBellNote(ctx, filter, 523.25, now + 0.24, 0.95, 0.95);
+      } else if (style === "sparkle") {
+        // Clean rising notification pop (G5 -> B5 -> D6 -> G6)
+        playBellNote(ctx, filter, 783.99, now + 0.00, 0.42, 0.70);
+        playBellNote(ctx, filter, 987.77, now + 0.08, 0.45, 0.75);
+        playBellNote(ctx, filter, 1174.66, now + 0.16, 0.55, 0.85);
+        playBellNote(ctx, filter, 1567.98, now + 0.24, 0.85, 0.80);
+      } else {
+        // Default: Crystal Glass Bell (warm C6 + E6 + G6 shimmer chord, WhatsApp/iPhone feel)
+        playBellNote(ctx, filter, 1046.50, now + 0.00, 0.80, 0.82);
+        playBellNote(ctx, filter, 1318.51, now + 0.11, 0.92, 0.88);
+        playBellNote(ctx, filter, 1567.98, now + 0.22, 1.15, 0.85);
+      }
     } catch (e) {}
 
     try {
       if (navigator.vibrate) {
-        navigator.vibrate([220, 100, 220, 100, 320]);
+        navigator.vibrate([160, 80, 220]);
       }
     } catch (e) {}
   }
 
-  function recordMyDoubt(author, text) {
+    function recordMyDoubt(author, text) {
     var list = loadJson(MINE_KEY, []);
     var sig = (String(author || "") + "|" + String(text || "")).slice(0, 120);
     list.unshift({ sig: sig, ts: Date.now() });
@@ -447,7 +498,30 @@
     note.className = "fb-da-note";
     note.setAttribute("data-fb-da-note", "1");
 
+    var sel = document.createElement("select");
+    sel.setAttribute("data-fb-da-sound", "1");
+    sel.style.cssText = "border-radius:999px;padding:6px 10px;font-size:12px;font-weight:600;border:1px solid rgba(56,189,248,0.45);background:rgba(15,23,42,0.85);color:#f8fafc;width:auto;";
+    [
+      { val: "bell", label: "🔔 क्रिस्टल बेल" },
+      { val: "dingdong", label: "🎵 टिंग-टोंग" },
+      { val: "sparkle", label: "✨ स्पार्कल चाइम" }
+    ].forEach(function (opt) {
+      var o = document.createElement("option");
+      o.value = opt.val;
+      o.textContent = opt.label;
+      if (getSoundStyle() === opt.val) o.selected = true;
+      sel.appendChild(o);
+    });
+    sel.onchange = function () {
+      var chosen = sel.value;
+      setSoundStyle(chosen);
+      document.querySelectorAll("[data-fb-da-sound]").forEach(function (el) { el.value = chosen; });
+      getAudioCtx();
+      playLoudDoubtSound(chosen);
+    };
+
     bar.appendChild(toggle);
+    bar.appendChild(sel);
     bar.appendChild(testBtn);
     bar.appendChild(note);
     return bar;
