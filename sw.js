@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v26";
+const CACHE_NAME = "focus-board-v27";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -31,5 +31,19 @@ self.addEventListener("fetch", (event) => {
         return res;
       })
       .catch(() => caches.match(event.request))
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      for (const client of list) {
+        if (client.url.includes("Focus-Board") && "focus" in client) {
+          return client.focus();
+        }
+      }
+      if (clients.openWindow) return clients.openWindow("./index.html");
+    })
   );
 });
