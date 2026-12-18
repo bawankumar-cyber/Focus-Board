@@ -10,14 +10,24 @@
   var MAX_CONTEXT = 12;
   var isBusy = false;
   var VOICE_KEY = "focusBoardAiVoice_v1";
-  var VOICE_NAME_KEY = "focusBoardAiVoiceName_v1";
+  var VOICE_NAME_KEY = "focusBoardAiVoicePreset_v2";
   var VOICE_RATE_KEY = "focusBoardAiVoiceRate_v1";
+  var VOICE_PRESETS = [
+    { id: "dev",   name: "देव (Dev)",    desc: "पुरुष • गहरी टीचर आवाज़",     icon: "👨‍🏫", gender: "male",   pitch: 0.72, rateMult: 0.94 },
+    { id: "brian", name: "ब्रायन (Brian)", desc: "पुरुष • दमदार Deep Voice",   icon: "🎙️",  gender: "male",   pitch: 0.62, rateMult: 0.96 },
+    { id: "neal",  name: "नील (Neal)",   desc: "पुरुष • तेज़ व स्पष्ट स्टाइल", icon: "⚡",  gender: "male",   pitch: 0.78, rateMult: 1.05 },
+    { id: "david", name: "डेविड (David)", desc: "पुरुष • सबसे भारी व शांत",    icon: "🧔",  gender: "male",   pitch: 0.56, rateMult: 0.90 },
+    { id: "priya", name: "प्रिया (Priya)", desc: "महिला • साफ़ व मधुर आवाज़",  icon: "👩",  gender: "female", pitch: 1.18, rateMult: 0.98 }
+  ];
   var autoSpeak = (function () {
     try { var v = localStorage.getItem(VOICE_KEY); return v === null ? true : v === "1"; }
     catch (e) { return true; }
   })();
   var selectedVoiceURI = (function () {
-    try { return localStorage.getItem(VOICE_NAME_KEY) || ""; } catch (e) { return ""; }
+    try {
+      var saved = localStorage.getItem(VOICE_NAME_KEY) || "dev";
+      return VOICE_PRESETS.some(function (p) { return p.id === saved; }) ? saved : "dev";
+    } catch (e) { return "dev"; }
   })();
   var selectedVoiceRate = (function () {
     try { var r = parseFloat(localStorage.getItem(VOICE_RATE_KEY)); return (r >= 0.6 && r <= 1.6) ? r : 1.0; }
@@ -971,19 +981,16 @@
     var cleaned = cleanTextForSpeech(text);
     if (!cleaned) return;
 
+    var preset = VOICE_PRESETS.find(function (p) { return p.id === selectedVoiceURI; }) || VOICE_PRESETS[0];
+    var detectedLang = detectSpeechLang(cleaned);
+
     var utter = new SpeechSynthesisUtterance(cleaned);
-    utter.lang = "hi-IN";
-    utter.rate = selectedVoiceRate || 1.0;
-    utter.pitch = 1.0;
+    utter.lang = detectedLang;
+    utter.pitch = preset.pitch;
+    utter.rate = Math.max(0.65, Math.min(1.5, (selectedVoiceRate || 1.0) * preset.rateMult));
 
     try {
-      var voices = window.speechSynthesis.getVoices() || [];
-      var chosen = selectedVoiceURI
-        ? voices.find(function (v) { return v.voiceURI === selectedVoiceURI || v.name === selectedVoiceURI; })
-        : null;
-      if (!chosen) {
-        chosen = voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf("hi") === 0; });
-      }
+      var chosen = pickBestDeviceVoice(detectedLang, preset.gender);
       if (chosen) {
         utter.voice = chosen;
         if (chosen.lang) utter.lang = chosen.lang;
@@ -1018,23 +1025,48 @@
     }
   };
 
-  /* ---------- MULTI-VOICE PICKER POPUP ---------- */
-  function getSortedVoices() {
-    if (!("speechSynthesis" in window)) return [];
-    var list = window.speechSynthesis.getVoices() || [];
-    return list.slice().sort(function (a, b) {
-      var al = (a.lang || "").toLowerCase();
-      var bl = (b.lang || "").toLowerCase();
-      var score = function (l) {
-        if (l.indexOf("hi") === 0) return 0;
-        if (l.indexOf("en-in") === 0) return 1;
-        if (l.indexOf("en") === 0) return 2;
-        return 3;
-      };
-      var sa = score(al), sb = score(bl);
-      if (sa !== sb) return sa - sb;
-      return String(a.name || "").localeCompare(String(b.name || ""));
+  /* ---------- SMART ALL-LANGUAGE 5-VOICE PRESET SYSTEM ---------- */
+  function detectSpeechLang(text) {
+    var s = String(text || "");
+    if (/[\u0900-\u097F]/.test(s)) return "hi-IN";
+    if (/[\u0980-\u09FF]/.test(s)) return "bn-IN";
+    if (/[\u0A80-\u0AFF]/.test(s)) return "gu-IN";
+    if (/[\u0B80-\u0BFF]/.test(s)) return "ta-IN";
+    if (/[\u0C00-\u0C7F]/.test(s)) return "te-IN";
+    if (/[\u0600-\u06FF]/.test(s)) return "ur-IN";
+    return "en-IN";
+  }
+
+  function pickBestDeviceVoice(langCode, gender) {
+    if (!("speechSynthesis" in window)) return null;
+    var voices = window.speechSynthesis.getVoices() || [];
+    if (!voices.length) return null;
+    var prefix = String(langCode || "hi-IN").slice(0, 2).toLowerCase();
+
+    var langMatches = voices.filter(function (v) {
+      return v.lang && v.lang.toLowerCase().indexOf(prefix) === 0;
     });
+    if (!langMatches.length && prefix === "en") {
+      langMatches = voices.filter(function (v) {
+        return v.lang && v.lang.toLowerCase().indexOf("en") === 0;
+      });
+    }
+    var pool = langMatches.length ? langMatches : voices;
+
+    var femaleRe = /(female|woman|girl|zira|samantha|heera|kalpana|lekha|priya|aditi|raveena|swara|neerja|tessa|karen|veena|hia|hib|hid|hie)/i;
+    var maleRe = /(male|man|boy|david|mark|george|rishi|prabhat|madhur|daniel|alex|fred|hemant|mohit|arjun|ravi|hic|hif)/i;
+
+    var match = null;
+    if (gender === "female") {
+      match = pool.find(function (v) { return femaleRe.test(v.name || ""); });
+    } else {
+      match = pool.find(function (v) { return maleRe.test(v.name || ""); });
+      if (!match) {
+        // Pick a non-female labeled voice if available so deep pitch sounds even richer
+        match = pool.find(function (v) { return !femaleRe.test(v.name || ""); });
+      }
+    }
+    return match || pool[0] || null;
   }
 
   function renderVoicePicker() {
@@ -1043,10 +1075,10 @@
     if (rateRow) {
       rateRow.innerHTML = "";
       [
-        { val: 0.8, label: "0.8x धीमी" },
-        { val: 1.0, label: "1.0x सामान्य" },
-        { val: 1.15, label: "1.15x तेज़" },
-        { val: 1.3, label: "1.3x फ़ास्ट" }
+        { val: 0.85, label: "धीमी" },
+        { val: 1.0,  label: "सामान्य" },
+        { val: 1.15, label: "तेज़" },
+        { val: 1.3,  label: "फ़ास्ट" }
       ].forEach(function (opt) {
         var b = document.createElement("button");
         b.type = "button";
@@ -1063,31 +1095,26 @@
 
     if (!listEl) return;
     listEl.innerHTML = "";
-    var voices = getSortedVoices();
-    if (!voices.length) {
-      listEl.innerHTML = '<div class="aig-hist-empty">फ़ोन की आवाज़ें लोड हो रही हैं...<br>कृपया 2 सेकंड बाद दोबारा खोलें।</div>';
-      return;
-    }
 
-    voices.forEach(function (v) {
-      var idKey = v.voiceURI || v.name;
-      var isSelected = selectedVoiceURI ? (selectedVoiceURI === idKey || selectedVoiceURI === v.name) : ((v.lang || "").toLowerCase().indexOf("hi") === 0 && listEl.children.length === 0);
-
+    VOICE_PRESETS.forEach(function (p) {
+      var isSelected = selectedVoiceURI === p.id;
       var card = document.createElement("div");
       card.className = "aig-voice-card" + (isSelected ? " active" : "");
       card.onclick = function () {
-        selectedVoiceURI = idKey;
-        try { localStorage.setItem(VOICE_NAME_KEY, idKey); } catch (e) {}
+        selectedVoiceURI = p.id;
+        try { localStorage.setItem(VOICE_NAME_KEY, p.id); } catch (e) {}
         renderVoicePicker();
-        speakAiText("नमस्ते! अब मैं इसी आवाज़ में आपके सवालों के जवाब दूँगा।", null);
+        var sample = p.gender === "female"
+          ? "नमस्ते! अब मैं इसी साफ़ आवाज़ में आपके सवालों के जवाब दूँगी।"
+          : "नमस्ते! अब मैं इसी गहरी आवाज़ में आपके सवालों के जवाब दूँगा।";
+        speakAiText(sample, null);
       };
 
       var info = document.createElement("div");
       info.className = "aig-voice-info";
-      var cleanName = String(v.name || "Voice").replace(/Microsoft |Google /g, "");
       info.innerHTML =
-        '<div class="aig-voice-name">' + (isSelected ? "✓ " : "") + escapeHtml(cleanName) + '</div>' +
-        '<div class="aig-voice-lang">' + escapeHtml(v.lang || "") + (v.localService ? " • Device" : " • Online") + '</div>';
+        '<div class="aig-voice-name">' + (isSelected ? "✓ " : "") + p.icon + " " + escapeHtml(p.name) + '</div>' +
+        '<div class="aig-voice-lang">' + escapeHtml(p.desc) + ' • All Languages</div>';
 
       var testBtn = document.createElement("button");
       testBtn.type = "button";
@@ -1096,8 +1123,11 @@
       testBtn.onclick = function (e) {
         e.stopPropagation();
         var prev = selectedVoiceURI;
-        selectedVoiceURI = idKey;
-        speakAiText("नमस्ते! मैं आपका AI Guru हूँ।", null);
+        selectedVoiceURI = p.id;
+        var sample = p.gender === "female"
+          ? "नमस्ते! मैं प्रिया हूँ, आपकी AI Guru सहायक।"
+          : "नमस्ते! मैं आपका AI Guru हूँ। आइए आज कुछ नया सीखते हैं।";
+        speakAiText(sample, null);
         selectedVoiceURI = prev;
       };
 
@@ -1129,8 +1159,8 @@
   /* ---------- PROFESSIONAL UI RENDER ---------- */
   function upgradeAiGuruScreen() {
     var sc = document.getElementById("aiGuruScreen");
-    if (!sc || sc.dataset.proReady === "5") return;
-    sc.dataset.proReady = "5";
+    if (!sc || sc.dataset.proReady === "6") return;
+    sc.dataset.proReady = "6";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -1214,7 +1244,7 @@
       '      <div class="aig-voice-label">बोलने की रफ़्तार</div>' +
       '      <div id="aigRateRow" class="aig-rate-row"></div>' +
       '    </div>' +
-      '    <div class="aig-voice-section"><div class="aig-voice-label">उपलब्ध आवाज़ें (चुनें या ▶ टेस्ट सुनें)</div></div>' +
+      '    <div class="aig-voice-section"><div class="aig-voice-label">5 मुफ़्त आवाज़ें — All Languages (चुनें या ▶ टेस्ट सुनें)</div></div>' +
       '    <div id="aigVoiceList" class="aig-voice-list"></div>' +
       '  </div>' +
       '</div>';
