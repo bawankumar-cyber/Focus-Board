@@ -9,6 +9,21 @@
   var MAX_MSGS_PER_SESSION = 60;
   var MAX_CONTEXT = 12;
   var isBusy = false;
+  var VOICE_KEY = "focusBoardAiVoice_v1";
+  var VOICE_NAME_KEY = "focusBoardAiVoiceName_v1";
+  var VOICE_RATE_KEY = "focusBoardAiVoiceRate_v1";
+  var autoSpeak = (function () {
+    try { var v = localStorage.getItem(VOICE_KEY); return v === null ? true : v === "1"; }
+    catch (e) { return true; }
+  })();
+  var selectedVoiceURI = (function () {
+    try { return localStorage.getItem(VOICE_NAME_KEY) || ""; } catch (e) { return ""; }
+  })();
+  var selectedVoiceRate = (function () {
+    try { var r = parseFloat(localStorage.getItem(VOICE_RATE_KEY)); return (r >= 0.6 && r <= 1.6) ? r : 1.0; }
+    catch (e) { return 1.0; }
+  })();
+  var activeSpeakBtn = null;
   var pendingImage = null; // { kind: 'image'|'pdf'|'text', mimeType, data, thumb, fileName, textContent }
 
   /* ---------- STYLES ---------- */
@@ -305,6 +320,114 @@
       .aig-hist-del:active { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
       .aig-hist-empty {
         text-align: center; padding: 28px 12px; font-size: 12.5px; color: #64748b;
+      }
+
+      /* Voice / Read-Aloud Controls */
+      .aig-header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .aig-speak-btn {
+        display: inline-flex; align-items: center; gap: 4px;
+        margin-top: 8px; padding: 5px 10px; border-radius: 999px;
+        border: 1px solid rgba(129, 140, 248, 0.35);
+        background: rgba(79, 70, 229, 0.16);
+        color: #c7d2fe; font-size: 11px; font-weight: 600;
+        cursor: pointer; transition: background 0.15s;
+      }
+      .aig-speak-btn:active { background: rgba(79, 70, 229, 0.35); }
+      .aig-speak-btn.speaking {
+        background: rgba(239, 68, 68, 0.22);
+        border-color: rgba(248, 113, 113, 0.45);
+        color: #fecaca;
+      }
+      body.light-mode .aig-speak-btn {
+        background: #eef2ff !important;
+        border-color: #a5b4fc !important;
+        color: #3730a3 !important;
+      }
+      body.light-mode .aig-speak-btn.speaking {
+        background: #fee2e2 !important;
+        border-color: #fca5a5 !important;
+        color: #991b1b !important;
+      }
+
+      /* Voice Picker Modal */
+      .aig-voice-backdrop {
+        position: absolute; inset: 0; z-index: 10004;
+        background: rgba(2, 6, 23, 0.68);
+        display: none; align-items: flex-end; justify-content: center;
+      }
+      .aig-voice-backdrop.open { display: flex; }
+      .aig-voice-sheet {
+        width: 100%; max-height: 76vh;
+        display: flex; flex-direction: column;
+        background: #0f172a; color: #f8fafc;
+        border-top-left-radius: 20px; border-top-right-radius: 20px;
+        border-top: 1px solid rgba(148, 163, 184, 0.25);
+        box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.5);
+        overflow: hidden;
+      }
+      .aig-voice-head {
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 13px 16px; border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      }
+      .aig-voice-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+      .aig-voice-section { padding: 10px 14px 4px; }
+      .aig-voice-label { font-size: 11.5px; font-weight: 600; color: #94a3b8; margin-bottom: 6px; }
+      .aig-rate-row { display: flex; gap: 6px; flex-wrap: wrap; }
+      .aig-rate-pill {
+        flex: 1; min-width: 64px; padding: 7px 6px; border-radius: 10px;
+        border: 1px solid rgba(148, 163, 184, 0.24);
+        background: rgba(30, 41, 59, 0.8); color: #e2e8f0;
+        font-size: 11.5px; font-weight: 600; cursor: pointer; text-align: center;
+      }
+      .aig-rate-pill.active {
+        background: #4f46e5; border-color: #818cf8; color: #ffffff;
+      }
+      .aig-voice-list {
+        flex: 1; overflow-y: auto; padding: 8px 14px 18px;
+        display: flex; flex-direction: column; gap: 7px;
+      }
+      .aig-voice-card {
+        display: flex; align-items: center; justify-content: space-between; gap: 8px;
+        padding: 10px 12px; border-radius: 12px;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        background: rgba(30, 41, 59, 0.65); cursor: pointer;
+      }
+      .aig-voice-card.active {
+        background: rgba(79, 70, 229, 0.24);
+        border-color: #818cf8;
+      }
+      .aig-voice-info { flex: 1; min-width: 0; }
+      .aig-voice-name {
+        font-size: 13px; font-weight: 600; color: #f8fafc;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .aig-voice-lang { font-size: 10.5px; color: #94a3b8; margin-top: 2px; }
+      .aig-voice-test {
+        padding: 5px 10px; border-radius: 999px; flex-shrink: 0;
+        border: 1px solid rgba(129, 140, 248, 0.45);
+        background: rgba(79, 70, 229, 0.2); color: #c7d2fe;
+        font-size: 11px; font-weight: 600; cursor: pointer;
+      }
+      body.light-mode .aig-voice-sheet {
+        background: #ffffff !important; color: #0f172a !important; border-color: #cbd5e1 !important;
+      }
+      body.light-mode .aig-voice-card {
+        background: #f8fafc !important; border-color: #e2e8f0 !important;
+      }
+      body.light-mode .aig-voice-card.active {
+        background: #eef2ff !important; border-color: #6366f1 !important;
+      }
+      body.light-mode .aig-voice-name { color: #0f172a !important; }
+      body.light-mode .aig-voice-label,
+      body.light-mode .aig-voice-lang { color: #475569 !important; }
+      body.light-mode .aig-rate-pill {
+        background: #f1f5f9 !important; border-color: #cbd5e1 !important; color: #0f172a !important;
+      }
+      body.light-mode .aig-rate-pill.active {
+        background: #4f46e5 !important; border-color: #4f46e5 !important; color: #ffffff !important;
+      }
+      body.light-mode .aig-voice-test {
+        background: #eef2ff !important; border-color: #a5b4fc !important; color: #3730a3 !important;
       }
 
       /* Fullscreen image zoom modal */
@@ -802,6 +925,7 @@
 
   window.startNewAiGuruChat = function () {
     if (isBusy) return;
+    stopAiSpeech();
     window.clearPendingAiImage();
     setActiveSessionId(null);
     renderAllHistory();
@@ -810,11 +934,203 @@
     if (box) box.focus();
   };
 
+  /* ---------- VOICE / READ-ALOUD (WEB SPEECH API) ---------- */
+  function cleanTextForSpeech(text) {
+    return String(text || "")
+      .replace(/```[\s\S]*?```/g, " ")
+      .replace(/`([^`]+)`/g, "$1")
+      .replace(/\*\*(.+?)\*\*/g, "$1")
+      .replace(/\*(.+?)\*/g, "$1")
+      .replace(/^[#•\-\*]+\s*/gm, "")
+      .replace(/https?:\/\/\S+/g, "")
+      .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function stopAiSpeech() {
+    try {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } catch (e) {}
+    if (activeSpeakBtn) {
+      activeSpeakBtn.classList.remove("speaking");
+      activeSpeakBtn.textContent = "🔊 सुनें";
+      activeSpeakBtn = null;
+    }
+  }
+
+  function speakAiText(text, btnEl) {
+    if (!("speechSynthesis" in window)) {
+      if (btnEl) window.alert("आपके फ़ोन/ब्राउज़र में बोलकर सुनाने की सुविधा उपलब्ध नहीं है।");
+      return;
+    }
+    var wasSame = btnEl && activeSpeakBtn === btnEl;
+    stopAiSpeech();
+    if (wasSame) return;
+
+    var cleaned = cleanTextForSpeech(text);
+    if (!cleaned) return;
+
+    var utter = new SpeechSynthesisUtterance(cleaned);
+    utter.lang = "hi-IN";
+    utter.rate = selectedVoiceRate || 1.0;
+    utter.pitch = 1.0;
+
+    try {
+      var voices = window.speechSynthesis.getVoices() || [];
+      var chosen = selectedVoiceURI
+        ? voices.find(function (v) { return v.voiceURI === selectedVoiceURI || v.name === selectedVoiceURI; })
+        : null;
+      if (!chosen) {
+        chosen = voices.find(function (v) { return v.lang && v.lang.toLowerCase().indexOf("hi") === 0; });
+      }
+      if (chosen) {
+        utter.voice = chosen;
+        if (chosen.lang) utter.lang = chosen.lang;
+      }
+    } catch (e) {}
+
+    if (btnEl) {
+      activeSpeakBtn = btnEl;
+      btnEl.classList.add("speaking");
+      btnEl.textContent = "⏹ रोकें";
+    }
+    utter.onend = function () {
+      if (btnEl && activeSpeakBtn === btnEl) {
+        btnEl.classList.remove("speaking");
+        btnEl.textContent = "🔊 सुनें";
+        activeSpeakBtn = null;
+      }
+    };
+    utter.onerror = utter.onend;
+
+    try { window.speechSynthesis.speak(utter); } catch (e) { stopAiSpeech(); }
+  }
+
+  window.toggleAiAutoSpeak = function () {
+    autoSpeak = !autoSpeak;
+    try { localStorage.setItem(VOICE_KEY, autoSpeak ? "1" : "0"); } catch (e) {}
+    if (!autoSpeak) stopAiSpeech();
+    var vBtn = document.getElementById("aigVoiceToggleBtn");
+    if (vBtn) {
+      vBtn.textContent = autoSpeak ? "🔊" : "🔇";
+      vBtn.setAttribute("title", autoSpeak ? "Voice ON (बोलकर सुनाएँ)" : "Voice OFF (म्यूट)");
+    }
+  };
+
+  /* ---------- MULTI-VOICE PICKER POPUP ---------- */
+  function getSortedVoices() {
+    if (!("speechSynthesis" in window)) return [];
+    var list = window.speechSynthesis.getVoices() || [];
+    return list.slice().sort(function (a, b) {
+      var al = (a.lang || "").toLowerCase();
+      var bl = (b.lang || "").toLowerCase();
+      var score = function (l) {
+        if (l.indexOf("hi") === 0) return 0;
+        if (l.indexOf("en-in") === 0) return 1;
+        if (l.indexOf("en") === 0) return 2;
+        return 3;
+      };
+      var sa = score(al), sb = score(bl);
+      if (sa !== sb) return sa - sb;
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+  }
+
+  function renderVoicePicker() {
+    var listEl = document.getElementById("aigVoiceList");
+    var rateRow = document.getElementById("aigRateRow");
+    if (rateRow) {
+      rateRow.innerHTML = "";
+      [
+        { val: 0.8, label: "0.8x धीमी" },
+        { val: 1.0, label: "1.0x सामान्य" },
+        { val: 1.15, label: "1.15x तेज़" },
+        { val: 1.3, label: "1.3x फ़ास्ट" }
+      ].forEach(function (opt) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "aig-rate-pill" + (Math.abs(selectedVoiceRate - opt.val) < 0.03 ? " active" : "");
+        b.textContent = opt.label;
+        b.onclick = function () {
+          selectedVoiceRate = opt.val;
+          try { localStorage.setItem(VOICE_RATE_KEY, String(opt.val)); } catch (e) {}
+          renderVoicePicker();
+        };
+        rateRow.appendChild(b);
+      });
+    }
+
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    var voices = getSortedVoices();
+    if (!voices.length) {
+      listEl.innerHTML = '<div class="aig-hist-empty">फ़ोन की आवाज़ें लोड हो रही हैं...<br>कृपया 2 सेकंड बाद दोबारा खोलें।</div>';
+      return;
+    }
+
+    voices.forEach(function (v) {
+      var idKey = v.voiceURI || v.name;
+      var isSelected = selectedVoiceURI ? (selectedVoiceURI === idKey || selectedVoiceURI === v.name) : ((v.lang || "").toLowerCase().indexOf("hi") === 0 && listEl.children.length === 0);
+
+      var card = document.createElement("div");
+      card.className = "aig-voice-card" + (isSelected ? " active" : "");
+      card.onclick = function () {
+        selectedVoiceURI = idKey;
+        try { localStorage.setItem(VOICE_NAME_KEY, idKey); } catch (e) {}
+        renderVoicePicker();
+        speakAiText("नमस्ते! अब मैं इसी आवाज़ में आपके सवालों के जवाब दूँगा।", null);
+      };
+
+      var info = document.createElement("div");
+      info.className = "aig-voice-info";
+      var cleanName = String(v.name || "Voice").replace(/Microsoft |Google /g, "");
+      info.innerHTML =
+        '<div class="aig-voice-name">' + (isSelected ? "✓ " : "") + escapeHtml(cleanName) + '</div>' +
+        '<div class="aig-voice-lang">' + escapeHtml(v.lang || "") + (v.localService ? " • Device" : " • Online") + '</div>';
+
+      var testBtn = document.createElement("button");
+      testBtn.type = "button";
+      testBtn.className = "aig-voice-test";
+      testBtn.textContent = "▶ टेस्ट";
+      testBtn.onclick = function (e) {
+        e.stopPropagation();
+        var prev = selectedVoiceURI;
+        selectedVoiceURI = idKey;
+        speakAiText("नमस्ते! मैं आपका AI Guru हूँ।", null);
+        selectedVoiceURI = prev;
+      };
+
+      card.appendChild(info);
+      card.appendChild(testBtn);
+      listEl.appendChild(card);
+    });
+  }
+
+  window.toggleAiVoicePicker = function (forceOpen) {
+    var bd = document.getElementById("aigVoiceBackdrop");
+    if (!bd) return;
+    var open = typeof forceOpen === "boolean" ? forceOpen : !bd.classList.contains("open");
+    if (open) {
+      renderVoicePicker();
+      bd.classList.add("open");
+    } else {
+      bd.classList.remove("open");
+    }
+  };
+
+  if ("speechSynthesis" in window && typeof window.speechSynthesis.onvoiceschanged !== "undefined") {
+    window.speechSynthesis.onvoiceschanged = function () {
+      var bd = document.getElementById("aigVoiceBackdrop");
+      if (bd && bd.classList.contains("open")) renderVoicePicker();
+    };
+  }
+
   /* ---------- PROFESSIONAL UI RENDER ---------- */
   function upgradeAiGuruScreen() {
     var sc = document.getElementById("aiGuruScreen");
-    if (!sc || sc.dataset.proReady === "3") return;
-    sc.dataset.proReady = "3";
+    if (!sc || sc.dataset.proReady === "5") return;
+    sc.dataset.proReady = "5";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -831,9 +1147,13 @@
       '      <div class="aig-status"><span class="aig-dot"></span><span>Online • Class 12 Arts</span></div>' +
       '    </div>' +
       '  </div>' +
-      '  <button type="button" class="aig-new-btn" onclick="startNewAiGuruChat()" title="नई चैट">' +
-      '    <span>+ New</span>' +
-      '  </button>' +
+      '  <div class="aig-header-right">' +
+      '    <button type="button" class="aig-icon-btn" onclick="toggleAiVoicePicker(true)" title="आवाज़ बदलें" aria-label="Choose Voice">🎙️</button>' +
+      '    <button type="button" id="aigVoiceToggleBtn" class="aig-icon-btn" onclick="toggleAiAutoSpeak()" title="' + (autoSpeak ? "Voice ON" : "Voice OFF") + '" aria-label="Voice Toggle">' + (autoSpeak ? "🔊" : "🔇") + '</button>' +
+      '    <button type="button" class="aig-new-btn" onclick="startNewAiGuruChat()" title="नई चैट">' +
+      '      <span>+ New</span>' +
+      '    </button>' +
+      '  </div>' +
       '</div>' +
       '<div class="aig-chips">' +
       '  <button type="button" class="aig-chip" onclick="askQuickGuru(\'हड़प्पा सभ्यता के मुख्य बिंदु संक्षेप में बताइए\')">हड़प्पा सभ्यता</button>' +
@@ -883,7 +1203,21 @@
       '  </div>' +
       '  <button type="button" class="aig-drawer-new" onclick="startNewAiGuruChat()">+ नई चैट शुरू करें</button>' +
       '  <div id="aigDrawerList" class="aig-drawer-list"></div>' +
-      '</aside>';
+      '</aside>' +
+      '<div id="aigVoiceBackdrop" class="aig-voice-backdrop" onclick="if(event.target===this) toggleAiVoicePicker(false)">' +
+      '  <div class="aig-voice-sheet">' +
+      '    <div class="aig-voice-head">' +
+      '      <h3>🎙️ AI Guru की आवाज़ चुनें</h3>' +
+      '      <button type="button" class="aig-icon-btn" onclick="toggleAiVoicePicker(false)" aria-label="Close">×</button>' +
+      '    </div>' +
+      '    <div class="aig-voice-section">' +
+      '      <div class="aig-voice-label">बोलने की रफ़्तार</div>' +
+      '      <div id="aigRateRow" class="aig-rate-row"></div>' +
+      '    </div>' +
+      '    <div class="aig-voice-section"><div class="aig-voice-label">उपलब्ध आवाज़ें (चुनें या ▶ टेस्ट सुनें)</div></div>' +
+      '    <div id="aigVoiceList" class="aig-voice-list"></div>' +
+      '  </div>' +
+      '</div>';
 
     if (!document.getElementById("aigImgModal")) {
       var modal = document.createElement("div");
@@ -936,6 +1270,15 @@
       var div = document.createElement("div");
       div.innerHTML = formatReply(text);
       bubble.appendChild(div);
+      if (!isError && text) {
+        var sBtn = document.createElement("button");
+        sBtn.type = "button";
+        sBtn.className = "aig-speak-btn";
+        sBtn.textContent = "🔊 सुनें";
+        sBtn.onclick = function () { speakAiText(text, sBtn); };
+        bubble.appendChild(sBtn);
+        row._speakBtn = sBtn;
+      }
     }
 
     var meta = document.createElement("div");
@@ -1144,6 +1487,7 @@
 
   window.askAiGuru = function () {
     if (isBusy) return;
+    stopAiSpeech();
     upgradeAiGuruScreen();
 
     var inp = document.getElementById("aiGuruInput");
@@ -1197,6 +1541,11 @@
         session.updatedAt = Date.now();
         saveSessions(sessions);
         appendMessageRow("bot", reply, tBot, false, "");
+        if (autoSpeak) {
+          var feedEl = document.getElementById("aiChatFeed");
+          var lastRow = feedEl ? feedEl.lastElementChild : null;
+          speakAiText(reply, lastRow && lastRow._speakBtn ? lastRow._speakBtn : null);
+        }
         isBusy = false;
         setSendDisabled(false);
         var box = document.getElementById("aiGuruInput");
@@ -1234,6 +1583,7 @@
   function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
 
   window.closeAiGuruFull = function () {
+    stopAiSpeech();
     document.body.classList.remove("ai-full-open");
     window.toggleAiHistoryDrawer(false);
     if (typeof window.switchBottomTab === "function") {
