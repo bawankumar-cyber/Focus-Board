@@ -230,47 +230,82 @@
         font-size: 15px; line-height: 1; cursor: pointer; flex-shrink: 0;
       }
 
-      /* Input bar — clean floating spacing above keyboard & Android nav bar */
+      /* Input bar — multi-line rounded composer card */
       .aig-input-bar {
-        display: flex; align-items: center; gap: 10px;
+        display: block;
         width: 100%; max-width: 100%;
-        padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px)) 14px;
-        background: rgba(15, 23, 42, 0.98);
-        border-top: 1px solid rgba(148, 163, 184, 0.16);
+        padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px;
+        background: rgba(11, 17, 32, 0.96);
+        border-top: 1px solid rgba(148, 163, 184, 0.12);
         flex-shrink: 0;
       }
-      .aig-photo-btn {
-        width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
-        border: 1px solid rgba(148, 163, 184, 0.28);
-        background: rgba(30, 41, 59, 0.95);
-        color: #c7d2fe; cursor: pointer;
-        display: flex; align-items: center; justify-content: center;
-        transition: background 0.15s, border-color 0.15s;
-      }
-      .aig-photo-btn:active { background: rgba(79, 70, 229, 0.32); border-color: #818cf8; }
-      .aig-photo-btn svg { width: 20px; height: 20px; }
-
-      #aiGuruInput.aig-input {
-        flex: 1 1 auto; margin: 0; padding: 11px 16px;
-        border-radius: 22px; min-width: 0; width: 100%;
-        background: rgba(30, 41, 59, 0.95);
-        border: 1.5px solid rgba(148, 163, 184, 0.25);
-        color: #f8fafc; font-size: 14px; outline: none;
+      .aig-composer-card {
+        display: flex; flex-direction: column; gap: 8px;
+        width: 100%; max-width: 100%;
+        padding: 12px 12px 10px 14px;
+        border-radius: 24px;
+        background: rgba(24, 33, 52, 0.98);
+        border: 1.5px solid rgba(148, 163, 184, 0.22);
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
         transition: border-color 0.15s;
       }
-      #aiGuruInput.aig-input:focus { border-color: #818cf8; }
-      #aiGuruInput.aig-input::placeholder { color: #64748b; }
+      .aig-composer-card:focus-within { border-color: #818cf8; }
+      #aiGuruInput.aig-input {
+        width: 100%; min-width: 0; margin: 0; padding: 2px 4px;
+        border: none; border-radius: 0; outline: none; resize: none;
+        background: transparent; color: #f8fafc;
+        font-family: inherit; font-size: 15px; line-height: 1.45;
+        min-height: 24px; max-height: 165px;
+        overflow-y: auto; -webkit-overflow-scrolling: touch;
+        word-break: break-word; white-space: pre-wrap;
+      }
+      #aiGuruInput.aig-input::placeholder { color: #94a3b8; }
+      .aig-composer-actions {
+        display: flex; align-items: center; justify-content: space-between;
+        gap: 10px; width: 100%;
+      }
+      .aig-composer-right {
+        display: flex; align-items: center; gap: 8px;
+      }
+      .aig-photo-btn {
+        width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+        border: none;
+        background: rgba(148, 163, 184, 0.14);
+        color: #e2e8f0; cursor: pointer;
+        display: flex; align-items: center; justify-content: center;
+        transition: background 0.15s, transform 0.1s;
+      }
+      .aig-photo-btn:active { background: rgba(79, 70, 229, 0.35); transform: scale(0.94); }
+      .aig-photo-btn svg { width: 22px; height: 22px; }
       .aig-send-btn {
-        width: 42px; height: 42px; border-radius: 50%; flex-shrink: 0;
+        width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
         border: none; cursor: pointer;
         background: linear-gradient(135deg, #4f46e5, #6366f1);
         color: #ffffff; display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.38);
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.42);
         transition: opacity 0.15s, transform 0.1s;
       }
-      .aig-send-btn:active { transform: scale(0.95); }
+      .aig-send-btn:active { transform: scale(0.94); }
       .aig-send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .aig-send-btn svg { width: 19px; height: 19px; }
+      body.light-mode .aig-input-bar {
+        background: rgba(248, 250, 252, 0.98) !important;
+        border-top-color: rgba(15, 23, 42, 0.08) !important;
+      }
+      body.light-mode .aig-composer-card {
+        background: #ffffff !important;
+        border-color: rgba(15, 23, 42, 0.16) !important;
+        box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08) !important;
+      }
+      body.light-mode #aiGuruInput.aig-input {
+        color: #0f172a !important;
+      }
+      body.light-mode #aiGuruInput.aig-input::placeholder {
+        color: #64748b !important;
+      }
+      body.light-mode .aig-photo-btn {
+        background: #eef2ff !important; color: #3730a3 !important;
+      }
 
       .aig-welcome {
         text-align: center; padding: 22px 14px 14px;
@@ -502,7 +537,7 @@
       }
       .aig-attach-backdrop.open { display: block; }
       .aig-attach-menu {
-        position: absolute; left: 10px; bottom: 64px; z-index: 10001;
+        position: absolute; left: 14px; bottom: 112px; z-index: 10001;
         display: none; flex-direction: column; gap: 4px;
         min-width: 195px; padding: 7px;
         border-radius: 14px;
@@ -1363,8 +1398,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "7") return;
-    sc.dataset.proReady = "7";
+    if (!sc || sc.dataset.proReady === "8") return;
+    sc.dataset.proReady = "8";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -1425,13 +1460,19 @@
       '  <input type="file" id="aiGuruGalleryInput" accept="image/*" style="display:none;" onchange="onAiGuruImageSelected(this)" />' +
       '  <input type="file" id="aiGuruCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="onAiGuruImageSelected(this)" />' +
       '  <input type="file" id="aiGuruAnyFileInput" accept=".pdf,.txt,.csv,.md,application/pdf,text/plain,image/*" style="display:none;" onchange="onAiGuruImageSelected(this)" />' +
-      '  <button type="button" class="aig-photo-btn" onclick="toggleAiAttachMenu()" aria-label="Attach" title="फोटो, कैमरा या फ़ाइल">' +
-      '    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
-      '  </button>' +
-      '  <input type="text" id="aiGuruInput" class="aig-input" placeholder="सवाल लिखें या फोटो भेजें..." autocomplete="off" onkeydown="if(event.key===\'Enter\') askAiGuru()" />' +
-      '  <button type="button" id="aiGuruSendBtn" class="aig-send-btn" onclick="askAiGuru()" aria-label="Send">' +
-      '    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>' +
-      '  </button>' +
+      '  <div class="aig-composer-card">' +
+      '    <textarea id="aiGuruInput" class="aig-input" rows="1" placeholder="सवाल लिखें या फोटो भेजें..." autocomplete="off" oninput="autoGrowAiInput(this)" onkeydown="onAiInputKeydown(event)"></textarea>' +
+      '    <div class="aig-composer-actions">' +
+      '      <button type="button" class="aig-photo-btn" onclick="toggleAiAttachMenu()" aria-label="Attach" title="फोटो, कैमरा या फ़ाइल">' +
+      '        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
+      '      </button>' +
+      '      <div class="aig-composer-right">' +
+      '        <button type="button" id="aiGuruSendBtn" class="aig-send-btn" onclick="askAiGuru()" aria-label="Send">' +
+      '          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>' +
+      '        </button>' +
+      '      </div>' +
+      '    </div>' +
+      '  </div>' +
       '</div>' +
       '<div id="aigDrawerBackdrop" class="aig-drawer-backdrop" onclick="toggleAiHistoryDrawer(false)"></div>' +
       '<aside id="aigHistoryDrawer" class="aig-drawer">' +
@@ -2046,6 +2087,7 @@
     }
 
     inp.value = "";
+    inp.style.height = "auto";
     window.clearPendingAiImage();
     window.toggleAiAttachMenu(false);
 
@@ -2148,6 +2190,24 @@
         setSendDisabled(false);
       }
     );
+  };
+
+  window.autoGrowAiInput = function (el) {
+    if (!el) return;
+    el.style.height = "auto";
+    var next = Math.min(165, Math.max(24, el.scrollHeight || 24));
+    el.style.height = next + "px";
+  };
+
+  window.onAiInputKeydown = function (ev) {
+    if (!ev) return;
+    if (ev.key === "Enter" && !ev.shiftKey) {
+      var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || "") || window.innerWidth <= 768;
+      if (!isMobile || ev.ctrlKey || ev.metaKey) {
+        ev.preventDefault();
+        window.askAiGuru();
+      }
+    }
   };
 
   window.askQuickGuru = function (text) {
