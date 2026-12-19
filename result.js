@@ -608,6 +608,7 @@
         "सवाल: " + (cur.q || "") + "\n" +
         (optLines ? "विकल्प:\n" + optLines + "\n" : "") +
         "सही उत्तर: विकल्प " + rightNum + " — " + (cur.correctText || "");
+      window.fbLastScreenBeforeAi = "resultSummaryScreen";
       if (typeof window.switchBottomTab === "function") {
         window.switchBottomTab("ai");
       } else {
