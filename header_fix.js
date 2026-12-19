@@ -1,8 +1,6 @@
-/* Focus Board — Edge-to-Edge Fixed 2-Row Header (header_fix.js v2)
- * PW-style full-width fixed bar flush to Top, Left, and Right screen edges.
- * Row 1: Focus Board Logo + Name + Class
- * Row 2: 3-Line Menu (left) + Theme, Share, Streak, Notification Bell (right)
- * Auto-sets exact top padding on .app-container so nothing gets hidden underneath.
+/* Focus Board — PW-Style Fixed App Shell (header_fix.js v3)
+ * Top header (.app-header) & Bottom bar (#bottomNav) stay 100% fixed on top layer.
+ * Only the middle content (.app-container) scrolls smoothly behind/between them.
  */
 (function () {
   "use strict";
@@ -10,9 +8,17 @@
   function injectStyles() {
     if (document.getElementById("fbFixedHeaderStyles")) return;
     var css = [
-      "html, body { margin: 0 !important; padding: 0 !important; overflow-x: clip !important; }",
+      /* Lock outer page so only the middle app area scrolls (no rubber-band wiggle) */
+      "html, body {",
+      "  margin: 0 !important;",
+      "  padding: 0 !important;",
+      "  height: 100% !important;",
+      "  height: 100dvh !important;",
+      "  overflow: hidden !important;",
+      "  overscroll-behavior: none !important;",
+      "}",
 
-      /* Edge-to-edge fixed header flush to top, left & right screen edges */
+      /* Edge-to-edge fixed header flush to Top, Left & Right */
       ".app-header {",
       "  position: fixed !important;",
       "  top: 0 !important;",
@@ -28,7 +34,7 @@
       "  padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 9px 14px !important;",
       "  border: none !important;",
       "  border-bottom: 1px solid rgba(148, 163, 184, 0.18) !important;",
-      "  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35) !important;",
+      "  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;",
       "}",
       "body.light-mode .app-header {",
       "  background: #ffffff !important;",
@@ -36,7 +42,36 @@
       "  box-shadow: 0 3px 14px rgba(15, 23, 42, 0.08) !important;",
       "}",
 
-      /* 2-row flex layout */
+      /* Fixed bottom nav bar always on top layer */
+      "#bottomNav, .bottom-nav {",
+      "  position: fixed !important;",
+      "  bottom: 0 !important;",
+      "  left: 0 !important;",
+      "  right: 0 !important;",
+      "  width: 100% !important;",
+      "  z-index: 950 !important;",
+      "}",
+
+      /* Middle scrollable viewport strictly between header and bottom bar */
+      ".app-container {",
+      "  position: fixed !important;",
+      "  left: 0 !important;",
+      "  right: 0 !important;",
+      "  top: 106px;",
+      "  bottom: 64px;",
+      "  width: 100% !important;",
+      "  max-width: 100% !important;",
+      "  margin: 0 !important;",
+      "  padding: 12px 14px 22px 14px !important;",
+      "  box-sizing: border-box !important;",
+      "  overflow-y: auto !important;",
+      "  overflow-x: hidden !important;",
+      "  -webkit-overflow-scrolling: touch !important;",
+      "  overscroll-behavior-y: contain !important;",
+      "  z-index: 10 !important;",
+      "}",
+
+      /* 2-row flex layout inside header */
       ".app-header .header-flex {",
       "  display: flex !important;",
       "  flex-direction: column !important;",
@@ -45,8 +80,6 @@
       "  width: 100% !important;",
       "  margin: 0 !important;",
       "}",
-
-      /* Row 1: Logo + Name + Class */
       ".app-header .fb-hdr-top {",
       "  display: flex !important;",
       "  align-items: center !important;",
@@ -79,8 +112,6 @@
       "  margin: 2px 0 0 0 !important;",
       "  opacity: 0.85 !important;",
       "}",
-
-      /* Row 2: Action Bar */
       ".app-header .fb-hdr-bar {",
       "  display: flex !important;",
       "  align-items: center !important;",
@@ -93,8 +124,6 @@
       "body.light-mode .app-header .fb-hdr-bar {",
       "  border-top: 1px solid #e2e8f0 !important;",
       "}",
-
-      /* 3-line menu button */
       ".app-header .pw-menu-btn {",
       "  width: 36px !important;",
       "  height: 36px !important;",
@@ -115,8 +144,6 @@
       "body.light-mode .app-header .pw-menu-btn svg {",
       "  stroke: #0f172a !important;",
       "}",
-
-      /* Right-side buttons row */
       ".app-header .header-actions {",
       "  display: flex !important;",
       "  align-items: center !important;",
@@ -175,7 +202,15 @@
   }
 
   function arrangeHeader() {
-    var flex = document.querySelector(".app-header .header-flex");
+    var hdr = document.querySelector(".app-header");
+    if (!hdr) return;
+
+    /* Move .app-header directly onto <body> so fixed positioning never gets clipped by .app-container */
+    if (hdr.parentNode !== document.body) {
+      document.body.insertBefore(hdr, document.body.firstChild);
+    }
+
+    var flex = hdr.querySelector(".header-flex");
     if (!flex || document.getElementById("fbHdrBarRow")) return;
 
     var menuBtn = flex.querySelector(".pw-menu-btn");
@@ -199,21 +234,29 @@
     flex.appendChild(barRow);
   }
 
-  function syncTopSpacer() {
+  function syncViewportBounds() {
     var hdr = document.querySelector(".app-header");
+    var nav = document.getElementById("bottomNav") || document.querySelector(".bottom-nav");
     var app = document.querySelector(".app-container");
-    if (!hdr || !app) return;
-    var h = Math.ceil(hdr.getBoundingClientRect().height || 106);
-    app.style.paddingTop = (h + 12) + "px";
+    if (!app) return;
+
+    var topH = hdr ? Math.ceil(hdr.getBoundingClientRect().height || 106) : 0;
+    var botH = (nav && window.getComputedStyle(nav).display !== "none")
+      ? Math.ceil(nav.getBoundingClientRect().height || 64)
+      : 0;
+
+    app.style.top = topH + "px";
+    app.style.bottom = botH + "px";
   }
 
   function init() {
     injectStyles();
     arrangeHeader();
-    syncTopSpacer();
-    setTimeout(syncTopSpacer, 120);
-    setTimeout(syncTopSpacer, 450);
-    window.addEventListener("resize", syncTopSpacer);
+    syncViewportBounds();
+    setTimeout(syncViewportBounds, 120);
+    setTimeout(syncViewportBounds, 450);
+    window.addEventListener("resize", syncViewportBounds);
+    window.addEventListener("orientationchange", syncViewportBounds);
   }
 
   if (document.readyState === "loading") {
