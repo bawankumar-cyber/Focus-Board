@@ -718,8 +718,15 @@
     } catch (e) {}
 
     var path = encodeURIComponent(currentSubject) + "/" + encodeURIComponent(currentChapter);
+    var myUid = "";
+    try {
+      myUid = localStorage.getItem("focusBoardStudentId") || localStorage.getItem("focusBoardUserKey") || "";
+    } catch (e) {}
+    var myNameRaw = String(prof.name || "Guest Student").trim();
+    var myNameKey = myNameRaw.toLowerCase().replace(/\s+/g, " ");
     var entry = {
-      name: prof.name || "Guest Student",
+      uid: myUid,
+      name: myNameRaw,
       cls: prof.cls || "12th Arts",
       score: c,
       correct: c,
@@ -731,25 +738,75 @@
       ts: Date.now()
     };
 
-    try {
-      await fetch(dbURL + "/leaderboard/" + path + ".json", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(entry)
-      });
-    } catch (e) {}
+    function isBetterAttempt(cand, prev) {
+      if (!prev) return true;
+      var cScore = Number(cand.score || 0);
+      var pScore = Number(prev.score || 0);
+      if (cScore !== pScore) return cScore > pScore;
+      var cTime = Number(cand.timeSec == null ? 999999 : cand.timeSec);
+      var pTime = Number(prev.timeSec == null ? 999999 : prev.timeSec);
+      return cTime < pTime;
+    }
+
+    function studentDedupKey(item) {
+      var nm = String((item && item.name) || "student").trim().toLowerCase().replace(/\s+/g, " ");
+      return nm || String((item && item.uid) || "student");
+    }
+
+    function safeSlotKey(item) {
+      var raw = String((item && (item.uid || item.name)) || "student")
+        .trim().toLowerCase().replace(/[^a-z0-9_\-]/g, "_").replace(/_+/g, "_").slice(0, 60);
+      return "best_" + (raw || "student");
+    }
 
     try {
-      var res = await fetch(dbURL + "/leaderboard/" + path + ".json");
-      var data = await res.json();
-      var list = data ? Object.values(data) : [entry];
+      var res0 = await fetch(dbURL + "/leaderboard/" + path + ".json");
+      var existingData = await res0.json();
+      var myBestExisting = null;
+      if (existingData && typeof existingData === "object") {
+        Object.keys(existingData).forEach(function (k) {
+          var row = existingData[k];
+          if (!row || typeof row !== "object") return;
+          if (studentDedupKey(row) === myNameKey || (myUid && row.uid && row.uid === myUid)) {
+            if (isBetterAttempt(row, myBestExisting)) myBestExisting = row;
+          }
+        });
+      }
+
+      if (isBetterAttempt(entry, myBestExisting)) {
+        var slotKey = safeSlotKey(entry);
+        await fetch(dbURL + "/leaderboard/" + path + "/" + encodeURIComponent(slotKey) + ".json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(entry)
+        });
+        if (!existingData || typeof existingData !== "object") existingData = {};
+        existingData[slotKey] = entry;
+      }
+
+      /* Deduplicate ALL records so every student appears ONLY ONCE with their BEST attempt */
+      var bestMap = {};
+      if (existingData && typeof existingData === "object") {
+        Object.values(existingData).forEach(function (row) {
+          if (!row || typeof row !== "object") return;
+          var key = studentDedupKey(row);
+          if (!bestMap[key] || isBetterAttempt(row, bestMap[key])) {
+            bestMap[key] = row;
+          }
+        });
+      }
+      if (!bestMap[myNameKey] || isBetterAttempt(entry, bestMap[myNameKey])) {
+        bestMap[myNameKey] = entry;
+      }
+
+      var list = Object.keys(bestMap).map(function (k) { return bestMap[k]; });
       list.sort(function (a, b) {
         if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
-        return (a.timeSec || 999) - (b.timeSec || 999);
+        return (a.timeSec == null ? 999999 : a.timeSec) - (b.timeSec == null ? 999999 : b.timeSec);
       });
 
       var myRank = list.findIndex(function (x) {
-        return x.ts === entry.ts && x.name === entry.name;
+        return studentDedupKey(x) === myNameKey || (myUid && x.uid && x.uid === myUid);
       });
       if (myRank === -1) myRank = 0;
       document.getElementById("resRankVal").textContent = "#" + (myRank + 1);
@@ -780,7 +837,8 @@
       lbList.innerHTML = "";
       list.slice(0, 25).forEach(function (item, idx) {
         var row = document.createElement("div");
-        row.className = "lb-row" + (item.ts === entry.ts ? " lb-me" : "");
+        var isMe = studentDedupKey(item) === myNameKey || (myUid && item.uid && item.uid === myUid);
+        row.className = "lb-row" + (isMe ? " lb-me" : "");
         var medal = idx === 0 ? "🥇" : (idx === 1 ? "🥈" : (idx === 2 ? "🥉" : "#" + (idx + 1)));
         row.innerHTML =
           '<span class="lb-rank">' + medal + '</span>' +
