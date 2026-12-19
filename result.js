@@ -136,7 +136,8 @@
         correctText: correctText,
         selectedIndex: null,
         marked: false,
-        visited: false
+        visited: false,
+        explanation: qData.explanation || qData.solution || qData.desc || ""
       };
     });
 
@@ -288,31 +289,32 @@
     var skipped = 0;
     exam.logs = [];
 
-    exam.questions.forEach(function (qItem) {
+    exam.questions.forEach(function (qItem, qIdx) {
+      var base = {
+        qNum: qIdx + 1,
+        q: qItem.q,
+        options: qItem.options || [],
+        correctIndex: qItem.correctIndex,
+        correctText: qItem.correctText,
+        selectedIndex: qItem.selectedIndex,
+        marked: !!qItem.marked,
+        explanation: qItem.explanation || ""
+      };
       if (qItem.selectedIndex === null) {
         skipped++;
-        exam.logs.push({
-          q: qItem.q,
-          correctText: qItem.correctText,
-          userChoice: null,
-          status: "skipped"
-        });
+        base.userChoice = null;
+        base.status = "skipped";
+        exam.logs.push(base);
       } else if (qItem.selectedIndex === qItem.correctIndex) {
         correct++;
-        exam.logs.push({
-          q: qItem.q,
-          correctText: qItem.correctText,
-          userChoice: qItem.options[qItem.selectedIndex],
-          status: "correct"
-        });
+        base.userChoice = qItem.options[qItem.selectedIndex];
+        base.status = "correct";
+        exam.logs.push(base);
       } else {
         wrong++;
-        exam.logs.push({
-          q: qItem.q,
-          correctText: qItem.correctText,
-          userChoice: qItem.options[qItem.selectedIndex],
-          status: "wrong"
-        });
+        base.userChoice = qItem.options[qItem.selectedIndex];
+        base.status = "wrong";
+        exam.logs.push(base);
       }
     });
 
@@ -358,30 +360,311 @@
     }
   };
 
-  function renderSolutions() {
+  var solFilter = "all";
+  var solActivePos = 0;
+
+  function injectSolutionStyles() {
+    if (document.getElementById("fbPwSolStyles")) return;
+    var css = [
+      ".fb-sol-tabs { display:grid; grid-template-columns:repeat(5,1fr); gap:4px; background:#0f172a; border:1px solid rgba(148,163,184,0.2); border-radius:14px; padding:6px 4px; margin-bottom:12px; }",
+      "body.light-mode .fb-sol-tabs { background:#ffffff; border-color:#e2e8f0; }",
+      ".fb-sol-tab { border:none; background:transparent; color:#cbd5e1; padding:6px 2px 8px; border-radius:10px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11px; font-weight:700; cursor:pointer; position:relative; }",
+      "body.light-mode .fb-sol-tab { color:#475569; }",
+      ".fb-sol-tab.active { color:#f8fafc; }",
+      "body.light-mode .fb-sol-tab.active { color:#0f172a; }",
+      ".fb-sol-tab.active::after { content:''; position:absolute; left:14%; right:14%; bottom:1px; height:3px; border-radius:99px; background:#6366f1; }",
+      ".fb-sol-pill { min-width:26px; padding:2px 7px; border-radius:999px; font-size:11px; font-weight:800; color:#fff; line-height:1.25; }",
+      ".fb-sol-pill.all { background:#1e293b; border:1px solid rgba(148,163,184,0.35); }",
+      "body.light-mode .fb-sol-pill.all { background:#0f172a; border:none; }",
+      ".fb-sol-pill.correct { background:#15803d; }",
+      ".fb-sol-pill.wrong { background:#dc2626; }",
+      ".fb-sol-pill.skipped { background:#64748b; }",
+      ".fb-sol-pill.review { background:#312e81; }",
+
+      ".fb-sol-palette { display:flex; gap:8px; overflow-x:auto; padding:2px 2px 10px; margin-bottom:10px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }",
+      ".fb-sol-palette::-webkit-scrollbar { display:none; }",
+      ".fb-sol-pbtn { min-width:44px; height:44px; border-radius:10px; border:1.5px solid #334155; background:#0f172a; color:#f8fafc; font-size:14px; font-weight:800; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; cursor:pointer; flex-shrink:0; }",
+      "body.light-mode .fb-sol-pbtn { background:#ffffff; color:#0f172a; }",
+      ".fb-sol-pbtn.correct { border-color:#22c55e; background:rgba(34,197,94,0.14); }",
+      ".fb-sol-pbtn.wrong { border-color:#ef4444; background:rgba(239,68,68,0.14); }",
+      ".fb-sol-pbtn.skipped { border-color:#64748b; background:rgba(100,116,139,0.16); }",
+      ".fb-sol-pbtn.active { box-shadow:0 0 0 2px #818cf8; transform:scale(1.04); }",
+      ".fb-sol-pdot { width:6px; height:6px; border-radius:50%; }",
+      ".fb-sol-pdot.correct { background:#22c55e; }",
+      ".fb-sol-pdot.wrong { background:#ef4444; }",
+      ".fb-sol-pdot.skipped { background:#94a3b8; }",
+
+      ".fb-sol-card { background:#111a2e; border:1px solid rgba(148,163,184,0.2); border-radius:16px; padding:14px; margin-bottom:12px; }",
+      "body.light-mode .fb-sol-card { background:#ffffff; border-color:#e2e8f0; box-shadow:0 2px 10px rgba(15,23,42,0.04); }",
+      ".fb-sol-meta-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; }",
+      ".fb-sol-qbadge { width:34px; height:34px; border-radius:9px; background:#312e81; color:#fff; font-size:14px; font-weight:800; display:inline-flex; align-items:center; justify-content:center; }",
+      ".fb-sol-chip { font-size:11px; font-weight:700; padding:5px 10px; border-radius:999px; background:rgba(148,163,184,0.15); color:#e2e8f0; border:1px solid rgba(148,163,184,0.22); }",
+      "body.light-mode .fb-sol-chip { background:#f8fafc; color:#334155; border-color:#e2e8f0; }",
+      ".fb-sol-qtext { font-size:15px; font-weight:700; line-height:1.5; margin:8px 0 14px; color:#f8fafc; }",
+      "body.light-mode .fb-sol-qtext { color:#0f172a; }",
+
+      ".fb-sol-status-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }",
+      ".fb-sol-sbox { border-radius:12px; padding:9px 12px; background:#0f172a; border:1px solid rgba(148,163,184,0.2); display:flex; align-items:center; justify-content:space-between; font-size:12px; font-weight:700; }",
+      "body.light-mode .fb-sol-sbox { background:#f8fafc; border-color:#e2e8f0; }",
+      ".fb-sol-sbox .ok { color:#4ade80; }",
+      ".fb-sol-sbox .bad { color:#f87171; }",
+      ".fb-sol-sbox .skip { color:#94a3b8; }",
+      "body.light-mode .fb-sol-sbox .ok { color:#15803d; }",
+      "body.light-mode .fb-sol-sbox .bad { color:#dc2626; }",
+      ".fb-sol-cans { border-radius:12px; padding:9px 12px; text-align:center; background:#0f172a; border:1px solid rgba(148,163,184,0.2); font-size:12px; font-weight:700; margin-bottom:14px; }",
+      "body.light-mode .fb-sol-cans { background:#f8fafc; border-color:#e2e8f0; }",
+
+      ".fb-sol-opt { display:flex; align-items:center; gap:10px; padding:12px; border-radius:12px; border:1.5px solid rgba(148,163,184,0.22); background:#0f172a; margin-bottom:8px; font-size:14px; font-weight:600; }",
+      "body.light-mode .fb-sol-opt { background:#ffffff; border-color:#e2e8f0; color:#0f172a; }",
+      ".fb-sol-opt.is-right { border-color:#22c55e; background:rgba(34,197,94,0.16); }",
+      ".fb-sol-opt.is-wrong { border-color:#ef4444; background:rgba(239,68,68,0.16); }",
+      ".fb-sol-opt-num { font-weight:800; min-width:16px; text-align:center; }",
+      ".fb-sol-opt-sep { opacity:0.35; }",
+      ".fb-sol-opt-txt { flex:1; line-height:1.4; }",
+      ".fb-sol-radio { width:20px; height:20px; border-radius:50%; flex-shrink:0; display:inline-flex; align-items:center; justify-content:center; }",
+      ".fb-sol-radio.right { border:2px solid #22c55e; }",
+      ".fb-sol-radio.right::after { content:''; width:10px; height:10px; border-radius:50%; background:#22c55e; }",
+      ".fb-sol-radio.wrong { border:2px solid #ef4444; }",
+      ".fb-sol-radio.wrong::after { content:''; width:10px; height:10px; border-radius:50%; background:#ef4444; }",
+
+      ".fb-sol-expl { margin-top:12px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.2); }",
+      ".fb-sol-expl-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }",
+      ".fb-sol-expl h4 { margin:0; font-size:15px; font-weight:800; }",
+      ".fb-guru-sol-btn { border:1.5px solid rgba(129,140,248,0.65); background:rgba(79,70,229,0.16); color:#c7d2fe; border-radius:10px; padding:7px 12px; font-size:12px; font-weight:800; display:inline-flex; align-items:center; gap:5px; cursor:pointer; white-space:nowrap; }",
+      "body.light-mode .fb-guru-sol-btn { background:#ffffff; border-color:#818cf8; color:#4f46e5; }",
+      ".fb-guru-sol-btn:active { transform:scale(0.95); }",
+      ".fb-sol-expl p { margin:0; font-size:13px; line-height:1.6; color:#cbd5e1; }",
+      "body.light-mode .fb-sol-expl p { color:#334155; }",
+
+      ".fb-sol-empty { text-align:center; padding:42px 16px; background:#111a2e; border:1px solid rgba(148,163,184,0.18); border-radius:16px; }",
+      "body.light-mode .fb-sol-empty { background:#ffffff; border-color:#e2e8f0; }",
+      ".fb-sol-empty h3 { margin:0 0 6px; font-size:17px; font-weight:800; }",
+      ".fb-sol-empty p { margin:0; font-size:13px; color:#94a3b8; }",
+
+      ".fb-sol-nav { display:flex; gap:10px; margin-top:12px; }",
+      ".fb-sol-nav button { flex:1; padding:12px; border-radius:12px; font-size:14px; font-weight:800; cursor:pointer; }",
+      ".fb-sol-prev { border:1px solid rgba(148,163,184,0.35); background:#1e293b; color:#f8fafc; }",
+      "body.light-mode .fb-sol-prev { background:#f1f5f9; border-color:#cbd5e1; color:#4f46e5; }",
+      ".fb-sol-next { border:none; background:linear-gradient(135deg,#6366f1,#4f46e5); color:#ffffff; }",
+      ".fb-sol-nav button:disabled { opacity:0.4; cursor:not-allowed; }"
+    ].join("\n");
+    var st = document.createElement("style");
+    st.id = "fbPwSolStyles";
+    st.textContent = css;
+    document.head.appendChild(st);
+  }
+
+  function renderSolutions(resetFilter) {
+    injectSolutionStyles();
     var box = document.getElementById("resSolutionsList");
     if (!box) return;
-    box.innerHTML = "";
-    exam.logs.forEach(function (item, idx) {
-      var card = document.createElement("div");
-      card.className = "sol-card";
-      var badgeClass = item.status === "correct" ? "sol-ok" : (item.status === "wrong" ? "sol-bad" : "sol-skip");
-      var badgeText = item.status === "correct" ? "Sahi (+1)" : (item.status === "wrong" ? "Galat" : "Skipped");
+    if (resetFilter === true) {
+      solFilter = "all";
+      solActivePos = 0;
+    }
 
-      var html = '<div class="sol-head"><span class="sol-qnum">Q' + (idx + 1) + '</span><span class="sol-badge ' + badgeClass + '">' + badgeText + '</span></div>';
-      html += '<p class="sol-qtext"></p>';
-      html += '<div class="sol-ans-row"><span class="sol-right">✓ Sahi Jawab: <strong class="sol-c"></strong></span>';
-      if (item.status === "wrong" && item.userChoice) {
-        html += '<span class="sol-yours">✗ Aapka Jawab: <strong class="sol-u"></strong></span>';
-      }
-      html += '</div>';
-      card.innerHTML = html;
-      card.querySelector(".sol-qtext").textContent = item.q;
-      card.querySelector(".sol-c").textContent = item.correctText;
-      var uEl = card.querySelector(".sol-u");
-      if (uEl) uEl.textContent = item.userChoice;
-      box.appendChild(card);
+    var all = exam.logs || [];
+    var cntCorrect = 0, cntWrong = 0, cntSkip = 0, cntReview = 0;
+    all.forEach(function (item) {
+      if (item.status === "correct") cntCorrect++;
+      else if (item.status === "wrong") cntWrong++;
+      else cntSkip++;
+      if (item.marked) cntReview++;
     });
+
+    var filtered = all.filter(function (item) {
+      if (solFilter === "correct") return item.status === "correct";
+      if (solFilter === "wrong") return item.status === "wrong";
+      if (solFilter === "skipped") return item.status === "skipped";
+      if (solFilter === "review") return !!item.marked;
+      return true;
+    });
+
+    if (solActivePos >= filtered.length) solActivePos = 0;
+    if (solActivePos < 0) solActivePos = 0;
+
+    box.innerHTML = "";
+
+    /* 1. Filter Tabs (All / Correct / Incorrect / Skipped / Review) */
+    var tabs = document.createElement("div");
+    tabs.className = "fb-sol-tabs";
+    var tabDefs = [
+      { key: "all", label: "All", count: all.length },
+      { key: "correct", label: "Correct", count: cntCorrect },
+      { key: "wrong", label: "Incorrect", count: cntWrong },
+      { key: "skipped", label: "Skipped", count: cntSkip },
+      { key: "review", label: "Review", count: cntReview }
+    ];
+    tabDefs.forEach(function (t) {
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "fb-sol-tab" + (solFilter === t.key ? " active" : "");
+      btn.innerHTML = '<span>' + t.label + '</span><span class="fb-sol-pill ' + t.key + '">' + t.count + '</span>';
+      btn.onclick = function () {
+        solFilter = t.key;
+        solActivePos = 0;
+        renderSolutions(false);
+      };
+      tabs.appendChild(btn);
+    });
+    box.appendChild(tabs);
+
+    /* 2. Empty state when no questions in filter */
+    if (!filtered.length) {
+      var empty = document.createElement("div");
+      empty.className = "fb-sol-empty";
+      empty.innerHTML = '<h3>No Questions Found!</h3><p>इस सेक्शन में अभी कोई सवाल नहीं है।</p>';
+      box.appendChild(empty);
+      return;
+    }
+
+    /* 3. Number Palette */
+    var palette = document.createElement("div");
+    palette.className = "fb-sol-palette";
+    filtered.forEach(function (item, pos) {
+      var pbtn = document.createElement("button");
+      pbtn.type = "button";
+      var cls = item.status === "correct" ? "correct" : (item.status === "wrong" ? "wrong" : "skipped");
+      pbtn.className = "fb-sol-pbtn " + cls + (pos === solActivePos ? " active" : "");
+      pbtn.innerHTML = '<span>' + (item.qNum || (pos + 1)) + '</span><span class="fb-sol-pdot ' + cls + '"></span>';
+      pbtn.onclick = function () {
+        solActivePos = pos;
+        renderSolutions(false);
+      };
+      palette.appendChild(pbtn);
+    });
+    box.appendChild(palette);
+
+    /* 4. Single Question Detailed Card (NO Video Solution button) */
+    var cur = filtered[solActivePos];
+    var card = document.createElement("div");
+    card.className = "fb-sol-card";
+
+    var marksText = cur.status === "correct" ? "+1" : (cur.status === "wrong" ? "0" : "-");
+    var statusText = cur.status === "correct" ? "Correct" : (cur.status === "wrong" ? "Incorrect" : "Skipped");
+    var statusCls = cur.status === "correct" ? "ok" : (cur.status === "wrong" ? "bad" : "skip");
+    var rightNum = (typeof cur.correctIndex === "number" ? cur.correctIndex : 0) + 1;
+
+    var metaHtml =
+      '<div class="fb-sol-meta-row">' +
+        '<span class="fb-sol-qbadge">' + (cur.qNum || (solActivePos + 1)) + '</span>' +
+        '<span class="fb-sol-chip">Marks: ' + marksText + '</span>' +
+        '<span class="fb-sol-chip">Type: Single</span>' +
+        (cur.marked ? '<span class="fb-sol-chip" style="border-color:#818cf8;color:#c7d2fe;">🔖 Review</span>' : '') +
+      '</div>';
+
+    var qEl = document.createElement("div");
+    qEl.className = "fb-sol-qtext";
+    qEl.textContent = cur.q || "";
+
+    var statusBox = document.createElement("div");
+    statusBox.innerHTML =
+      '<div class="fb-sol-status-grid">' +
+        '<div class="fb-sol-sbox"><span>Status</span><span class="' + statusCls + '">' + statusText + '</span></div>' +
+        '<div class="fb-sol-sbox"><span>Question</span><span>' + (cur.qNum || (solActivePos + 1)) + '/' + all.length + '</span></div>' +
+      '</div>' +
+      '<div class="fb-sol-cans">Correct Answer: <strong>' + rightNum + '</strong></div>';
+
+    var optsWrap = document.createElement("div");
+    var opts = Array.isArray(cur.options) && cur.options.length ? cur.options : [];
+    if (opts.length) {
+      opts.forEach(function (optText, idx) {
+        var oDiv = document.createElement("div");
+        var isRight = idx === cur.correctIndex;
+        var isWrongSel = cur.status === "wrong" && idx === cur.selectedIndex;
+        oDiv.className = "fb-sol-opt" + (isRight ? " is-right" : (isWrongSel ? " is-wrong" : ""));
+        var radioHtml = isRight ? '<span class="fb-sol-radio right"></span>' : (isWrongSel ? '<span class="fb-sol-radio wrong"></span>' : '');
+        oDiv.innerHTML =
+          '<span class="fb-sol-opt-num">' + (idx + 1) + '</span>' +
+          '<span class="fb-sol-opt-sep">|</span>' +
+          '<span class="fb-sol-opt-txt"></span>' +
+          radioHtml;
+        oDiv.querySelector(".fb-sol-opt-txt").textContent = optText;
+        optsWrap.appendChild(oDiv);
+      });
+    } else {
+      var fallback = document.createElement("div");
+      fallback.className = "fb-sol-opt is-right";
+      fallback.textContent = "सही उत्तर: " + (cur.correctText || "");
+      optsWrap.appendChild(fallback);
+    }
+
+    var explWrap = document.createElement("div");
+    explWrap.className = "fb-sol-expl";
+    var explHeader = document.createElement("div");
+    explHeader.className = "fb-sol-expl-head";
+    var explHead = document.createElement("h4");
+    explHead.textContent = "Solution";
+    var guruBtn = document.createElement("button");
+    guruBtn.type = "button";
+    guruBtn.className = "fb-guru-sol-btn";
+    guruBtn.textContent = "✨ Guru Solution";
+    guruBtn.onclick = function () {
+      var optLines = (Array.isArray(cur.options) ? cur.options : []).map(function (o, i) {
+        return (i + 1) + ") " + o;
+      }).join("\n");
+      var prompt =
+        "इस सवाल को आसान हिंदी में विस्तार से समझाएँ (और बताएँ कि सही उत्तर क्यों सही है):\n\n" +
+        "सवाल: " + (cur.q || "") + "\n" +
+        (optLines ? "विकल्प:\n" + optLines + "\n" : "") +
+        "सही उत्तर: विकल्प " + rightNum + " — " + (cur.correctText || "");
+      if (typeof window.switchBottomTab === "function") {
+        window.switchBottomTab("ai");
+      } else {
+        if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+        var aiSc = document.getElementById("aiGuruScreen");
+        if (aiSc) aiSc.classList.remove("hidden");
+      }
+      setTimeout(function () {
+        if (typeof window.askQuickGuru === "function") {
+          window.askQuickGuru(prompt);
+        }
+      }, 200);
+    };
+    explHeader.appendChild(explHead);
+    explHeader.appendChild(guruBtn);
+    var explBody = document.createElement("p");
+    explBody.textContent = cur.explanation
+      ? cur.explanation
+      : ("सही उत्तर विकल्प " + rightNum + " (" + (cur.correctText || "") + ") है।");
+    explWrap.appendChild(explHeader);
+    explWrap.appendChild(explBody);
+
+    card.innerHTML = metaHtml;
+    card.appendChild(qEl);
+    card.appendChild(statusBox);
+    card.appendChild(optsWrap);
+    card.appendChild(explWrap);
+    box.appendChild(card);
+
+    /* 5. Previous / Next Navigation */
+    var nav = document.createElement("div");
+    nav.className = "fb-sol-nav";
+    var prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "fb-sol-prev";
+    prevBtn.textContent = "Previous";
+    prevBtn.disabled = solActivePos === 0;
+    prevBtn.onclick = function () {
+      if (solActivePos > 0) {
+        solActivePos--;
+        renderSolutions(false);
+      }
+    };
+    var nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "fb-sol-next";
+    nextBtn.textContent = "Next";
+    nextBtn.disabled = solActivePos >= filtered.length - 1;
+    nextBtn.onclick = function () {
+      if (solActivePos < filtered.length - 1) {
+        solActivePos++;
+        renderSolutions(false);
+      }
+    };
+    nav.appendChild(prevBtn);
+    nav.appendChild(nextBtn);
+    box.appendChild(nav);
   }
 
   async function showExamSummary(c, w, sk) {
@@ -425,7 +708,7 @@
     document.getElementById("cmpYouSkip").textContent = sk;
     document.getElementById("cmpYouAcc").textContent = acc + "%";
 
-    renderSolutions();
+    renderSolutions(true);
 
     var prof = { name: "Guest Student", cls: "12th Arts" };
     try {
