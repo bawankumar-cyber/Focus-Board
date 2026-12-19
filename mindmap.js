@@ -61,23 +61,31 @@
     var st = document.createElement("style");
     st.id = "fbMindMapStyles";
     st.textContent = `
-      .chapter-actions {
-        display: flex !important;
-        flex-wrap: nowrap !important;
+      #chapterList .chapter-actions,
+      .chapter-card .chapter-actions {
+        display: grid !important;
+        grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
         gap: 5px !important;
+        width: 100% !important;
         align-items: stretch !important;
       }
-      .chapter-actions > button {
-        flex: 1 1 0 !important;
+      #chapterList .chapter-actions > button,
+      .chapter-card .chapter-actions > button,
+      .chapter-card .chapter-actions .dl-mini-btn,
+      .chapter-card .chapter-actions .mm-open-btn {
+        width: 100% !important;
         min-width: 0 !important;
-        padding: 8px 4px !important;
-        font-size: 11px !important;
-        line-height: 1.2 !important;
+        max-width: 100% !important;
+        padding: 7px 3px !important;
+        font-size: 10.5px !important;
+        line-height: 1.18 !important;
         text-align: center !important;
         white-space: normal !important;
-        display: inline-flex !important;
+        overflow-wrap: break-word !important;
+        display: flex !important;
         align-items: center !important;
         justify-content: center !important;
+        box-sizing: border-box !important;
       }
       .mm-open-btn {
         background: rgba(129, 140, 248, 0.16);
