@@ -317,7 +317,12 @@
       dlBtn.onclick = function () {
         downloadChapterQuestions(subject, chapterName, dlBtn);
       };
-      actions.appendChild(dlBtn);
+      var mmBtn = actions.querySelector(".mm-open-btn");
+      if (mmBtn) {
+        actions.insertBefore(dlBtn, mmBtn);
+      } else {
+        actions.appendChild(dlBtn);
+      }
     });
   }
 
@@ -490,10 +495,25 @@
     };
   }
 
-  /* Ensure 5-tab styling loads right away */
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", ensureOfflineStyles);
-  } else {
+  function observeChapterCards() {
     ensureOfflineStyles();
+    var listDiv = document.getElementById("chapterList");
+    if (!listDiv || listDiv._dlObserved) return;
+    listDiv._dlObserved = true;
+    var mo = new MutationObserver(function () {
+      var subj = (typeof currentSubject !== "undefined" && currentSubject) ? currentSubject : "";
+      if (subj) injectDownloadButtons(subj);
+    });
+    mo.observe(listDiv, { childList: true });
+    var cur = (typeof currentSubject !== "undefined" && currentSubject) ? currentSubject : "";
+    if (cur) injectDownloadButtons(cur);
   }
+
+  /* Ensure styling & observer load right away */
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", observeChapterCards);
+  } else {
+    observeChapterCards();
+  }
+  window.addEventListener("load", observeChapterCards);
 })();
