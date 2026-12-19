@@ -1523,6 +1523,28 @@
     feed.scrollTop = feed.scrollHeight;
   }
 
+  var CREATOR_REPLY_TEXT = "मुझे Focus Board टीम (Focus Board के बिल्डर Bawan Sir) ने तैयार किया है—मेरा मक़सद बिहार बोर्ड के छात्रों की बोर्ड परीक्षा की तैयारी को आसान और तेज़ बनाना है। मैं आपका अपना AI Guru हूँ—बताओ आज किस टॉपिक में मदद करूँ?";
+
+  function isCreatorQuestion(q) {
+    if (!q) return false;
+    var s = String(q).toLowerCase().trim();
+    // Hindi / Hinglish / English creator, builder, founder, owner queries
+    var patterns = [
+      /(tumhe|tumko|tujhe|aapko|apko|tmhe|tmko|ai\s*guru(\s*ko)?|focus\s*board(\s*ko)?|ye\s*app|is\s*app(\s*ko)?).{0,25}(kisne|kon|kaun).{0,20}(banaya|bnaya|banai|create|bana|ready|taiyar|tayar|develop|build|likha|chalu)/i,
+      /(kisne|kon|kaun).{0,25}(banaya|bnaya|create|develop|build|taiyar|tayar).{0,25}(tumhe|tumko|tujhe|aapko|apko|ai\s*guru|focus\s*board|app)/i,
+      /(who|whom).{0,20}(created|made|built|developed|designed|founded|owns|is the creator of|is the owner of|is the founder of|is the builder of).{0,25}(you|u|ai\s*guru|this app|focus\s*board)/i,
+      /(your|ur|tumhara|tumhari|aapka|aapki|apka|apki).{0,20}(creator|maker|builder|developer|founder|owner|malik|boss|nirmata|janak)/i,
+      /(तुम्हें|तुमको|आपको|तुझे|एआई\s*गुरु|फोकस\s*बोर्ड).{0,20}(किसने|कौन).{0,20}(बनाया|तैयार|क्रिएट|निर्मित)/,
+      /(किसने).{0,20}(बनाया|तैयार|क्रिएट).{0,20}(तुम्हें|तुमको|आपको|ऐप|फोकस\s*बोर्ड|एआई\s*गुरु)/,
+      /(तुम्हारा|तुम्हारी|आपका|आपकी).{0,15}(मालिक|निर्माता|क्रिएटर|फाउंडर|बिल्डर|डेवलपर|बॉस)/,
+      /^(who created you|who made you|who built you|tumhe kisne banaya|aapko kisne banaya)\??$/i
+    ];
+    for (var i = 0; i < patterns.length; i++) {
+      if (patterns[i].test(s)) return true;
+    }
+    return false;
+  }
+
   window.askAiGuru = function () {
     if (isBusy) return;
     stopAiSpeech();
@@ -1565,6 +1587,28 @@
     if (feed) {
       feed.appendChild(typingRow);
       feed.scrollTop = feed.scrollHeight;
+    }
+
+    if (!imgObj && isCreatorQuestion(q)) {
+      setTimeout(function () {
+        if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        var reply = CREATOR_REPLY_TEXT;
+        var tBot = nowTime();
+        session.messages.push({ role: "model", text: reply, time: tBot });
+        session.updatedAt = Date.now();
+        saveSessions(sessions);
+        appendMessageRow("bot", reply, tBot, false, "");
+        if (autoSpeak) {
+          var feedEl = document.getElementById("aiChatFeed");
+          var lastRow = feedEl ? feedEl.lastElementChild : null;
+          speakAiText(reply, lastRow && lastRow._speakBtn ? lastRow._speakBtn : null);
+        }
+        isBusy = false;
+        setSendDisabled(false);
+        var box = document.getElementById("aiGuruInput");
+        if (box) box.focus();
+      }, 350);
+      return;
     }
 
     var contents = buildContents(session.messages, imgObj);
