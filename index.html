@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="result.css?v=9" />
   <link rel="stylesheet" href="nav_ai.css?v=9" />
   <style>html,body{overscroll-behavior-y:none;}#aiChatFeed{overscroll-behavior-y:contain;}.brand-row,.brand-row *{-webkit-tap-highlight-color:transparent!important;user-select:none!important;-webkit-user-select:none!important;outline:none!important;cursor:default!important;}.brand-row:active,.brand-row:focus{background:transparent!important;box-shadow:none!important;transform:none!important;}</style>
+  <style id="fbHideDrawerProfileCss">#sideDrawer .card:has(#drawerStudentName),#sideDrawer .card:has(#drawerStudentClass),#sideDrawer .card:has(button[onclick*="saveProfileFromDrawer"]){display:none!important;}</style>
   <style id="fbSplashInlineCss">
     html, body { background: #070b14; }
     #fbSplashOverlay {
@@ -603,7 +604,7 @@
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=63").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=64").catch(function () {});
     });
   }
 </script>
