@@ -812,7 +812,7 @@
       var total = rows.length || 1;
       rows.forEach(function (item, idx) {
         if (!item || !item.id) return;
-        var curLvl = season.levels[item.id] || 1;
+        var curLvl = ((parseInt(season.number, 10) || 1) <= 1) ? 1 : (parseInt(season.levels[item.id], 10) || 1);
         var z = getZoneForRank(idx + 1, total);
         if (z === "promotion") curLvl = Math.min(20, curLvl + 1);
         else if (z === "demotion") curLvl = Math.max(1, curLvl - 1);
@@ -986,7 +986,8 @@
       var myIdx = rows.findIndex(function (r) { return r && r.id === uid; });
       var total = rows.length || 1;
       var myRank = myIdx !== -1 ? myIdx + 1 : 1;
-      var myLevel = (season.levels && season.levels[uid]) ? season.levels[uid] : 1;
+      var seasonNum = parseInt(season.number, 10) || 1;
+      var myLevel = (seasonNum <= 1) ? 1 : Math.max(1, parseInt(season.levels && season.levels[uid], 10) || 1);
 
       /* Render Podium Level Carousel */
       var shieldsHtml = "";
