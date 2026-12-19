@@ -1375,9 +1375,26 @@
     if (el) el.textContent = label;
   }
 
+  function getActiveStudentClass() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      var raw = String((saved && saved.cls) || "").toLowerCase();
+      if (raw.indexOf("10") !== -1 || raw.indexOf("matric") !== -1) return "10th";
+    } catch (e) {}
+    return "12th Arts";
+  }
+
+  function buildClassModeDirective() {
+    var cls = getActiveStudentClass();
+    if (cls === "10th") {
+      return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 10th (Matric) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 11th, 12th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।]";
+    }
+    return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 12th Arts (Inter) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।]";
+  }
+
   function buildContents(messages, latestImage) {
     var sliced = messages.slice(-MAX_CONTEXT);
-    return sliced.map(function (m, idx) {
+    var built = sliced.map(function (m, idx) {
       var parts = [];
       if (m.text) parts.push({ text: String(m.text) });
       // Attach full high-res image only on the latest outgoing user turn
@@ -1391,6 +1408,15 @@
       if (!parts.length) parts.push({ text: "इस तस्वीर को समझाइए।" });
       return { role: m.role === "user" ? "user" : "model", parts: parts };
     });
+    // Silently attach active class mode directive to the latest user turn (never shown in UI)
+    var directive = buildClassModeDirective();
+    for (var i = built.length - 1; i >= 0; i--) {
+      if (built[i].role === "user") {
+        built[i].parts.unshift({ text: directive + "\n\n" });
+        break;
+      }
+    }
+    return built;
   }
 
   function sendWithAutoWait(contents, typingRow, onSuccess, onFinalFail) {
