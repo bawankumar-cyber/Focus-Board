@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v36";
+const CACHE_NAME = "focus-board-v37";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
