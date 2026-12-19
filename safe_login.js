@@ -1,12 +1,54 @@
-/* Focus Board — Privacy-First Login (safe_login.js v2)
+/* Focus Board — Privacy-First Login (safe_login.js v3)
+ * - ONE-TIME forced reset (fb_safe_reset_v3) on every student's phone:
+ *   wipes old ph_/em_ accounts, old XP, old stats & old profile, and opens the fresh Login screen at 0 XP
  * - ZERO Mobile Number, ZERO Gmail required or saved
  * - Unique Login Name (Username) + SHA-256 hashed Password (never stored in plain text)
- * - Same Login Name restores full XP, class & quiz stats; new Login Name creates a separate account
+ * - Same Login Name restores full XP, class & quiz stats; new Login Name creates a separate account at 0 XP
  * - Display Profile Name & Class can still be changed anytime inside the 3-line Side Drawer
  * - Strips contact & plain password from ALL outgoing /users/*.json writes
+ * - Blocks legacy ph_/em_ keys from ever being written back to /users/ or /xp_leaderboard/
  */
 (function () {
   "use strict";
+
+  var FORCE_RESET_VER = "fb_safe_reset_v3";
+
+  function isLegacyKey(k) {
+    var s = String(k || "").trim().toLowerCase();
+    return s.indexOf("ph_") === 0 || s.indexOf("em_") === 0;
+  }
+
+  function wipeLocalAccountData() {
+    var keysToWipe = [
+      "studentXP",
+      "studentStats",
+      "studentProfile",
+      "focusBoardUserKey",
+      "focusBoardStudentId",
+      "focusBoardPass",
+      "focusBoardPassHash",
+      "focusBoardLoginName"
+    ];
+    for (var i = 0; i < keysToWipe.length; i++) {
+      try { localStorage.removeItem(keysToWipe[i]); } catch (e) {}
+    }
+    try { localStorage.setItem("studentXP", "0"); } catch (e) {}
+  }
+
+  function runOneTimeSafeReset() {
+    try {
+      var curVer = localStorage.getItem("fbSafeResetVer");
+      var savedKey = localStorage.getItem("focusBoardUserKey") || localStorage.getItem("focusBoardStudentId") || "";
+      if (curVer !== FORCE_RESET_VER || isLegacyKey(savedKey)) {
+        wipeLocalAccountData();
+        localStorage.setItem("fbSafeResetVer", FORCE_RESET_VER);
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  var didForceReset = runOneTimeSafeReset();
 
   function makeLoginKey(rawName) {
     var s = String(rawName || "").trim().toLowerCase();
@@ -58,13 +100,28 @@
     return "🌱 Beginner";
   }
 
-  /* ---------- PRIVACY GUARD: STRIP contact & plain password FROM /users/ WRITES ---------- */
+  /* ---------- PRIVACY & RESET GUARD ---------- */
   var _origFetch = window.fetch;
   if (typeof _origFetch === "function") {
     window.fetch = function (input, init) {
       try {
         var url = typeof input === "string" ? input : (input && input.url ? input.url : "");
         var method = (init && init.method ? String(init.method) : "GET").toUpperCase();
+
+        // Block legacy ph_/em_ records from ever being written back to Firebase
+        if (method === "PUT" && (url.indexOf("/users/") !== -1 || url.indexOf("/xp_leaderboard/") !== -1)) {
+          if (url.indexOf("/users/ph_") !== -1 || url.indexOf("/users/em_") !== -1 ||
+              url.indexOf("/xp_leaderboard/ph_") !== -1 || url.indexOf("/xp_leaderboard/em_") !== -1) {
+            return Promise.resolve(new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
+          }
+          // Block leaderboard sync until student has logged in with a valid u_ key
+          var activeKey = "";
+          try { activeKey = localStorage.getItem("focusBoardUserKey") || ""; } catch (e) {}
+          if (url.indexOf("/xp_leaderboard/") !== -1 && (!activeKey || activeKey.indexOf("u_") !== 0)) {
+            return Promise.resolve(new Response("{}", { status: 200, headers: { "Content-Type": "application/json" } }));
+          }
+        }
+
         if (method === "PUT" && url.indexOf("/users/") !== -1 && init && typeof init.body === "string") {
           var body = JSON.parse(init.body);
           if (body && typeof body === "object") {
@@ -81,7 +138,7 @@
   }
 
   /* ---------- PRIVACY-FIRST LOGIN MODAL ---------- */
-  function buildSafeLoginModal() {
+  function buildSafeLoginModal(showResetNotice) {
     var modal = document.getElementById("fbLoginModal");
     if (!modal) {
       modal = document.createElement("div");
@@ -101,9 +158,14 @@
       savedLogin = localStorage.getItem("focusBoardLoginName") || "";
     } catch (e) {}
 
+    var noticeHtml = showResetNotice
+      ? '<div style="background:rgba(56,189,248,0.14);border:1px solid rgba(56,189,248,0.45);border-radius:10px;padding:8px 10px;margin-bottom:10px;font-size:12px;color:#e0f2fe;line-height:1.4;">🔄 <strong>नया सुरक्षित अपडेट!</strong> सभी छात्रों का पुराना लॉगिन व पुराना XP रीसेट कर दिया गया है। कृपया अपना नया <strong>Login Name</strong> और <strong>Password</strong> बनाकर <strong>0 XP</strong> से शुरू करें।</div>'
+      : "";
+
     modal.innerHTML =
       '<div class="fb-login-card">' +
       "<h2>🎓 Focus Board Login</h2>" +
+      noticeHtml +
       "<p>कोई Mobile Number या Gmail नहीं चाहिए! बस अपना एक <strong>Login Name</strong> और <strong>Password</strong> डालें — वही Login Name दोबारा डालने पर पूरा डेटा वापस आ जाएगा।</p>" +
       '<input type="text" id="safeLoginUserInput" value="' + savedLogin.replace(/"/g, "&quot;") + '" placeholder="Login Name / Username (उदा: rohit123)" autocomplete="username" />' +
       '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
@@ -164,8 +226,8 @@
     } catch (e) {}
   }
 
-  window.openLoginModal = function () {
-    var modal = buildSafeLoginModal();
+  window.openLoginModal = function (showNotice) {
+    var modal = buildSafeLoginModal(Boolean(showNotice));
     var msg = document.getElementById("safeLoginMsg");
     if (msg) msg.textContent = "";
     modal.classList.remove("hidden");
@@ -233,7 +295,6 @@
       var clsVal = remote.cls || (cSel ? cSel.value : "12th Arts");
       applySafeProfile(remote.name, clsVal, rawLogin);
 
-      // Re-save cleanly without contact or plain password
       await saveSafeUserRecord(userKey, {
         id: userKey,
         loginName: rawLogin.toLowerCase(),
@@ -254,10 +315,9 @@
       return;
     }
 
-    // New account creation
+    // New account creation — strictly start at 0 XP & fresh stats
     var displayName = dInp && dInp.value.trim() ? dInp.value.trim() : rawLogin;
     var chosenCls = cSel ? cSel.value : "12th Arts";
-    // Start every brand-new account cleanly at 0 XP & fresh stats (never copy previous account's XP)
     var xpNow = 0;
     var myStats = { correct: 0, wrong: 0, skipped: 0 };
 
@@ -286,23 +346,35 @@
     if (btn) btn.disabled = false;
     var m2 = document.getElementById("fbLoginModal");
     if (m2) m2.classList.add("hidden");
-    alert("🎉 नया अकाउंट बन गया! अगली बार यही Login Name (" + rawLogin + ") डालें।");
+    alert("🎉 नया अकाउंट बन गया (0 XP)! अगली बार यही Login Name (" + rawLogin + ") डालें।");
   };
 
-  // Replace existing login modal immediately if nav_ai.js already created it
-  function patchExistingModal() {
+  function enforceFreshLoginUI() {
+    // Always remove any leftover plain password
+    try { localStorage.removeItem("focusBoardPass"); } catch (e) {}
+
+    var activeKey = "";
+    try { activeKey = localStorage.getItem("focusBoardUserKey") || ""; } catch (e) {}
+
+    if (didForceReset || !activeKey || activeKey.indexOf("u_") !== 0) {
+      var disp = document.getElementById("profileDisplay");
+      if (disp) disp.textContent = "Guest Student";
+      var xpBadge = document.getElementById("homeXpBadge");
+      if (xpBadge) xpBadge.textContent = "⚡ 0 XP 🏆";
+      window.openLoginModal(didForceReset);
+      return;
+    }
+
     var oldModal = document.getElementById("fbLoginModal");
     if (oldModal && !oldModal.classList.contains("hidden")) {
-      buildSafeLoginModal();
+      buildSafeLoginModal(false);
     }
-    // Remove any leftover plain password from localStorage
-    try { localStorage.removeItem("focusBoardPass"); } catch (e) {}
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", patchExistingModal);
+    document.addEventListener("DOMContentLoaded", enforceFreshLoginUI);
   } else {
-    patchExistingModal();
+    enforceFreshLoginUI();
   }
-  window.addEventListener("load", patchExistingModal);
+  window.addEventListener("load", enforceFreshLoginUI);
 })();
