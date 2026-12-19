@@ -424,13 +424,13 @@
 
 <!-- 1-LINE 4-TAB BOTTOM NAV -->
 <nav id="bottomNav" class="bottom-nav">
-  <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
-    <span class="bnav-ico">📚</span>
-    <span>Study</span>
-  </button>
   <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
     <span class="bnav-ico">🏠</span>
     <span>Home</span>
+  </button>
+  <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
+    <span class="bnav-ico">📚</span>
+    <span>Study</span>
   </button>
   <button id="navBtnDl" class="bnav-btn" onclick="openDownloads()">
     <span class="bnav-ico">⬇️</span>
@@ -453,10 +453,11 @@
 <script src="ai_tracker.js?v=1"></script>
 <script src="doubt_alerts.js?v=3"></script>
 <script src="push_onesignal.js?v=3"></script>
+<script src="class_switcher.js?v=1"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=29").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=30").catch(function () {});
     });
   }
 </script>
