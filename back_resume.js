@@ -1,4 +1,4 @@
-/* Focus Board — Smart Back Button & Quiz Auto-Resume (back_resume.js v2)
+/* Focus Board — Smart Back Button & Quiz Auto-Resume (back_resume.js v3)
  * - Uses REAL user-gesture (click/touchstart) history entries so Android Chrome
  *   NEVER skips them via History Manipulation Intervention
  * - Keeps 1-step back working reliably even after 3, 5, or 20 consecutive Back presses
@@ -222,10 +222,16 @@
         return;
       }
 
+      /* 2b. AI Guru screen: stop speech & return to the exact screen that opened it */
+      if (isVisible("aiGuruScreen")) {
+        fbCloseAiGuru();
+        pushTrustedGuard();
+        return;
+      }
+
       var subScreens = [
         "chapterScreen",
         "studyScreen",
-        "aiGuruScreen",
         "doubtScreen",
         "performanceScreen",
         "notifScreen",
@@ -322,6 +328,42 @@
       try { localStorage.removeItem(ACTIVE_QUIZ_KEY); } catch (e) {}
     };
   }
+
+  /* ---------- Close AI Guru cleanly (stop voice + restore previous screen) ---------- */
+  function stopAllSpeech() {
+    try {
+      if (typeof window.fbStopAiSpeech === "function") window.fbStopAiSpeech();
+    } catch (e) {}
+    try {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } catch (e) {}
+  }
+
+  function fbCloseAiGuru() {
+    stopAllSpeech();
+    document.body.classList.remove("ai-full-open");
+    try {
+      if (typeof window.toggleAiHistoryDrawer === "function") window.toggleAiHistoryDrawer(false);
+    } catch (e) {}
+    var prev = window.fbLastScreenBeforeAi || "";
+    window.fbLastScreenBeforeAi = "";
+    var aiSc = document.getElementById("aiGuruScreen");
+    if (aiSc) aiSc.classList.add("hidden");
+    var floatBtn = document.getElementById("aiGuruFloat");
+    if (floatBtn) floatBtn.classList.remove("hidden-on-ai");
+
+    if (prev && prev !== "homeScreen" && prev !== "aiGuruScreen" && document.getElementById(prev)) {
+      if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+      document.getElementById(prev).classList.remove("hidden");
+      return;
+    }
+    if (typeof window.switchBottomTab === "function") {
+      window.switchBottomTab("home");
+    } else if (typeof window.goHome === "function") {
+      window.goHome();
+    }
+  }
+  window.fbCloseAiGuru = fbCloseAiGuru;
 
   function init() {
     initBackGuard();
