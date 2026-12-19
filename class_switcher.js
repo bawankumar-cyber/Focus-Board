@@ -547,7 +547,9 @@
         var cEl = document.getElementById("drawerStudentClass");
         if (cEl) cEl.value = normalizeClass(cEl.value);
         origSave.apply(this, arguments);
-        renderForActiveClass();
+        installClassDoubtForum();
+    syncDoubtSubjectUI();
+    renderForActiveClass();
         var msg = document.getElementById("drawerProfileMsg");
         if (msg) msg.textContent = "✓ Profile और Class (" + getActiveClass() + ") save हो गया!";
       };
@@ -666,6 +668,178 @@
     window.openChapters._fbWrapped = true;
   }
 
+
+  /* ---------- CLASS-SEPARATED DOUBT FORUM ---------- */
+  function getDoubtClass(item) {
+    if (item && item.cls) {
+      return String(item.cls).indexOf("10") !== -1 ? "10th" : "12th Arts";
+    }
+    var subj = item && item.subject ? String(item.subject) : "";
+    return subj.indexOf("10_") === 0 ? "10th" : "12th Arts";
+  }
+
+  function formatDoubtSubject(subj) {
+    var s = String(subj || "");
+    if (DISPLAY_NAMES && DISPLAY_NAMES[s]) return DISPLAY_NAMES[s];
+    if (s.indexOf("10_") === 0) return s.slice(3).replace(/SocialScience/, "Social Science");
+    return s;
+  }
+
+  function syncDoubtSubjectUI() {
+    var cls = getActiveClass();
+    var is10 = cls === "10th";
+    var titleEl = document.querySelector("#doubtScreen h2");
+    if (titleEl) {
+      titleEl.textContent = "💬 Ask a Doubt • " + (is10 ? "Class 10th" : "Class 12th");
+    }
+    var sel = document.getElementById("doubtSubject");
+    if (!sel) return;
+    var opts = is10
+      ? [
+          { val: "10_Science", label: "Science (विज्ञान)" },
+          { val: "10_SocialScience", label: "Social Science (सामाजिक विज्ञान)" },
+          { val: "10_Maths", label: "Maths (गणित)" },
+          { val: "10_Hindi", label: "Hindi (हिंदी)" },
+          { val: "10_English", label: "English (अंग्रेज़ी)" },
+          { val: "10_Sanskrit", label: "Sanskrit (संस्कृत)" }
+        ]
+      : [
+          { val: "History", label: "History (इतिहास)" },
+          { val: "Geography", label: "Geography (भूगोल)" },
+          { val: "Political Science", label: "Political Science (राजनीति विज्ञान)" },
+          { val: "Hindi", label: "Hindi (हिंदी)" },
+          { val: "English", label: "English (अंग्रेज़ी)" },
+          { val: "Home Science", label: "Home Science (गृह विज्ञान)" }
+        ];
+    var prevVal = sel.value;
+    sel.innerHTML = opts.map(function (o) {
+      return '<option value="' + o.val + '">' + o.label + '</option>';
+    }).join("");
+    var hasPrev = opts.some(function (o) { return o.val === prevVal; });
+    if (hasPrev) sel.value = prevVal;
+  }
+
+  // Attach active class to every outgoing POST /doubts.json without modifying script.js
+  if (typeof window.fetch === "function" && !window._fbDoubtClsGuard) {
+    var _prevDoubtFetch = window.fetch;
+    window.fetch = function (input, init) {
+      try {
+        var url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+        var method = (init && init.method ? String(init.method) : "GET").toUpperCase();
+        if (method === "POST" && url.indexOf("/doubts.json") !== -1 && init && typeof init.body === "string") {
+          var payload = JSON.parse(init.body);
+          if (payload && typeof payload === "object" && !payload.cls) {
+            payload.cls = getActiveClass();
+            init = Object.assign({}, init, { body: JSON.stringify(payload) });
+          }
+        }
+      } catch (e) {}
+      return _prevDoubtFetch.call(this, input, init);
+    };
+    window._fbDoubtClsGuard = true;
+  }
+
+  function installClassDoubtForum() {
+    window.renderDoubts = async function () {
+      syncDoubtSubjectUI();
+      var feed = document.getElementById("doubtFeed");
+      if (!feed) return;
+      var activeCls = getActiveClass();
+      feed.innerHTML = "<p style='color:#94a3b8;font-size:13px;'>Loading doubts...</p>";
+
+      var data = null;
+      try {
+        var res = await fetch(dbURL + "/doubts.json");
+        data = await res.json();
+      } catch (e) {}
+      feed.innerHTML = "";
+
+      if (!data) {
+        feed.innerHTML = "<p style='color:#94a3b8;font-size:13px;'>" + (activeCls === "10th" ? "Class 10th" : "Class 12th") + " में अभी कोई doubt नहीं है।</p>";
+        return;
+      }
+
+      var keys = Object.keys(data).reverse().filter(function (id) {
+        var item = data[id];
+        return item && typeof item === "object" && getDoubtClass(item) === activeCls;
+      });
+
+      if (keys.length === 0) {
+        feed.innerHTML = "<p style='color:#94a3b8;font-size:13px;'>" + (activeCls === "10th" ? "Class 10th" : "Class 12th") + " में अभी कोई doubt नहीं है।</p>";
+        return;
+      }
+
+      keys.forEach(function (doubtId) {
+        var d = data[doubtId];
+        var card = document.createElement("div");
+        card.className = "doubt-card";
+
+        var header = document.createElement("strong");
+        header.textContent = (d.author || "Student") + " (" + formatDoubtSubject(d.subject) + "):";
+
+        var body = document.createElement("p");
+        body.style.margin = "4px 0 6px 0";
+        body.textContent = d.text || "";
+
+        card.appendChild(header);
+        card.appendChild(body);
+
+        if (d.replies) {
+          Object.values(d.replies).forEach(function (r) {
+            var replyEl = document.createElement("p");
+            replyEl.style.margin = "4px 0 0 10px";
+            replyEl.style.fontSize = "13px";
+            replyEl.style.color = "#34d399";
+            replyEl.textContent = "↳ " + (r.author || "Student") + ": " + (r.text || "");
+            card.appendChild(replyEl);
+          });
+        }
+
+        var replyBtn = document.createElement("button");
+        replyBtn.textContent = "Reply";
+        replyBtn.className = "small-btn";
+        replyBtn.style.marginTop = "6px";
+
+        var replyBox = document.createElement("div");
+        replyBox.className = "hidden";
+        replyBox.style.marginTop = "6px";
+
+        var replyInput = document.createElement("input");
+        replyInput.type = "text";
+        replyInput.placeholder = "Jawab likhein...";
+
+        var sendReplyBtn = document.createElement("button");
+        sendReplyBtn.textContent = "Send";
+        sendReplyBtn.className = "small-btn";
+        sendReplyBtn.onclick = async function () {
+          var rText = replyInput.value.trim();
+          if (rText === "") return;
+          var rAuthor = "Guest Student";
+          try {
+            var sp = localStorage.getItem("studentProfile");
+            if (sp) rAuthor = JSON.parse(sp).name || "Guest Student";
+          } catch (e) {}
+          await fetch(dbURL + "/doubts/" + encodeURIComponent(doubtId) + "/replies.json", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ author: rAuthor, text: rText })
+          });
+          window.renderDoubts();
+        };
+
+        replyBtn.onclick = function () {
+          replyBox.classList.toggle("hidden");
+        };
+
+        replyBox.appendChild(replyInput);
+        replyBox.appendChild(sendReplyBtn);
+        card.appendChild(replyBtn);
+        card.appendChild(replyBox);
+        feed.appendChild(card);
+      });
+    };
+  }
+
   function init() {
     injectStyles();
     registerSyllabi();
@@ -692,5 +866,12 @@
     renderForActiveClass();
   });
 
-  window.fbRefreshClassUI = renderForActiveClass;
+  window.fbRefreshClassUI = function () {
+    renderForActiveClass();
+    syncDoubtSubjectUI();
+    var ds = document.getElementById("doubtScreen");
+    if (ds && !ds.classList.contains("hidden") && typeof window.renderDoubts === "function") {
+      window.renderDoubts();
+    }
+  };
 })();
