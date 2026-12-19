@@ -1,4 +1,4 @@
-/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v1)
+/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v2)
  * - Places a circular Profile Avatar button on the right corner of Row 1 (opposite Focus Board logo/name)
  * - Removes/hides the old "Edit Profile" card inside the 3-line side menu
  * - Tapping the avatar/camera badge opens Boys & Girls illustrated SVG character picker (NO gallery upload)
@@ -173,6 +173,8 @@
   function injectStyles() {
     if (document.getElementById("fbProfilePageStyles")) return;
     var css = [
+      /* Always hide old Edit Profile card inside 3-line side drawer */
+      '#sideDrawer .card:has(#drawerStudentName), #sideDrawer .card:has(button[onclick*="saveProfileFromDrawer"]) { display: none !important; }',
       /* Top-right Profile Icon in Row 1 (opposite Focus Board) */
       ".fb-hdr-top { display:flex !important; align-items:center !important; justify-content:space-between !important; }",
       ".fb-hdr-prof-btn { margin-left:auto !important; width:38px; height:38px; min-width:38px; border-radius:50%; padding:0; border:2px solid rgba(129,140,248,0.85); background:#1e293b; cursor:pointer; overflow:hidden; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(79,70,229,0.35); flex-shrink:0; }",
@@ -276,18 +278,30 @@
   }
 
   function hideSideMenuProfileCard() {
-    var saveBtn = document.querySelector('button[onclick*="saveProfileFromDrawer"]');
-    if (saveBtn) {
-      var card = saveBtn.closest(".card") || saveBtn.parentElement;
-      if (card) card.style.display = "none";
+    var nameInp = document.getElementById("drawerStudentName");
+    if (nameInp) {
+      var c1 = nameInp.closest(".card") || nameInp.parentElement;
+      if (c1) c1.style.setProperty("display", "none", "important");
     }
-    // Also hide any standalone Edit Profile heading wrapper
-    document.querySelectorAll("h3").forEach(function (h) {
-      if ((h.textContent || "").indexOf("Edit Profile") !== -1) {
-        var box = h.closest(".card") || h.parentElement;
-        if (box && box.id !== "fbProfCard") box.style.display = "none";
-      }
-    });
+    var saveBtn = document.querySelector('#sideDrawer button[onclick*="saveProfileFromDrawer"]');
+    if (saveBtn) {
+      var c2 = saveBtn.closest(".card") || saveBtn.parentElement;
+      if (c2) c2.style.setProperty("display", "none", "important");
+    }
+  }
+
+  function patchOpenSideMenu() {
+    if (typeof window.openSideMenu === "function" && !window.openSideMenu._fbProfPatched) {
+      var origOpen = window.openSideMenu;
+      var wrapped = function () {
+        var res = origOpen.apply(this, arguments);
+        hideSideMenuProfileCard();
+        setTimeout(hideSideMenuProfileCard, 20);
+        return res;
+      };
+      wrapped._fbProfPatched = true;
+      window.openSideMenu = wrapped;
+    }
   }
 
   var editMode = false;
@@ -484,12 +498,16 @@
     injectStyles();
     injectHeaderProfileButton();
     hideSideMenuProfileCard();
-    // Re-check after header_fix.js / nav_ai.js finish building DOM
+    patchOpenSideMenu();
     setTimeout(function () {
       injectHeaderProfileButton();
       hideSideMenuProfileCard();
+      patchOpenSideMenu();
     }, 250);
-    setTimeout(hideSideMenuProfileCard, 800);
+    setTimeout(function () {
+      hideSideMenuProfileCard();
+      patchOpenSideMenu();
+    }, 800);
     window.fbOpenProfilePage = openProfilePage;
   }
 
