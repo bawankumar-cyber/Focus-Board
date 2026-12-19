@@ -364,9 +364,30 @@
     if (badge) badge.classList.remove("hidden");
   }
 
+  function getActiveClassForAlert() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      var raw = String((saved && saved.cls) || "").toLowerCase();
+      if (raw.indexOf("10") !== -1 || raw.indexOf("matric") !== -1) return "10th";
+    } catch (e) {}
+    return "12th Arts";
+  }
+
+  function getDoubtClassForAlert(doubt) {
+    if (doubt && doubt.cls) {
+      return String(doubt.cls).toLowerCase().indexOf("10") !== -1 ? "10th" : "12th Arts";
+    }
+    var sub = (doubt && doubt.subject) ? String(doubt.subject) : "";
+    if (sub.indexOf("10th ") === 0 || sub.indexOf("10_") === 0) return "10th";
+    return "12th Arts";
+  }
+
   function triggerNewDoubtAlert(id, doubt) {
+    // Only notify students in the SAME class (10th sees only 10th; 12th Arts sees only 12th Arts)
+    if (getDoubtClassForAlert(doubt) !== getActiveClassForAlert()) return;
+
     var author = (doubt && doubt.author) ? String(doubt.author) : "कोई छात्र";
-    var subject = (doubt && doubt.subject) ? String(doubt.subject) : "Class 12 Arts";
+    var subject = (doubt && doubt.subject) ? String(doubt.subject) : (getActiveClassForAlert() === "10th" ? "Class 10th" : "Class 12 Arts");
     var rawText = (doubt && doubt.text) ? String(doubt.text).trim() : "नया सवाल पूछा गया है।";
     var shortText = rawText.length > 90 ? rawText.slice(0, 90) + "..." : rawText;
 
