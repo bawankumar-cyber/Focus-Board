@@ -1,7 +1,7 @@
-/* Focus Board — Background Push Notifications (push_onesignal.js v4 — Final)
- * - Hides raw ID from students for a clean UI
- * - Uses target_channel: "push" + keepalive: true so push always fires even if app closes immediately
- * - Auto opt-in when permission is already granted
+/* Focus Board — Background Push Notifications (push_onesignal.js v6 — Silent Auto-On, No Button UI)
+ * - Removes the visible ON/OFF button bar completely for a clean app UI
+ * - Automatically requests Chrome's one-time native Allow popup & opts in with class tag
+ * - Uses keepalive: true so /push-doubt fires even if app closes immediately
  */
 (function () {
   "use strict";
@@ -13,12 +13,9 @@
   var SW_SCOPE = "/Focus-Board/push/onesignal/";
 
   var sdkLoaded = false;
-  var sdkReady = false;
-  var isOptedIn = false;
-  var lastErr = "";
   var lastPushTs = 0;
-
   var lastSyncedCls = "";
+  var autoPromptTried = false;
 
   function getActiveClass() {
     try {
@@ -44,6 +41,34 @@
   }
   window.fbSyncPushClassTag = syncPushClassTag;
 
+  async function ensureOptedInAndTagged(OneSignal) {
+    try {
+      if (("Notification" in window) && Notification.permission === "granted") {
+        if (OneSignal.User && OneSignal.User.PushSubscription) {
+          if (!OneSignal.User.PushSubscription.optedIn && typeof OneSignal.User.PushSubscription.optIn === "function") {
+            await OneSignal.User.PushSubscription.optIn();
+          }
+        }
+        var cls = getActiveClass();
+        if (OneSignal.User && typeof OneSignal.User.addTag === "function") {
+          await OneSignal.User.addTag("cls", cls);
+          lastSyncedCls = cls;
+        }
+      }
+    } catch (e) {}
+  }
+
+  function tryAutoPrompt(OneSignal) {
+    if (autoPromptTried) return;
+    if (!("Notification" in window) || Notification.permission !== "default") return;
+    autoPromptTried = true;
+    try {
+      OneSignal.Notifications.requestPermission()
+        .then(function () { return ensureOptedInAndTagged(OneSignal); })
+        .catch(function () {});
+    } catch (e) {}
+  }
+
   function loadOneSignalSDK() {
     if (sdkLoaded) return;
     sdkLoaded = true;
@@ -58,34 +83,34 @@
           serviceWorkerParam: { scope: SW_SCOPE },
           notifyButton: { enable: false }
         });
-        sdkReady = true;
-        lastErr = "";
 
         try {
-          isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
           if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.addEventListener) {
             OneSignal.User.PushSubscription.addEventListener("change", function (ev) {
-              isOptedIn = Boolean(ev && ev.current && ev.current.optedIn);
-              updatePushButtons();
+              if (ev && ev.current && ev.current.optedIn) {
+                syncPushClassTag(true);
+              }
             });
           }
         } catch (e) {}
 
-        if (("Notification" in window) && Notification.permission === "granted" && !isOptedIn) {
-          try {
-            if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optIn) {
-              await OneSignal.User.PushSubscription.optIn();
-            }
-            isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
-          } catch (e) {
-            lastErr = (e && e.message) ? e.message : String(e);
-          }
+        // 1) If already allowed, silently opt-in & sync class tag
+        await ensureOptedInAndTagged(OneSignal);
+
+        // 2) If not yet asked, ask once via browser native popup on first touch/click (Chrome requires a gesture on many phones)
+        if (("Notification" in window) && Notification.permission === "default") {
+          var onFirstGesture = function () {
+            document.removeEventListener("click", onFirstGesture, true);
+            document.removeEventListener("touchend", onFirstGesture, true);
+            tryAutoPrompt(OneSignal);
+          };
+          document.addEventListener("click", onFirstGesture, true);
+          document.addEventListener("touchend", onFirstGesture, true);
+
+          // Also try once automatically after splash screen clears (~3s)
+          setTimeout(function () { tryAutoPrompt(OneSignal); }, 3200);
         }
-      } catch (e) {
-        lastErr = (e && e.message) ? e.message : String(e);
-      }
-      syncPushClassTag(true);
-      updatePushButtons();
+      } catch (e) {}
     });
 
     var s = document.createElement("script");
@@ -94,82 +119,7 @@
     document.head.appendChild(s);
   }
 
-  function getStatusText() {
-    if (!("Notification" in window)) return "सपोर्ट नहीं है";
-    if (lastErr) return "⚠️ Error: " + lastErr;
-    if (Notification.permission === "denied") return "ब्लॉक है (Browser Settings से Allow करें)";
-    if (!sdkReady) return "चालू हो रहा है...";
-    if (isOptedIn) return "✓ चालू है (ऐप बंद रहने पर भी आएगा)";
-    return "नीचे बटन दबाकर बंद ऐप Alert चालू करें";
-  }
-
-  function subscribeNow() {
-    lastErr = "";
-    loadOneSignalSDK();
-    window.OneSignalDeferred = window.OneSignalDeferred || [];
-    window.OneSignalDeferred.push(async function (OneSignal) {
-      try {
-        await OneSignal.Notifications.requestPermission();
-        if (OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optIn) {
-          await OneSignal.User.PushSubscription.optIn();
-        }
-        isOptedIn = Boolean(OneSignal.User && OneSignal.User.PushSubscription && OneSignal.User.PushSubscription.optedIn);
-      } catch (e) {
-        lastErr = (e && e.message) ? e.message : String(e);
-      }
-      updatePushButtons();
-    });
-  }
-
-  function updatePushButtons() {
-    document.querySelectorAll("[data-fb-push-btn]").forEach(function (btn) {
-      btn.textContent = isOptedIn ? "📲 Background Push: ON" : "📲 बंद ऐप में भी Alert चालू करें";
-      btn.style.background = isOptedIn ? "#0ea5e9" : "#7c3aed";
-      btn.style.color = "#fff";
-    });
-    document.querySelectorAll("[data-fb-push-status]").forEach(function (el) {
-      el.textContent = getStatusText();
-    });
-  }
-
-  function injectPushButtonInto(containerId, barId) {
-    var box = document.getElementById(containerId);
-    if (!box || document.getElementById(barId)) return;
-
-    var wrap = document.createElement("div");
-    wrap.id = barId;
-    wrap.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px 0;padding:9px 12px;border-radius:12px;background:rgba(124,58,237,0.12);border:1px solid rgba(167,139,250,0.35);";
-
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.setAttribute("data-fb-push-btn", "1");
-    btn.style.cssText = "border:none;border-radius:999px;padding:7px 13px;font-size:12px;font-weight:700;cursor:pointer;";
-    btn.onclick = subscribeNow;
-
-    var status = document.createElement("span");
-    status.setAttribute("data-fb-push-status", "1");
-    status.style.cssText = "font-size:11px;color:#cbd5e1;width:100%;line-height:1.35;";
-
-    wrap.appendChild(btn);
-    wrap.appendChild(status);
-
-    var daBar = box.querySelector(".fb-da-bar");
-    if (daBar && daBar.nextSibling) box.insertBefore(wrap, daBar.nextSibling);
-    else {
-      var h2 = box.querySelector("h2");
-      if (h2 && h2.nextSibling) box.insertBefore(wrap, h2.nextSibling);
-      else box.appendChild(wrap);
-    }
-
-    updatePushButtons();
-  }
-
-  function injectAll() {
-    injectPushButtonInto("doubtScreen", "fbPushDoubtBar");
-    injectPushButtonInto("notifScreen", "fbPushNotifBar");
-    updatePushButtons();
-  }
-
+  // Forward outgoing doubts to Cloudflare Worker /push-doubt
   var origFetch = window.fetch;
   if (typeof origFetch === "function") {
     window.fetch = function (input, init) {
@@ -205,9 +155,17 @@
     };
   }
 
+  // Remove any old cached button bars if present
+  function removeLegacyBars() {
+    ["fbPushDoubtBar", "fbPushNotifBar"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.parentNode) el.parentNode.removeChild(el);
+    });
+  }
+
   function init() {
+    removeLegacyBars();
     loadOneSignalSDK();
-    injectAll();
     setInterval(function () { syncPushClassTag(false); }, 3000);
     window.addEventListener("storage", function (ev) {
       if (ev && ev.key === "studentProfile") syncPushClassTag(true);
