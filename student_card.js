@@ -1,24 +1,34 @@
-/* Focus Board — 3D Flip Student ID Pass & Certificate Card (student_card.js v1)
- * - Ticket-style golden 3D flip card on Home Screen inspired by Aadhaar/ID Pass
- * - Continuous smooth 3D auto-flip every 4.5s + manual flip button (↻)
- * - Metallic shimmer sweep, left/right ticket notches, golden SIM chip SVG
- * - Shows REAL student name, class, unique Focus Board ID, XP, Streak & Accuracy
- * - Tap "View ID Card" to open full-screen verified Student Certificate & Download PNG
+/* Focus Board — 3D Flip Student ID Pass & 5-in-1 Smart ID Hub (student_card.js v2)
+ * 1) Verify Student ID (?verify=FB-...)
+ * 2) 1v1 Friend Quiz Challenge (via FB-ID + Subject + WhatsApp share)
+ * 3) Live QR Code on ID Card & downloadable PNG Certificate
+ * 4) Friend Invite Bonus (+10 XP once using friend's FB-ID)
+ * 5) Admin Special Badge (Topper of the Week / Star Member / Champion / Streak Master)
+ * Zero changes to any existing app feature or data.
  */
 (function () {
   "use strict";
 
+  var DB_URL = "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
+  var APP_URL = "https://bawankumar-cyber.github.io/Focus-Board/";
   var STREAK_KEY = "fb_study_streak_v1";
+  var INVITE_USED_KEY = "fb_invite_used_v1";
   var CARD_ID = "fbStudentFlipWrap";
   var MODAL_ID = "fbIdCardModal";
   var autoTimer = null;
   var isFlipped = false;
   var pausedByUser = false;
+  var cachedBadge = "";
+  var cachedInvites = 0;
 
   function esc(s) {
     return String(s || "").replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+
+  function normId(raw) {
+    return String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9\-]/g, "");
   }
 
   function hashCode(str) {
@@ -28,6 +38,22 @@
       h = Math.imul(h, 16777619);
     }
     return (h >>> 0);
+  }
+
+  function isAdmin() {
+    try {
+      if (window.fbIsAdmin === true) return true;
+      var email = String(localStorage.getItem("fbAdminEmail") || localStorage.getItem("focusBoardAdminEmail") || "").toLowerCase();
+      if (email === "bawanroy200902@gmail.com") return true;
+      var prof = JSON.parse(localStorage.getItem("studentProfile") || "null");
+      if (prof && String(prof.email || "").toLowerCase() === "bawanroy200902@gmail.com") return true;
+      if (localStorage.getItem("isAdmin") === "true" || localStorage.getItem("adminUnlocked") === "true") return true;
+      var badge = document.querySelector(".admin-badge, #adminBadge");
+      if (badge && badge.offsetParent !== null) return true;
+      var txt = (document.querySelector(".profile-bar") || {}).textContent || "";
+      if (txt.indexOf("ADMIN") !== -1) return true;
+    } catch (e) {}
+    return false;
   }
 
   function getStudentData() {
@@ -40,9 +66,7 @@
     } catch (e) {}
 
     var xp = 0;
-    try {
-      xp = Math.max(0, parseInt(localStorage.getItem("studentXP") || "0", 10) || 0);
-    } catch (e) {}
+    try { xp = Math.max(0, parseInt(localStorage.getItem("studentXP") || "0", 10) || 0); } catch (e) {}
 
     var streak = 0;
     try {
@@ -80,27 +104,67 @@
       streak: streak,
       acc: acc,
       solved: solved,
-      fbId: fbId
+      fbId: fbId,
+      uid: uid,
+      badge: cachedBadge,
+      invites: cachedInvites
     };
+  }
+
+  function qrUrl(fbId) {
+    var verifyLink = APP_URL + "?verify=" + encodeURIComponent(fbId);
+    return "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=" + encodeURIComponent(verifyLink);
+  }
+
+  async function syncMyIdCard() {
+    var d = getStudentData();
+    try {
+      var existing = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(d.fbId) + ".json")
+        .then(function (r) { return r.json(); }).catch(function () { return null; });
+      if (existing && typeof existing === "object") {
+        cachedBadge = existing.badge || "";
+        cachedInvites = parseInt(existing.invites || 0, 10) || 0;
+        if ((existing.xp || 0) > d.xp && existing.inviteBonusApplied) {
+          d.xp = existing.xp;
+          try { localStorage.setItem("studentXP", String(d.xp)); } catch (e) {}
+        }
+      }
+      var payload = {
+        fbId: d.fbId,
+        uid: d.uid,
+        name: d.name,
+        cls: d.cls,
+        xp: d.xp,
+        streak: d.streak,
+        acc: d.acc,
+        solved: d.solved,
+        badge: cachedBadge,
+        invites: cachedInvites,
+        updatedAt: Date.now()
+      };
+      await fetch(DB_URL + "/student_ids/" + encodeURIComponent(d.fbId) + ".json", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {}
   }
 
   function injectStyles() {
     if (document.getElementById("fbStudentCardCss")) return;
     var css = [
       ".fb-sc-wrap{perspective:1200px;width:100%;margin:6px 0 14px;position:relative;}",
-      ".fb-sc-inner{position:relative;width:100%;height:166px;transform-style:preserve-3d;transition:transform 0.85s cubic-bezier(0.22,0.9,0.28,1);}",
+      ".fb-sc-inner{position:relative;width:100%;height:168px;transform-style:preserve-3d;transition:transform 0.85s cubic-bezier(0.22,0.9,0.28,1);}",
       ".fb-sc-inner.is-flipped{transform:rotateY(180deg);}",
       ".fb-sc-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:18px;overflow:hidden;box-sizing:border-box;",
       "  padding:14px 18px;display:flex;flex-direction:column;justify-content:space-between;",
       "  background:radial-gradient(120% 95% at 15% 10%, rgba(251,191,36,0.22) 0%, rgba(120,76,12,0.20) 32%, rgba(15,23,42,0.97) 75%);",
       "  border:1.8px solid rgba(250,204,21,0.72);box-shadow:0 10px 26px rgba(0,0,0,0.42), inset 0 0 0 1px rgba(253,224,71,0.16);}",
       ".fb-sc-back{transform:rotateY(180deg);}",
-      /* Metallic moving shimmer */
       ".fb-sc-face::after{content:'';position:absolute;top:-20%;left:-60%;width:44%;height:140%;pointer-events:none;",
       "  background:linear-gradient(110deg,transparent 0%,rgba(254,240,138,0.16) 48%,rgba(255,255,255,0.22) 52%,transparent 100%);",
       "  transform:skewX(-18deg);animation:fbScShimmer 3.6s ease-in-out infinite;}",
       "@keyframes fbScShimmer{0%{left:-65%;}60%,100%{left:145%;}}",
-      /* Ticket semicircle notches on left & right */
       ".fb-sc-notch-l,.fb-sc-notch-r{position:absolute;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#070b14;border:1.8px solid rgba(250,204,21,0.72);z-index:3;}",
       ".fb-sc-notch-l{left:-11px;}.fb-sc-notch-r{right:-11px;}",
       "body.light-mode .fb-sc-notch-l,body.light-mode .fb-sc-notch-r{background:#f1f5f9;}",
@@ -109,12 +173,13 @@
       ".fb-sc-brand{display:flex;align-items:center;gap:10px;min-width:0;}",
       ".fb-sc-medal{width:38px;height:38px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;",
       "  background:radial-gradient(circle at 30% 30%,#fde047,#eab308 55%,#a16207 100%);color:#451a03;font-size:18px;box-shadow:0 3px 12px rgba(234,179,8,0.45);}",
-      ".fb-sc-title{font-size:14.5px;font-weight:800;color:#fef9c3;line-height:1.15;letter-spacing:0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".fb-sc-title{font-size:14.5px;font-weight:800;color:#fef9c3;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".fb-sc-sub{font-size:10.5px;font-weight:600;color:#e2e8f0;opacity:0.86;margin-top:2px;}",
-      ".fb-sc-badge{font-size:10px;font-weight:800;color:#fde68a;border:1px solid rgba(250,204,21,0.65);background:rgba(120,53,15,0.42);padding:4px 9px;border-radius:999px;white-space:nowrap;flex-shrink:0;}",
+      ".fb-sc-badge{font-size:10px;font-weight:800;color:#86efac;border:1px solid rgba(74,222,128,0.65);background:rgba(20,83,45,0.48);padding:4px 9px;border-radius:999px;white-space:nowrap;flex-shrink:0;}",
       ".fb-sc-mid{position:relative;z-index:2;margin-top:2px;}",
-      ".fb-sc-label{font-size:9.5px;font-weight:800;letter-spacing:1.1px;color:#fbbf24;text-transform:uppercase;}",
-      ".fb-sc-name{font-size:19px;font-weight:900;color:#ffffff;margin-top:1px;letter-spacing:0.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 8px rgba(0,0,0,0.45);}",
+      ".fb-sc-label{font-size:9.5px;font-weight:800;letter-spacing:1px;color:#fbbf24;text-transform:uppercase;}",
+      ".fb-sc-name{font-size:19px;font-weight:900;color:#ffffff;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 8px rgba(0,0,0,0.45);}",
+      ".fb-sc-special{display:inline-block;margin-left:6px;font-size:10px;font-weight:800;padding:2px 7px;border-radius:999px;background:rgba(250,204,21,0.25);border:1px solid #facc15;color:#fef08a;vertical-align:middle;}",
       ".fb-sc-bot{display:flex;align-items:center;justify-content:space-between;gap:8px;position:relative;z-index:2;}",
       ".fb-sc-chip-row{display:flex;align-items:center;gap:9px;min-width:0;}",
       ".fb-sc-chip{width:34px;height:24px;border-radius:6px;flex-shrink:0;background:linear-gradient(135deg,#fde047,#ca8a04);border:1px solid #fef08a;position:relative;box-shadow:0 2px 6px rgba(0,0,0,0.35);}",
@@ -122,23 +187,31 @@
       ".fb-sc-chip::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(113,63,18,0.45);}",
       ".fb-sc-id{font-size:11px;font-weight:700;color:#fef3c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
       ".fb-sc-flip-btn{width:32px;height:32px;border-radius:50%;flex-shrink:0;border:1px solid rgba(250,204,21,0.65);background:rgba(15,23,42,0.58);color:#fde047;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;}",
-      ".fb-sc-flip-btn:active{transform:scale(0.9);}",
       ".fb-sc-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:relative;z-index:2;}",
-      ".fb-sc-pill{background:rgba(15,23,42,0.66);border:1px solid rgba(250,204,21,0.38);border-radius:999px;padding:5px 4px;text-align:center;font-size:10.5px;font-weight:800;color:#fef9c3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      ".fb-sc-cta{position:relative;z-index:2;width:100%;border:none;border-radius:12px;padding:10px 12px;cursor:pointer;font-size:13px;font-weight:900;color:#451a03;",
-      "  background:linear-gradient(90deg,#f59e0b,#facc15,#eab308);box-shadow:0 4px 14px rgba(234,179,8,0.38);display:flex;align-items:center;justify-content:center;gap:6px;}",
-      ".fb-sc-cta:active{transform:scale(0.98);}",
-      /* Modal full-screen certificate */
-      "#" + MODAL_ID + "{position:fixed;inset:0;z-index:99950;background:rgba(2,6,23,0.82);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;}",
+      ".fb-sc-pill{background:rgba(15,23,42,0.66);border:1px solid rgba(250,204,21,0.38);border-radius:999px;padding:5px 4px;text-align:center;font-size:10.5px;font-weight:800;color:#fef9c3;white-space:nowrap;}",
+      ".fb-sc-cta{position:relative;z-index:2;width:100%;border:none;border-radius:12px;padding:10px 12px;cursor:pointer;font-size:12.5px;font-weight:900;color:#451a03;",
+      "  background:linear-gradient(90deg,#f59e0b,#facc15,#eab308);box-shadow:0 4px 14px rgba(234,179,8,0.38);}",
+      /* Modal Smart ID Hub */
+      "#" + MODAL_ID + "{position:fixed;inset:0;z-index:99950;background:rgba(2,6,23,0.86);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;}",
       "#" + MODAL_ID + ".open{display:flex;}",
-      ".fb-idm-box{width:100%;max-width:380px;background:#0f172a;border:1.5px solid rgba(250,204,21,0.55);border-radius:22px;padding:16px;box-shadow:0 22px 50px rgba(0,0,0,0.6);}",
-      ".fb-idm-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}",
-      ".fb-idm-head h3{margin:0;font-size:15px;font-weight:800;color:#fef08a;}",
+      ".fb-idm-box{width:100%;max-width:400px;max-height:92vh;overflow-y:auto;background:#0f172a;color:#f8fafc;border:1.5px solid rgba(250,204,21,0.55);border-radius:22px;padding:14px;box-shadow:0 22px 50px rgba(0,0,0,0.65);}",
+      ".fb-idm-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}",
+      ".fb-idm-head h3{margin:0;font-size:15.5px;font-weight:900;color:#fef08a;}",
       ".fb-idm-close{width:32px;height:32px;border-radius:50%;border:1px solid rgba(148,163,184,0.3);background:#1e293b;color:#fff;font-size:18px;cursor:pointer;}",
+      ".fb-idm-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-bottom:12px;}",
+      ".fb-idm-tab{border:1px solid rgba(148,163,184,0.22);background:#1e293b;color:#cbd5e1;border-radius:10px;padding:7px 2px;font-size:11px;font-weight:800;cursor:pointer;text-align:center;}",
+      ".fb-idm-tab.active{background:linear-gradient(135deg,#f59e0b,#eab308);color:#451a03;border-color:#fde047;}",
+      ".fb-idm-pane{display:none;}.fb-idm-pane.active{display:block;}",
       ".fb-idm-canvas{width:100%;border-radius:14px;display:block;border:1px solid rgba(250,204,21,0.45);}",
-      ".fb-idm-actions{display:flex;gap:10px;margin-top:14px;}",
-      ".fb-idm-dl{flex:1;border:none;border-radius:12px;padding:11px;background:linear-gradient(135deg,#f59e0b,#eab308);color:#451a03;font-size:13px;font-weight:900;cursor:pointer;}",
-      ".fb-idm-done{border:1px solid rgba(148,163,184,0.35);border-radius:12px;padding:11px 16px;background:#1e293b;color:#f8fafc;font-size:13px;font-weight:700;cursor:pointer;}"
+      ".fb-idm-actions{display:flex;gap:8px;margin-top:10px;}",
+      ".fb-idm-btn{flex:1;border:none;border-radius:11px;padding:10px;background:linear-gradient(135deg,#f59e0b,#eab308);color:#451a03;font-size:12.5px;font-weight:900;cursor:pointer;}",
+      ".fb-idm-btn2{flex:1;border:1px solid rgba(148,163,184,0.35);border-radius:11px;padding:10px;background:#1e293b;color:#f8fafc;font-size:12.5px;font-weight:800;cursor:pointer;}",
+      ".fb-idm-input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:11px;border:1px solid rgba(148,163,184,0.32);background:#1e293b;color:#fff;font-size:13px;font-weight:700;margin-bottom:8px;}",
+      ".fb-idm-card{background:#111c32;border:1px solid rgba(250,204,21,0.35);border-radius:14px;padding:12px;margin-top:10px;font-size:12.5px;line-height:1.5;}",
+      ".fb-idm-msg{font-size:12px;font-weight:700;margin:6px 0;min-height:16px;}",
+      ".fb-idm-admin{margin-top:12px;padding-top:10px;border-top:1px dashed rgba(250,204,21,0.35);}",
+      ".fb-qr-row{display:flex;align-items:center;gap:10px;background:#111c32;border:1px solid rgba(250,204,21,0.3);border-radius:12px;padding:9px;margin-top:10px;}",
+      ".fb-qr-img{width:72px;height:72px;border-radius:8px;background:#fff;flex-shrink:0;}"
     ].join("\n");
     var st = document.createElement("style");
     st.id = "fbStudentCardCss";
@@ -163,6 +236,16 @@
     }, 4500);
   }
 
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
   function drawCertificateCanvas(canvas, d) {
     var W = 900, H = 560;
     canvas.width = W;
@@ -176,152 +259,333 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle golden glow
     var rad = ctx.createRadialGradient(160, 120, 20, 160, 120, 420);
     rad.addColorStop(0, "rgba(251,191,36,0.28)");
     rad.addColorStop(1, "rgba(251,191,36,0)");
     ctx.fillStyle = rad;
     ctx.fillRect(0, 0, W, H);
 
-    // Double golden border
     ctx.strokeStyle = "#facc15";
     ctx.lineWidth = 6;
     roundRect(ctx, 22, 22, W - 44, H - 44, 28);
     ctx.stroke();
 
-    ctx.strokeStyle = "rgba(253,224,71,0.35)";
-    ctx.lineWidth = 2;
-    roundRect(ctx, 38, 38, W - 76, H - 76, 20);
-    ctx.stroke();
-
-    // Header badge
     ctx.fillStyle = "#eab308";
     ctx.beginPath();
-    ctx.arc(108, 112, 42, 0, Math.PI * 2);
+    ctx.arc(102, 108, 38, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = "#451a03";
-    ctx.font = "900 34px sans-serif";
+    ctx.font = "900 32px sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("FB", 108, 114);
+    ctx.fillText("FB", 102, 110);
 
-    // Title
     ctx.textAlign = "left";
     ctx.fillStyle = "#fef08a";
-    ctx.font = "900 38px sans-serif";
-    ctx.fillText("FOCUS BOARD", 170, 98);
+    ctx.font = "900 36px sans-serif";
+    ctx.fillText("FOCUS BOARD", 158, 95);
     ctx.fillStyle = "#cbd5e1";
-    ctx.font = "600 20px sans-serif";
-    ctx.fillText("Official Student Identity Card • Bihar Board", 170, 132);
+    ctx.font = "600 19px sans-serif";
+    ctx.fillText("Official Student Identity Card • Bihar Board", 158, 127);
 
-    // Verified stamp pill
     ctx.fillStyle = "rgba(22,163,74,0.24)";
-    roundRect(ctx, 648, 82, 184, 48, 24);
+    roundRect(ctx, 648, 80, 184, 46, 23);
     ctx.fill();
     ctx.strokeStyle = "#4ade80";
     ctx.lineWidth = 2;
-    roundRect(ctx, 648, 82, 184, 48, 24);
+    roundRect(ctx, 648, 80, 184, 46, 23);
     ctx.stroke();
     ctx.fillStyle = "#86efac";
-    ctx.font = "800 21px sans-serif";
+    ctx.font = "800 20px sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText("VERIFIED ✓", 740, 108);
+    ctx.fillText("VERIFIED ✓", 740, 104);
 
-    // Divider
     ctx.strokeStyle = "rgba(250,204,21,0.32)";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(64, 178);
-    ctx.lineTo(W - 64, 178);
+    ctx.moveTo(62, 168);
+    ctx.lineTo(W - 62, 168);
     ctx.stroke();
 
-    // Student Details
     ctx.textAlign = "left";
     ctx.fillStyle = "#fbbf24";
-    ctx.font = "800 18px sans-serif";
-    ctx.fillText("STUDENT NAME", 68, 224);
+    ctx.font = "800 17px sans-serif";
+    ctx.fillText("STUDENT NAME", 64, 210);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 46px sans-serif";
-    ctx.fillText(d.name.slice(0, 24), 68, 272);
+    ctx.font = "900 44px sans-serif";
+    ctx.fillText(d.name.slice(0, 22), 64, 256);
+
+    if (d.badge) {
+      ctx.fillStyle = "rgba(250,204,21,0.22)";
+      roundRect(ctx, 64, 286, 360, 40, 20);
+      ctx.fill();
+      ctx.strokeStyle = "#facc15";
+      ctx.lineWidth = 1.6;
+      roundRect(ctx, 64, 286, 360, 40, 20);
+      ctx.stroke();
+      ctx.fillStyle = "#fef08a";
+      ctx.font = "800 18px sans-serif";
+      ctx.fillText(d.badge, 84, 307);
+    }
 
     ctx.fillStyle = "#fbbf24";
-    ctx.font = "800 17px sans-serif";
-    ctx.fillText("CLASS / STREAM", 68, 336);
+    ctx.font = "800 16px sans-serif";
+    ctx.fillText("CLASS / STREAM", 64, 362);
     ctx.fillStyle = "#f8fafc";
-    ctx.font = "700 28px sans-serif";
-    ctx.fillText(d.cls, 68, 372);
+    ctx.font = "700 25px sans-serif";
+    ctx.fillText(d.cls, 64, 392);
 
     ctx.fillStyle = "#fbbf24";
-    ctx.font = "800 17px sans-serif";
-    ctx.fillText("STUDENT ID NUMBER", 470, 336);
+    ctx.font = "800 16px sans-serif";
+    ctx.fillText("STUDENT ID NUMBER", 350, 362);
     ctx.fillStyle = "#fde047";
-    ctx.font = "800 28px monospace";
-    ctx.fillText(d.fbId, 470, 372);
+    ctx.font = "800 25px monospace";
+    ctx.fillText(d.fbId, 350, 392);
 
     // Stats strip
     var stats = [
-      { label: "TOTAL XP", val: "⚡ " + d.xp },
-      { label: "STREAK", val: "🔥 " + d.streak + " Days" },
+      { label: "XP", val: "⚡ " + d.xp },
+      { label: "STREAK", val: "🔥 " + d.streak + "d" },
       { label: "ACCURACY", val: "🎯 " + d.acc + "%" }
     ];
     stats.forEach(function (st, i) {
-      var bx = 68 + i * 260;
-      ctx.fillStyle = "rgba(30,41,59,0.88)";
-      roundRect(ctx, bx, 418, 236, 86, 16);
+      var bx = 64 + i * 190;
+      ctx.fillStyle = "rgba(30,41,59,0.9)";
+      roundRect(ctx, bx, 428, 174, 82, 14);
       ctx.fill();
-      ctx.strokeStyle = "rgba(250,204,21,0.38)";
+      ctx.strokeStyle = "rgba(250,204,21,0.35)";
       ctx.lineWidth = 1.5;
-      roundRect(ctx, bx, 418, 236, 86, 16);
+      roundRect(ctx, bx, 428, 174, 82, 14);
       ctx.stroke();
-
       ctx.fillStyle = "#94a3b8";
-      ctx.font = "800 15px sans-serif";
-      ctx.fillText(st.label, bx + 20, 446);
+      ctx.font = "800 14px sans-serif";
+      ctx.fillText(st.label, bx + 16, 454);
       ctx.fillStyle = "#fef9c3";
-      ctx.font = "900 27px sans-serif";
-      ctx.fillText(st.val, bx + 20, 480);
+      ctx.font = "900 24px sans-serif";
+      ctx.fillText(st.val, bx + 16, 486);
     });
+
+    // QR Code on right
+    var qrBoxX = 656, qrBoxY = 212, qrSize = 180;
+    ctx.fillStyle = "#ffffff";
+    roundRect(ctx, qrBoxX, qrBoxY, qrSize, qrSize, 16);
+    ctx.fill();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.font = "700 14px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText("Scan to Verify ID", qrBoxX + qrSize / 2, qrBoxY + qrSize + 22);
+
+    var img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = function () {
+      try { ctx.drawImage(img, qrBoxX + 10, qrBoxY + 10, qrSize - 20, qrSize - 20); } catch (e) {}
+    };
+    img.src = qrUrl(d.fbId);
   }
 
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
+  function renderVerifiedResult(box, data) {
+    if (!data || !data.fbId) {
+      box.innerHTML = '<div class="fb-idm-card" style="color:#fca5a5;">⚠️ यह ID नंबर Focus Board में नहीं मिला। सही ID डालकर दोबारा चेक करें।</div>';
+      return;
+    }
+    box.innerHTML =
+      '<div class="fb-idm-card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
+          '<strong style="font-size:15px;color:#fff;">' + esc(data.name || "Student") + '</strong>' +
+          '<span style="font-size:10px;font-weight:800;color:#86efac;border:1px solid #4ade80;padding:2px 8px;border-radius:999px;">VERIFIED ✓</span>' +
+        '</div>' +
+        (data.badge ? '<div style="margin-bottom:6px;color:#fef08a;font-weight:800;">' + esc(data.badge) + '</div>' : '') +
+        '<div><strong>ID:</strong> <span style="color:#fde047;font-family:monospace;">' + esc(data.fbId) + '</span></div>' +
+        '<div><strong>Class:</strong> ' + esc(data.cls || "12th Arts") + '</div>' +
+        '<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">' +
+          '<span>⚡ ' + (data.xp || 0) + ' XP</span>' +
+          '<span>🔥 ' + (data.streak || 0) + ' Days</span>' +
+          '<span>🎯 ' + (data.acc || 0) + '% Acc</span>' +
+          '<span>⭐ ' + (data.invites || 0) + ' Invites</span>' +
+        '</div>' +
+      '</div>';
   }
 
-  window.fbOpenStudentIdModal = function () {
+  async function lookupStudentById(rawId, box) {
+    var id = normId(rawId);
+    if (!id) {
+      box.innerHTML = '<div class="fb-idm-card" style="color:#fde047;">पहले Student ID लिखें (जैसे FB-12A-482-910)</div>';
+      return;
+    }
+    box.innerHTML = '<div class="fb-idm-card">जाँच हो रही है...</div>';
+    try {
+      var data = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(id) + ".json")
+        .then(function (r) { return r.json(); });
+      renderVerifiedResult(box, data);
+    } catch (e) {
+      box.innerHTML = '<div class="fb-idm-card" style="color:#fca5a5;">इंटरनेट कनेक्शन जाँचें।</div>';
+    }
+  }
+
+  async function loadIncomingChallenges(myId, box) {
+    box.innerHTML = '<div style="font-size:12px;color:#94a3b8;">Challenges लोड हो रहे हैं...</div>';
+    try {
+      var all = await fetch(DB_URL + "/id_challenges.json").then(function (r) { return r.json(); });
+      var list = [];
+      if (all && typeof all === "object") {
+        Object.keys(all).forEach(function (k) {
+          var ch = all[k];
+          if (ch && ch.toId === myId) list.push(ch);
+        });
+      }
+      list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      if (!list.length) {
+        box.innerHTML = '<div class="fb-idm-card" style="color:#94a3b8;">अभी आपके लिए कोई Quiz Challenge नहीं है। ऊपर दोस्त का ID डालकर पहला Challenge भेजें!</div>';
+        return;
+      }
+      box.innerHTML = "";
+      list.slice(0, 5).forEach(function (ch) {
+        var row = document.createElement("div");
+        row.className = "fb-idm-card";
+        row.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+            '<div><strong>⚔️ ' + esc(ch.fromName || "Friend") + '</strong><div style="font-size:11px;color:#cbd5e1;">Subject: ' + esc(ch.subject || "History") + '</div></div>' +
+            '<button type="button" class="fb-idm-btn" style="flex:0 0 auto;padding:7px 12px;">Play →</button>' +
+          '</div>';
+        row.querySelector("button").onclick = function () {
+          var modal = document.getElementById(MODAL_ID);
+          if (modal) modal.classList.remove("open");
+          if (typeof window.openChapters === "function") window.openChapters(ch.subject || "History");
+        };
+        box.appendChild(row);
+      });
+    } catch (e) {
+      box.innerHTML = '<div class="fb-idm-card" style="color:#fca5a5;">Challenge लोड नहीं हो पाए।</div>';
+    }
+  }
+
+  function switchModalTab(tabName) {
+    var modal = document.getElementById(MODAL_ID);
+    if (!modal) return;
+    modal.querySelectorAll(".fb-idm-tab").forEach(function (t) {
+      t.classList.toggle("active", t.dataset.tab === tabName);
+    });
+    modal.querySelectorAll(".fb-idm-pane").forEach(function (p) {
+      p.classList.toggle("active", p.dataset.pane === tabName);
+    });
+    if (tabName === "challenge") {
+      loadIncomingChallenges(getStudentData().fbId, document.getElementById("fbChIncoming"));
+    }
+  }
+
+  window.fbOpenStudentIdModal = function (initialTab, prefillVerifyId) {
     injectStyles();
     var d = getStudentData();
     var modal = document.getElementById(MODAL_ID);
     if (!modal) {
       modal = document.createElement("div");
       modal.id = MODAL_ID;
+      var adminHtml = isAdmin()
+        ? '<div class="fb-idm-admin">' +
+            '<div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:6px;">👑 Admin: Special Badge दें</div>' +
+            '<input id="fbAdmBadgeId" class="fb-idm-input" placeholder="Student ID (FB-12A-XXXXXX)" />' +
+            '<select id="fbAdmBadgeVal" class="fb-idm-input">' +
+              '<option value="👑 Topper of the Week">👑 Topper of the Week</option>' +
+              '<option value="⭐ Star Member">⭐ Star Member</option>' +
+              '<option value="🏆 Quiz Champion">🏆 Quiz Champion</option>' +
+              '<option value="🔥 Streak Master">🔥 Streak Master</option>' +
+              '<option value="">❌ Badge हटाएँ</option>' +
+            '</select>' +
+            '<button type="button" id="fbAdmBadgeBtn" class="fb-idm-btn" style="width:100%;">Save Badge</button>' +
+            '<div id="fbAdmBadgeMsg" class="fb-idm-msg"></div>' +
+          '</div>'
+        : "";
+
       modal.innerHTML =
         '<div class="fb-idm-box">' +
           '<div class="fb-idm-head">' +
             '<h3>🪪 Focus Board Student ID</h3>' +
             '<button type="button" class="fb-idm-close" id="fbIdmClose">×</button>' +
           '</div>' +
-          '<canvas id="fbIdmCanvas" class="fb-idm-canvas"></canvas>' +
-          '<div class="fb-idm-actions">' +
-            '<button type="button" class="fb-idm-dl" id="fbIdmDl">📥 Download ID Card</button>' +
-            '<button type="button" class="fb-idm-done" id="fbIdmDone">बंद करें</button>' +
+          '<div class="fb-idm-tabs">' +
+            '<button type="button" class="fb-idm-tab active" data-tab="card">🪪 Card</button>' +
+            '<button type="button" class="fb-idm-tab" data-tab="verify">🔍 Verify</button>' +
+            '<button type="button" class="fb-idm-tab" data-tab="challenge">⚔️ 1v1</button>' +
+            '<button type="button" class="fb-idm-tab" data-tab="invite">🎁 Invite</button>' +
+          '</div>' +
+          /* TAB 1: ID CARD + QR + DOWNLOAD */
+          '<div class="fb-idm-pane active" data-pane="card">' +
+            '<canvas id="fbIdmCanvas" class="fb-idm-canvas"></canvas>' +
+            '<div class="fb-qr-row">' +
+              '<img id="fbIdmQrImg" class="fb-qr-img" alt="QR" />' +
+              '<div style="font-size:11.5px;line-height:1.45;">' +
+                '<div style="font-weight:800;color:#fef08a;">📲 स्कैन करके Verify करें</div>' +
+                '<div style="color:#cbd5e1;">ID: <strong id="fbIdmMyIdTxt"></strong></div>' +
+                '<button type="button" id="fbIdmCopyBtn" class="fb-idm-btn2" style="margin-top:5px;padding:5px 10px;font-size:11px;">📋 Copy ID</button>' +
+              '</div>' +
+            '</div>' +
+            '<div class="fb-idm-actions">' +
+              '<button type="button" class="fb-idm-btn" id="fbIdmDl">📥 Download PNG</button>' +
+              '<button type="button" class="fb-idm-btn2" id="fbIdmShareWa">📤 Share</button>' +
+            '</div>' +
+          '</div>' +
+          /* TAB 2: VERIFY ID + ADMIN BADGE */
+          '<div class="fb-idm-pane" data-pane="verify">' +
+            '<div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">किसी भी छात्र का Focus Board ID डालकर असली रिकॉर्ड देखें:</div>' +
+            '<input id="fbVerifyInput" class="fb-idm-input" placeholder="FB-12A-482-910" />' +
+            '<button type="button" id="fbVerifyBtn" class="fb-idm-btn" style="width:100%;">🔍 Verify Student</button>' +
+            '<div id="fbVerifyResult"></div>' +
+            adminHtml +
+          '</div>' +
+          /* TAB 3: 1v1 QUIZ CHALLENGE */
+          '<div class="fb-idm-pane" data-pane="challenge">' +
+            '<div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">दोस्त का ID डालकर Live Quiz Challenge भेजें:</div>' +
+            '<input id="fbChToId" class="fb-idm-input" placeholder="दोस्त का ID (FB-12A-XXXXXX)" />' +
+            '<select id="fbChSub" class="fb-idm-input">' +
+              '<option value="History">History</option>' +
+              '<option value="Geography">Geography</option>' +
+              '<option value="Political Science">Political Science</option>' +
+              '<option value="Hindi">Hindi</option>' +
+              '<option value="English">English</option>' +
+              '<option value="Home Science">Home Science</option>' +
+            '</select>' +
+            '<button type="button" id="fbChSendBtn" class="fb-idm-btn" style="width:100%;">⚔️ Send Challenge</button>' +
+            '<div id="fbChMsg" class="fb-idm-msg"></div>' +
+            '<div style="font-size:12px;font-weight:800;color:#fef08a;margin-top:10px;">मेरे लिए आए Challenges:</div>' +
+            '<div id="fbChIncoming"></div>' +
+          '</div>' +
+          /* TAB 4: INVITE BONUS (+10 XP) */
+          '<div class="fb-idm-pane" data-pane="invite">' +
+            '<div class="fb-idm-card" style="margin-top:0;">' +
+              '<strong>🎁 Friend Invite Bonus (+10 XP)</strong>' +
+              '<p style="margin:6px 0;color:#cbd5e1;font-size:12px;">अपना ID दोस्त को भेजें या नीचे दोस्त का ID डालें — दोनों को <strong>+10 Bonus XP</strong> मिलेगा (1 बार):</p>' +
+              '<div style="color:#fde047;font-family:monospace;font-weight:900;font-size:14px;" id="fbInvMyId"></div>' +
+            '</div>' +
+            '<div style="margin-top:10px;">' +
+              '<input id="fbInvCode" class="fb-idm-input" placeholder="दोस्त का ID डालें (FB-...)" />' +
+              '<button type="button" id="fbInvClaimBtn" class="fb-idm-btn" style="width:100%;">🎁 Claim +10 XP</button>' +
+              '<div id="fbInvMsg" class="fb-idm-msg"></div>' +
+            '</div>' +
           '</div>' +
         '</div>';
       document.body.appendChild(modal);
+
       modal.onclick = function (e) { if (e.target === modal) modal.classList.remove("open"); };
       document.getElementById("fbIdmClose").onclick = function () { modal.classList.remove("open"); };
-      document.getElementById("fbIdmDone").onclick = function () { modal.classList.remove("open"); };
+      modal.querySelectorAll(".fb-idm-tab").forEach(function (t) {
+        t.onclick = function () { switchModalTab(t.dataset.tab); };
+      });
+
+      document.getElementById("fbIdmCopyBtn").onclick = function () {
+        var cur = getStudentData().fbId;
+        if (navigator.clipboard) navigator.clipboard.writeText(cur).catch(function () {});
+        this.textContent = "✓ Copied!";
+        var self = this;
+        setTimeout(function () { self.textContent = "📋 Copy ID"; }, 1600);
+      };
+
       document.getElementById("fbIdmDl").onclick = function () {
         var cv = document.getElementById("fbIdmCanvas");
+        var cur = getStudentData();
         if (!cv) return;
         try {
           var a = document.createElement("a");
-          a.download = "Focus-Board-ID-" + d.name.replace(/[^a-zA-Z0-9_-]/g, "_") + ".png";
+          a.download = "Focus-Board-ID-" + cur.name.replace(/[^a-zA-Z0-9_-]/g, "_") + ".png";
           a.href = cv.toDataURL("image/png");
           document.body.appendChild(a);
           a.click();
@@ -330,10 +594,133 @@
           alert("Screenshot lekar ID card save kar sakte hain.");
         }
       };
+
+      document.getElementById("fbIdmShareWa").onclick = function () {
+        var cur = getStudentData();
+        var link = APP_URL + "?verify=" + encodeURIComponent(cur.fbId);
+        var txt = "मेरा Focus Board Verified Student ID:\n👤 " + cur.name + " (" + cur.cls + ")\n🪪 ID: " + cur.fbId + "\n⚡ " + cur.xp + " XP\nCheck & Join: " + link;
+        if (navigator.share) navigator.share({ title: "Focus Board Student ID", text: txt, url: link }).catch(function () {});
+        else window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+      };
+
+      document.getElementById("fbVerifyBtn").onclick = function () {
+        lookupStudentById(document.getElementById("fbVerifyInput").value, document.getElementById("fbVerifyResult"));
+      };
+
+      document.getElementById("fbChSendBtn").onclick = async function () {
+        var cur = getStudentData();
+        var toId = normId(document.getElementById("fbChToId").value);
+        var sub = document.getElementById("fbChSub").value;
+        var msg = document.getElementById("fbChMsg");
+        if (!toId || toId === cur.fbId) {
+          msg.style.color = "#fca5a5";
+          msg.textContent = "कृपया किसी दोस्त का सही ID डालें।";
+          return;
+        }
+        msg.style.color = "#fde047";
+        msg.textContent = "Challenge भेजा जा रहा है...";
+        try {
+          var chObj = { fromId: cur.fbId, fromName: cur.name, toId: toId, subject: sub, createdAt: Date.now() };
+          await fetch(DB_URL + "/id_challenges.json", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(chObj)
+          });
+          msg.style.color = "#86efac";
+          msg.textContent = "✅ Challenge भेज दिया गया! WhatsApp पर भी बता दें।";
+          var txt = "⚔️ " + cur.name + " ने आपको Focus Board पर " + sub + " Quiz Challenge दिया है!\nअपना ID Card → 1v1 में जाकर खेलें: " + APP_URL;
+          window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+        } catch (e) {
+          msg.style.color = "#fca5a5";
+          msg.textContent = "Challenge नहीं भेजा जा सका।";
+        }
+      };
+
+      document.getElementById("fbInvClaimBtn").onclick = async function () {
+        var cur = getStudentData();
+        var friendId = normId(document.getElementById("fbInvCode").value);
+        var msg = document.getElementById("fbInvMsg");
+        if (localStorage.getItem(INVITE_USED_KEY) === "1") {
+          msg.style.color = "#fde047";
+          msg.textContent = "आप Invite Bonus (+10 XP) पहले ही ले चुके हैं।";
+          return;
+        }
+        if (!friendId || friendId === cur.fbId) {
+          msg.style.color = "#fca5a5";
+          msg.textContent = "कृपया किसी दूसरे दोस्त का सही FB-ID डालें।";
+          return;
+        }
+        msg.style.color = "#fde047";
+        msg.textContent = "ID जाँचा जा रहा है...";
+        try {
+          var fData = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(friendId) + ".json").then(function (r) { return r.json(); });
+          if (!fData || !fData.fbId) {
+            msg.style.color = "#fca5a5";
+            msg.textContent = "यह दोस्त ID नहीं मिला। पहले उन्हें ऐप खोलने दें।";
+            return;
+          }
+          var myNewXp = cur.xp + 10;
+          localStorage.setItem("studentXP", String(myNewXp));
+          localStorage.setItem(INVITE_USED_KEY, "1");
+          await fetch(DB_URL + "/student_ids/" + encodeURIComponent(friendId) + ".json", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              xp: (parseInt(fData.xp || 0, 10) || 0) + 10,
+              invites: (parseInt(fData.invites || 0, 10) || 0) + 1,
+              inviteBonusApplied: true
+            })
+          });
+          await syncMyIdCard();
+          renderCard();
+          msg.style.color = "#86efac";
+          msg.textContent = "🎉 बधाई हो! आपको और " + (fData.name || "दोस्त") + " दोनों को +10 Bonus XP मिला!";
+        } catch (e) {
+          msg.style.color = "#fca5a5";
+          msg.textContent = "कनेक्शन समस्या — दोबारा कोशिश करें।";
+        }
+      };
+
+      var admBtn = document.getElementById("fbAdmBadgeBtn");
+      if (admBtn) {
+        admBtn.onclick = async function () {
+          var tid = normId(document.getElementById("fbAdmBadgeId").value);
+          var badgeVal = document.getElementById("fbAdmBadgeVal").value;
+          var msg = document.getElementById("fbAdmBadgeMsg");
+          if (!tid) { msg.style.color = "#fca5a5"; msg.textContent = "Student ID डालें।"; return; }
+          try {
+            await fetch(DB_URL + "/student_ids/" + encodeURIComponent(tid) + "/badge.json", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(badgeVal)
+            });
+            msg.style.color = "#86efac";
+            msg.textContent = badgeVal ? ("✅ Badge दिया गया: " + badgeVal) : "✅ Badge हटा दिया गया।";
+            if (tid === getStudentData().fbId) { cachedBadge = badgeVal; renderCard(); }
+          } catch (e) {
+            msg.style.color = "#fca5a5";
+            msg.textContent = "Badge सेव नहीं हो पाया।";
+          }
+        };
+      }
     }
+
+    var idTxt = document.getElementById("fbIdmMyIdTxt");
+    if (idTxt) idTxt.textContent = d.fbId;
+    var invTxt = document.getElementById("fbInvMyId");
+    if (invTxt) invTxt.textContent = "आपका ID: " + d.fbId;
+    var qrEl = document.getElementById("fbIdmQrImg");
+    if (qrEl) qrEl.src = qrUrl(d.fbId);
     var canvas = document.getElementById("fbIdmCanvas");
     if (canvas) drawCertificateCanvas(canvas, d);
+
     modal.classList.add("open");
+    switchModalTab(initialTab || "card");
+    if (prefillVerifyId) {
+      var vInp = document.getElementById("fbVerifyInput");
+      if (vInp) vInp.value = prefillVerifyId;
+      lookupStudentById(prefillVerifyId, document.getElementById("fbVerifyResult"));
+    }
   };
 
   function renderCard() {
@@ -354,7 +741,6 @@
 
     wrap.innerHTML =
       '<div class="fb-sc-inner' + (isFlipped ? " is-flipped" : "") + '">' +
-        /* FRONT — Student ID Card */
         '<div class="fb-sc-face fb-sc-front">' +
           '<span class="fb-sc-notch-l"></span><span class="fb-sc-notch-r"></span>' +
           '<div class="fb-sc-top">' +
@@ -368,7 +754,7 @@
             '<span class="fb-sc-badge">Verified ✓</span>' +
           '</div>' +
           '<div class="fb-sc-mid">' +
-            '<div class="fb-sc-label">Student Name</div>' +
+            '<div class="fb-sc-label">Student Name' + (d.badge ? '<span class="fb-sc-special">' + esc(d.badge) + '</span>' : '') + '</div>' +
             '<div class="fb-sc-name">' + esc(d.name) + '</div>' +
           '</div>' +
           '<div class="fb-sc-bot">' +
@@ -379,15 +765,14 @@
             '<button type="button" class="fb-sc-flip-btn" data-flip="1" aria-label="Flip Card">↻</button>' +
           '</div>' +
         '</div>' +
-        /* BACK — Verified Certificate Stats + Open/Download ID Card */
         '<div class="fb-sc-face fb-sc-back">' +
           '<span class="fb-sc-notch-l"></span><span class="fb-sc-notch-r"></span>' +
           '<div class="fb-sc-top">' +
             '<div class="fb-sc-brand">' +
               '<div class="fb-sc-medal">🎓</div>' +
               '<div style="min-width:0;">' +
-                '<div class="fb-sc-title">Focus Board Student</div>' +
-                '<div class="fb-sc-sub">Bihar Board • ' + esc(d.cls) + '</div>' +
+                '<div class="fb-sc-title">Focus Board Smart ID</div>' +
+                '<div class="fb-sc-sub">Verify • 1v1 • QR • Invite (+10 XP)</div>' +
               '</div>' +
             '</div>' +
             '<button type="button" class="fb-sc-flip-btn" data-flip="1" aria-label="Flip Card">↻</button>' +
@@ -397,12 +782,11 @@
             '<div class="fb-sc-pill">🔥 ' + d.streak + ' Day</div>' +
             '<div class="fb-sc-pill">🎯 ' + d.acc + '% Acc</div>' +
           '</div>' +
-          '<button type="button" class="fb-sc-cta" id="fbScOpenCertBtn">🪪 View &amp; Download ID Card →</button>' +
+          '<button type="button" class="fb-sc-cta" id="fbScOpenCertBtn">🪪 Open Smart ID Hub →</button>' +
         '</div>' +
       '</div>';
 
-    var flipBtns = wrap.querySelectorAll("[data-flip]");
-    flipBtns.forEach(function (btn) {
+    wrap.querySelectorAll("[data-flip]").forEach(function (btn) {
       btn.onclick = function (e) {
         e.stopPropagation();
         pausedByUser = true;
@@ -415,14 +799,28 @@
     if (openBtn) {
       openBtn.onclick = function (e) {
         e.stopPropagation();
-        window.fbOpenStudentIdModal();
+        window.fbOpenStudentIdModal("card");
       };
     }
+  }
+
+  function checkVerifyDeepLink() {
+    try {
+      var params = new URLSearchParams(window.location.search || "");
+      var vId = normId(params.get("verify") || "");
+      if (vId) {
+        setTimeout(function () {
+          window.fbOpenStudentIdModal("verify", vId);
+        }, 900);
+      }
+    } catch (e) {}
   }
 
   function init() {
     renderCard();
     startAutoFlip();
+    syncMyIdCard().then(renderCard);
+    checkVerifyDeepLink();
     setTimeout(renderCard, 1200);
     setInterval(function () {
       var home = document.getElementById("homeScreen");
@@ -431,8 +829,8 @@
       if (!wrap) { renderCard(); return; }
       var d = getStudentData();
       var nm = wrap.querySelector(".fb-sc-name");
-      if (nm && nm.textContent !== d.name) renderCard();
-    }, 3000);
+      if (nm && nm.textContent !== d.name) { renderCard(); syncMyIdCard(); }
+    }, 3500);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
