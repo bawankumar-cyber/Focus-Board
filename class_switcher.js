@@ -1,9 +1,11 @@
-/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v1)
- * - Adds BSEB/NCERT Class 10th (6 subjects) + Class 12th Arts English & Home Science
+/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v2)
+ * - Adds BSEB/NCERT Class 10th (6 subjects) + Class 12th Arts English (Rainbow + Story of English) & Home Science
+ * - Sub-book picker inside Chapters screen for:
+ *     • Class 10 Science: Physics | Chemistry | Biology
+ *     • Class 10 Social Science: History | Geography | Political Science | Economics
+ *     • Class 12 English: Prose | Poetry | Story of English
  * - Keeps ALL existing 12th Arts Firebase data (History, Geography, Political Science, Hindi) 100% safe
- * - Class 10th uses separate Firebase subject keys (10_Science, 10_SocialScience, etc.)
  * - Profile Name & Class Switcher lives inside the top-left 3-line Side Drawer
- * - Home & Study screens dynamically show ONLY the currently selected class
  */
 (function () {
   "use strict";
@@ -15,18 +17,38 @@
     { key: "Geography", label: "Geography", studyTitle: "Geography (भूगोल)", studyMeta: "Chapters, VVI Quiz & PDF Notes", icon: "🌍", cls: "geo", bg: "linear-gradient(135deg, #059669, #065f46)" },
     { key: "Political Science", label: "Political Science", studyTitle: "Political Science (राजनीति विज्ञान)", studyMeta: "Chapters, VVI Quiz & PDF Notes", icon: "⚖️", cls: "pol", bg: "linear-gradient(135deg, #d97706, #92400e)" },
     { key: "Hindi", label: "Hindi", studyTitle: "Hindi (हिंदी)", studyMeta: "गद्य, पद्य, VVI Quiz & PDF Notes", icon: "📖", cls: "hin", bg: "linear-gradient(135deg, #db2777, #9d174d)" },
-    { key: "English", label: "English", studyTitle: "English (Rainbow Part-2)", studyMeta: "Prose, Poetry, VVI Quiz & Notes", icon: "📝", cls: "eng", bg: "linear-gradient(135deg, #0284c7, #075985)" },
-    { key: "Home Science", label: "Home Science", studyTitle: "Home Science (गृह विज्ञान)", studyMeta: "Chapters, VVI Quiz & PDF Notes", icon: "🏠", cls: "hsc", bg: "linear-gradient(135deg, #9333ea, #6b21a8)" }
+    { key: "English", label: "English", studyTitle: "English (Rainbow + Story of English)", studyMeta: "Prose, Poetry & Story of English", icon: "📝", cls: "eng", bg: "linear-gradient(135deg, #0284c7, #075985)" },
+    { key: "Home Science", label: "Home Science", studyTitle: "Home Science (गृह विज्ञान)", studyMeta: "16 NCERT/BSEB Chapters & Notes", icon: "🏠", cls: "hsc", bg: "linear-gradient(135deg, #9333ea, #6b21a8)" }
   ];
 
   var CLASS_10_SUBJECTS = [
-    { key: "10_Science", label: "Science", studyTitle: "Science (विज्ञान)", studyMeta: "NCERT/BSEB Physics, Chem, Bio", icon: "🔬", cls: "s10-sci", bg: "linear-gradient(135deg, #0284c7, #0369a1)" },
-    { key: "10_SocialScience", label: "Social Science", studyTitle: "Social Science (सामाजिक विज्ञान)", studyMeta: "History, Geo, Civics, Economics", icon: "🌏", cls: "s10-sst", bg: "linear-gradient(135deg, #059669, #047857)" },
+    { key: "10_Science", label: "Science", studyTitle: "Science (विज्ञान)", studyMeta: "Physics, Chemistry & Biology", icon: "🔬", cls: "s10-sci", bg: "linear-gradient(135deg, #0284c7, #0369a1)" },
+    { key: "10_SocialScience", label: "Social Science", studyTitle: "Social Science (सामाजिक विज्ञान)", studyMeta: "History, Geo, Civics & Economics", icon: "🌏", cls: "s10-sst", bg: "linear-gradient(135deg, #059669, #047857)" },
     { key: "10_Maths", label: "Maths", studyTitle: "Maths (गणित)", studyMeta: "15 NCERT/BSEB Chapters & Quiz", icon: "➗", cls: "s10-mat", bg: "linear-gradient(135deg, #4f46e5, #4338ca)" },
     { key: "10_Hindi", label: "Hindi", studyTitle: "Hindi (हिंदी)", studyMeta: "गोधूलि भाग-2 एवं वर्णिका भाग-2", icon: "📖", cls: "s10-hin", bg: "linear-gradient(135deg, #db2777, #be185d)" },
     { key: "10_English", label: "English", studyTitle: "English (Panorama Part-2)", studyMeta: "Prose, Poetry, VVI Quiz & Notes", icon: "📝", cls: "s10-eng", bg: "linear-gradient(135deg, #d97706, #b45309)" },
     { key: "10_Sanskrit", label: "Sanskrit", studyTitle: "Sanskrit (पीयूषम् भाग-2)", studyMeta: "14 BSEB Chapters & Notes", icon: "🕉️", cls: "s10-san", bg: "linear-gradient(135deg, #9333ea, #7e22ce)" }
   ];
+
+  // Sub-book groupings shown as interactive picker cards inside Chapters screen
+  var SUB_GROUPS = {
+    "10_Science": [
+      { id: "phy", label: "Physics (भौतिकी)", icon: "⚡", match: function (ch) { return ch.indexOf("भौतिकी:") === 0; } },
+      { id: "che", label: "Chemistry (रसायन)", icon: "🧪", match: function (ch) { return ch.indexOf("रसायन:") === 0; } },
+      { id: "bio", label: "Biology (जीव विज्ञान)", icon: "🧬", match: function (ch) { return ch.indexOf("जीव विज्ञान:") === 0; } }
+    ],
+    "10_SocialScience": [
+      { id: "his", label: "History (इतिहास)", icon: "🏛️", match: function (ch) { return ch.indexOf("इतिहास ") === 0; } },
+      { id: "geo", label: "Geography (भूगोल)", icon: "🌍", match: function (ch) { return ch.indexOf("भूगोल ") === 0; } },
+      { id: "pol", label: "Political Sci (राजनीति)", icon: "⚖️", match: function (ch) { return ch.indexOf("राजनीति ") === 0; } },
+      { id: "eco", label: "Economics (अर्थशास्त्र)", icon: "💰", match: function (ch) { return ch.indexOf("अर्थशास्त्र ") === 0; } }
+    ],
+    "English": [
+      { id: "prose", label: "Prose (गद्य)", icon: "📖", match: function (ch) { return ch.indexOf("Prose ") === 0; } },
+      { id: "poetry", label: "Poetry (कविता)", icon: "✍️", match: function (ch) { return ch.indexOf("Poetry ") === 0; } },
+      { id: "story", label: "Story of English", icon: "📚", match: function (ch) { return ch.indexOf("Story of English ") === 0; } }
+    ]
+  };
 
   var DISPLAY_NAMES = {};
   CLASS_12_SUBJECTS.concat(CLASS_10_SUBJECTS).forEach(function (s) {
@@ -66,144 +88,151 @@
   function registerSyllabi() {
     if (typeof allQuestions === "undefined" || !allQuestions) return;
 
-    // Class 12th Arts: NEW English (Rainbow Part-2)
-    if (!allQuestions["English"]) {
-      allQuestions["English"] = {
-        "Prose 1: Indian Civilization and Culture": [
-          { q: "Who wrote 'Indian Civilization and Culture'?", options: ["Dr. Zakir Hussain", "Mahatma Gandhi", "Manohar Malgonkar", "Martin Luther King Jr."], answer: 1 },
-          { q: "According to Mahatma Gandhi, what is the true sign of civilization?", options: ["Luxury", "Performance of duty and moral conduct", "Industrial growth", "Wealth"], answer: 1 },
-          { q: "Gandhiji's autobiography is known as:", options: ["Discovery of India", "My Experiments with Truth", "Hind Swaraj", "Gitanjali"], answer: 1 }
-        ],
-        "Prose 2: Bharat Is My Home": [],
-        "Prose 3: A Pinch of Snuff": [],
-        "Prose 4: I Have a Dream": [],
-        "Prose 5: Ideas That Have Helped Mankind": [],
-        "Prose 6: The Artist": [],
-        "Prose 7: A Child Is Born": [],
-        "Prose 8: How Free Is the Press": [],
-        "Prose 9: The Earth": [],
-        "Prose 10: India Through a Traveller's Eyes": [],
-        "Prose 11: A Marriage Proposal": [],
-        "Poetry 1: Sweetest Love I Do Not Goe": [],
-        "Poetry 2: Song of Myself": [],
-        "Poetry 3: Now the Leaves Are Falling Fast": [],
-        "Poetry 4: Ode to Autumn": [],
-        "Poetry 5: An Epitaph": [],
-        "Poetry 6: The Soldier": [],
-        "Poetry 7: Macavity: The Mystery Cat": [],
-        "Poetry 8: Fire-Hymn": [],
-        "Poetry 9: Snake": [],
-        "Poetry 10: My Grandmother's House": []
-      };
-    }
+    // Class 12th Arts: English (Rainbow Part-2 Prose + Poetry + Story of English)
+    allQuestions["English"] = {
+      "Prose 1: Indian Civilization and Culture": [
+        { q: "Who wrote 'Indian Civilization and Culture'?", options: ["Dr. Zakir Hussain", "Mahatma Gandhi", "Manohar Malgonkar", "Martin Luther King Jr."], answer: 1 },
+        { q: "According to Mahatma Gandhi, what is the true sign of civilization?", options: ["Luxury", "Performance of duty and moral conduct", "Industrial growth", "Wealth"], answer: 1 },
+        { q: "Gandhiji's autobiography is known as:", options: ["Discovery of India", "My Experiments with Truth", "Hind Swaraj", "Gitanjali"], answer: 1 }
+      ],
+      "Prose 2: Bharat Is My Home": [],
+      "Prose 3: A Pinch of Snuff": [],
+      "Prose 4: I Have a Dream": [],
+      "Prose 5: Ideas That Have Helped Mankind": [],
+      "Prose 6: The Artist": [],
+      "Prose 7: A Child Is Born": [],
+      "Prose 8: How Free Is the Press": [],
+      "Prose 9: The Earth": [],
+      "Prose 10: India Through a Traveller's Eyes": [],
+      "Prose 11: A Marriage Proposal": [],
+      "Poetry 1: Sweetest Love I Do Not Goe": [
+        { q: "Who composed 'Sweetest Love I Do Not Goe'?", options: ["John Donne", "Walt Whitman", "W.H. Auden", "John Keats"], answer: 0 }
+      ],
+      "Poetry 2: Song of Myself": [],
+      "Poetry 3: Now the Leaves Are Falling Fast": [],
+      "Poetry 4: Ode to Autumn": [],
+      "Poetry 5: An Epitaph": [],
+      "Poetry 6: The Soldier": [],
+      "Poetry 7: Macavity: The Mystery Cat": [],
+      "Poetry 8: Fire-Hymn": [],
+      "Poetry 9: Snake": [],
+      "Poetry 10: My Grandmother's House": [],
+      "Story of English 1: Old English": [
+        { q: "Which period is known as the Old English period?", options: ["AD 449 – AD 1066", "AD 1150 – AD 1500", "AD 1500 – AD 1800", "AD 1800 – Present"], answer: 0 }
+      ],
+      "Story of English 2: Middle English": [],
+      "Story of English 3: Modern English": [],
+      "Story of English 4: English as a World Language": [],
+      "Story of English 5: Story of English Drama": [],
+      "Story of English 6: Story of the Novel in English": []
+    };
 
-    // Class 12th Arts: NEW Home Science (NCERT / BSEB)
-    if (!allQuestions["Home Science"]) {
-      allQuestions["Home Science"] = {
-        "कार्य, आजीविका तथा जीविका": [
-          { q: "संतुलित आहार में कौन-से तत्व होना आवश्यक हैं?", options: ["केवल कार्बोहाइड्रेट", "केवल वसा", "सभी पोषक तत्व सही अनुपात में", "केवल पानी"], answer: 2 },
-          { q: "स्वस्थ जीवन के लिए प्रतिदिन कम से कम कितना पानी पीना चाहिए?", options: ["1-2 गिलास", "6-8 गिलास", "केवल भोजन के साथ", "बिल्कुल नहीं"], answer: 1 }
-        ],
-        "नैदानिक पोषण और आहारिकी": [],
-        "जन पोषण तथा स्वास्थ्य": [],
-        "खान-पान व्यवस्था और भोजन सेवा प्रबंधन": [],
-        "खाद्य प्रसंस्करण और प्रौद्योगिकी": [],
-        "खाद्य गुणवत्ता और खाद्य सुरक्षा": [],
-        "प्रारंभिक बाल्यावस्था देखभाल और शिक्षा": [],
-        "विशेष शिक्षा और सहायक सेवाएँ": [],
-        "बच्चों, युवाओं और वृद्धजनों के लिए सहायक सेवाओं, संस्थानों और कार्यक्रमों का प्रबंधन": [],
-        "वस्त्र एवं परिधान के लिए डिज़ाइन": [],
-        "फैशन डिज़ाइन और व्यापार": [],
-        "संस्थाओं में वस्त्रों की देखभाल और रखरखाव": [],
-        "आतिथ्य प्रबंधन": [],
-        "उपभोक्ता शिक्षा और संरक्षण": [],
-        "विकास संचार तथा पत्रकारिता": [],
-        "निगमित संप्रेषण तथा जनसंपर्क": []
-      };
-    }
+    // Class 12th Arts: Home Science (Serial 1-16, NCERT / BSEB)
+    allQuestions["Home Science"] = {
+      "1. कार्य, आजीविका तथा जीविका": [
+        { q: "संतुलित आहार में कौन-से तत्व होना आवश्यक हैं?", options: ["केवल कार्बोहाइड्रेट", "केवल वसा", "सभी पोषक तत्व सही अनुपात में", "केवल पानी"], answer: 2 },
+        { q: "स्वस्थ जीवन के लिए प्रतिदिन कम से कम कितना पानी पीना चाहिए?", options: ["1-2 गिलास", "6-8 गिलास", "केवल भोजन के साथ", "बिल्कुल नहीं"], answer: 1 }
+      ],
+      "2. नैदानिक पोषण और आहारिकी": [],
+      "3. जन पोषण तथा स्वास्थ्य": [],
+      "4. खान-पान व्यवस्था और भोजन सेवा प्रबंधन": [],
+      "5. खाद्य प्रसंस्करण और प्रौद्योगिकी": [],
+      "6. खाद्य गुणवत्ता और खाद्य सुरक्षा": [],
+      "7. प्रारंभिक बाल्यावस्था देखभाल और शिक्षा": [],
+      "8. विशेष शिक्षा और सहायक सेवाएँ": [],
+      "9. बच्चों, युवाओं और वृद्धजनों के लिए सहायक सेवाओं का प्रबंधन": [],
+      "10. वस्त्र एवं परिधान के लिए डिज़ाइन": [],
+      "11. फैशन डिज़ाइन और व्यापार": [],
+      "12. संस्थाओं में वस्त्रों की देखभाल और रखरखाव": [],
+      "13. आतिथ्य प्रबंधन": [],
+      "14. उपभोक्ता शिक्षा और संरक्षण": [],
+      "15. विकास संचार तथा पत्रकारिता": [],
+      "16. निगमित संप्रेषण तथा जनसंपर्क": []
+    };
 
-    // Class 10th: Science (NCERT / BSEB)
-    if (!allQuestions["10_Science"]) {
-      allQuestions["10_Science"] = {
-        "रासायनिक अभिक्रियाएँ एवं समीकरण": [
-          { q: "लोहे पर जंग लगना किस प्रकार की अभिक्रिया है?", options: ["अपचयन", "संक्षारण (ऑक्सीकरण)", "उदासीनीकरण", "विस्थापन"], answer: 1 },
-          { q: "संतुलित रासायनिक समीकरण किस नियम का पालन करता है?", options: ["ऊर्जा संरक्षण", "द्रव्यमान संरक्षण", "आवेश संरक्षण", "कोई नहीं"], answer: 1 },
-          { q: "श्वसन किस प्रकार की रासायनिक अभिक्रिया है?", options: ["ऊष्माक्षेपी", "ऊष्माशोषी", "संयोजन", "वियोजन"], answer: 0 }
-        ],
-        "अम्ल, क्षारक एवं लवण": [],
-        "धातु एवं अधातु": [],
-        "कार्बन एवं उसके यौगिक": [],
-        "तत्वों का आवर्त वर्गीकरण": [],
-        "जैव प्रक्रम": [],
-        "नियंत्रण एवं समन्वय": [],
-        "जीव जनन कैसे करते हैं?": [],
-        "आनुवंशिकता एवं जैव विकास": [],
-        "प्रकाश – परावर्तन तथा अपवर्तन": [],
-        "मानव नेत्र तथा रंगबिरंगा संसार": [],
-        "विद्युत": [],
-        "विद्युत धारा के चुंबकीय प्रभाव": [],
-        "ऊर्जा के स्रोत": [],
-        "हमारा पर्यावरण": [],
-        "प्राकृतिक संसाधनों का प्रबंधन": []
-      };
-    }
+    // Class 10th: Science (Split into Physics / Chemistry / Biology)
+    allQuestions["10_Science"] = {
+      "भौतिकी: 1. प्रकाश – परावर्तन तथा अपवर्तन": [
+        { q: "समतल दर्पण द्वारा बना प्रतिबिंब कैसा होता है?", options: ["वास्तविक", "काल्पनिक (आभासी)", "दोनों", "इनमें से कोई नहीं"], answer: 1 },
+        { q: "प्रकाश के परावर्तन के कितने नियम होते हैं?", options: ["1", "2", "3", "4"], answer: 1 }
+      ],
+      "भौतिकी: 2. मानव नेत्र तथा रंगबिरंगा संसार": [],
+      "भौतिकी: 3. विद्युत": [],
+      "भौतिकी: 4. विद्युत धारा के चुंबकीय प्रभाव": [],
+      "भौतिकी: 5. ऊर्जा के स्रोत": [],
+      "रसायन: 1. रासायनिक अभिक्रियाएँ एवं समीकरण": [
+        { q: "लोहे पर जंग लगना किस प्रकार की अभिक्रिया है?", options: ["अपचयन", "संक्षारण (ऑक्सीकरण)", "उदासीनीकरण", "विस्थापन"], answer: 1 },
+        { q: "श्वसन किस प्रकार की रासायनिक अभिक्रिया है?", options: ["ऊष्माक्षेपी", "ऊष्माशोषी", "संयोजन", "वियोजन"], answer: 0 }
+      ],
+      "रसायन: 2. अम्ल, क्षारक एवं लवण": [],
+      "रसायन: 3. धातु एवं अधातु": [],
+      "रसायन: 4. कार्बन एवं उसके यौगिक": [],
+      "रसायन: 5. तत्वों का आवर्त वर्गीकरण": [],
+      "जीव विज्ञान: 1. जैव प्रक्रम": [
+        { q: "मनुष्य में मुख्य श्वसन अंग क्या है?", options: ["फेफड़ा", "गिल्स", "त्वचा", "ट्रैकिया"], answer: 0 },
+        { q: "प्रकाश संश्लेषण किस अंग में होता है?", options: ["जड़", "तना", "पत्ती (क्लोरोप्लास्ट)", "फूल"], answer: 2 }
+      ],
+      "जीव विज्ञान: 2. नियंत्रण एवं समन्वय": [],
+      "जीव विज्ञान: 3. जीव जनन कैसे करते हैं?": [],
+      "जीव विज्ञान: 4. आनुवंशिकता एवं जैव विकास": [],
+      "जीव विज्ञान: 5. हमारा पर्यावरण": [],
+      "जीव विज्ञान: 6. प्राकृतिक संसाधनों का प्रबंधन": []
+    };
 
-    // Class 10th: Social Science (NCERT / BSEB)
-    if (!allQuestions["10_SocialScience"]) {
-      allQuestions["10_SocialScience"] = {
-        "इतिहास 1: यूरोप में राष्ट्रवाद": [
-          { q: "इटली एवं जर्मनी वर्तमान में किस महादेश के अंतर्गत आते हैं?", options: ["एशिया", "यूरोप", "अफ्रीका", "उत्तरी अमेरिका"], answer: 1 },
-          { q: "रक्त एवं लौह की नीति का अवलंबन किसने किया था?", options: ["मेजिनी", "हिटलर", "बिस्मार्क", "विलियम प्रथम"], answer: 2 }
-        ],
-        "इतिहास 2: समाजवाद एवं साम्यवाद": [],
-        "इतिहास 3: हिन्द-चीन में राष्ट्रवादी आंदोलन": [],
-        "इतिहास 4: भारत में राष्ट्रवाद": [],
-        "इतिहास 5: अर्थव्यवस्था और आजीविका": [],
-        "इतिहास 6: शहरीकरण एवं शहरी जीवन": [],
-        "इतिहास 7: व्यापार और भूमंडलीकरण": [],
-        "इतिहास 8: प्रेस-संस्कृति एवं राष्ट्रवाद": [],
-        "भूगोल 1: भारत: संसाधन एवं उपयोग": [],
-        "भूगोल 2: कृषि": [],
-        "भूगोल 3: निर्माण उद्योग": [],
-        "भूगोल 4: परिवहन, संचार एवं व्यापार": [],
-        "भूगोल 5: बिहार: कृषि एवं वन संसाधन": [],
-        "भूगोल 6: मानचित्र अध्ययन": [],
-        "राजनीति 1: लोकतंत्र में सत्ता की साझेदारी": [],
-        "राजनीति 2: सत्ता में साझेदारी की कार्यप्रणाली": [],
-        "राजनीति 3: लोकतंत्र में प्रतिस्पर्धा एवं संघर्ष": [],
-        "राजनीति 4: लोकतंत्र की उपलब्धियाँ": [],
-        "राजनीति 5: लोकतंत्र की चुनौतियाँ": [],
-        "अर्थशास्त्र 1: अर्थव्यवस्था एवं इसके विकास का इतिहास": [],
-        "अर्थशास्त्र 2: राज्य एवं राष्ट्र की आय": [],
-        "अर्थशास्त्र 3: मुद्रा, बचत एवं साख": [],
-        "अर्थशास्त्र 4: हमारी वित्तीय संस्थाएँ": [],
-        "अर्थशास्त्र 5: रोजगार एवं सेवाएँ": [],
-        "अर्थशास्त्र 6: वैश्वीकरण": [],
-        "अर्थशास्त्र 7: उपभोक्ता जागरण एवं संरक्षण": []
-      };
-    }
+    // Class 10th: Social Science (History / Geography / Political Science / Economics)
+    allQuestions["10_SocialScience"] = {
+      "इतिहास 1: यूरोप में राष्ट्रवाद": [
+        { q: "इटली एवं जर्मनी वर्तमान में किस महादेश के अंतर्गत आते हैं?", options: ["एशिया", "यूरोप", "अफ्रीका", "उत्तरी अमेरिका"], answer: 1 },
+        { q: "रक्त एवं लौह की नीति का अवलंबन किसने किया था?", options: ["मेजिनी", "हिटलर", "बिस्मार्क", "विलियम प्रथम"], answer: 2 }
+      ],
+      "इतिहास 2: समाजवाद एवं साम्यवाद": [],
+      "इतिहास 3: हिन्द-चीन में राष्ट्रवादी आंदोलन": [],
+      "इतिहास 4: भारत में राष्ट्रवाद": [],
+      "इतिहास 5: अर्थव्यवस्था और आजीविका": [],
+      "इतिहास 6: शहरीकरण एवं शहरी जीवन": [],
+      "इतिहास 7: व्यापार और भूमंडलीकरण": [],
+      "इतिहास 8: प्रेस-संस्कृति एवं राष्ट्रवाद": [],
+      "भूगोल 1: भारत: संसाधन एवं उपयोग": [],
+      "भूगोल 2: कृषि": [],
+      "भूगोल 3: निर्माण उद्योग": [],
+      "भूगोल 4: परिवहन, संचार एवं व्यापार": [],
+      "भूगोल 5: बिहार: कृषि एवं वन संसाधन": [],
+      "भूगोल 6: मानचित्र अध्ययन": [],
+      "राजनीति 1: लोकतंत्र में सत्ता की साझेदारी": [],
+      "राजनीति 2: सत्ता में साझेदारी की कार्यप्रणाली": [],
+      "राजनीति 3: लोकतंत्र में प्रतिस्पर्धा एवं संघर्ष": [],
+      "राजनीति 4: लोकतंत्र की उपलब्धियाँ": [],
+      "राजनीति 5: लोकतंत्र की चुनौतियाँ": [],
+      "अर्थशास्त्र 1: अर्थव्यवस्था एवं इसके विकास का इतिहास": [],
+      "अर्थशास्त्र 2: राज्य एवं राष्ट्र की आय": [],
+      "अर्थशास्त्र 3: मुद्रा, बचत एवं साख": [],
+      "अर्थशास्त्र 4: हमारी वित्तीय संस्थाएँ": [],
+      "अर्थशास्त्र 5: रोजगार एवं सेवाएँ": [],
+      "अर्थशास्त्र 6: वैश्वीकरण": [],
+      "अर्थशास्त्र 7: उपभोक्ता जागरण एवं संरक्षण": []
+    };
 
     // Class 10th: Maths (NCERT / BSEB)
     if (!allQuestions["10_Maths"]) {
       allQuestions["10_Maths"] = {
-        "वास्तविक संख्याएँ": [
+        "1. वास्तविक संख्याएँ": [
           { q: "दो क्रमिक सम संख्याओं का HCF क्या होता है?", options: ["1", "2", "3", "4"], answer: 1 },
           { q: "√2 किस प्रकार की संख्या है?", options: ["परिमेय", "अपरिमेय", "पूर्णांक", "प्राकृत"], answer: 1 }
         ],
-        "बहुपद": [],
-        "दो चर वाले रैखिक समीकरण युग्म": [],
-        "द्विघात समीकरण": [],
-        "समांतर श्रेढ़ियाँ": [],
-        "त्रिभुज": [],
-        "निर्देशांक ज्यामिति": [],
-        "त्रिकोणमिति का परिचय": [],
-        "त्रिकोणमिति के कुछ अनुप्रयोग": [],
-        "वृत्त": [],
-        "रचनाएँ": [],
-        "वृत्तों से संबंधित क्षेत्रफल": [],
-        "पृष्ठीय क्षेत्रफल और आयतन": [],
-        "सांख्यिकी": [],
-        "प्रायिकता": []
+        "2. बहुपद": [],
+        "3. दो चर वाले रैखिक समीकरण युग्म": [],
+        "4. द्विघात समीकरण": [],
+        "5. समांतर श्रेढ़ियाँ": [],
+        "6. त्रिभुज": [],
+        "7. निर्देशांक ज्यामिति": [],
+        "8. त्रिकोणमिति का परिचय": [],
+        "9. त्रिकोणमिति के कुछ अनुप्रयोग": [],
+        "10. वृत्त": [],
+        "11. रचनाएँ": [],
+        "12. वृत्तों से संबंधित क्षेत्रफल": [],
+        "13. पृष्ठीय क्षेत्रफल और आयतन": [],
+        "14. सांख्यिकी": [],
+        "15. प्रायिकता": []
       };
     }
 
@@ -304,7 +333,15 @@
       "body.light-mode .fb-cls-select{background:#f1f5f9;color:#0f172a;border-color:rgba(15,23,42,0.2);}" +
       ".fb-admin-cls-wrap{margin-bottom:8px;display:flex;align-items:center;gap:8px;}" +
       ".fb-admin-cls-wrap label{font-size:12px;font-weight:700;color:#38bdf8;white-space:nowrap;}" +
-      "body.light-mode .fb-admin-cls-wrap label{color:#0369a1;}";
+      "body.light-mode .fb-admin-cls-wrap label{color:#0369a1;}" +
+      ".fb-sub-picker{display:grid;grid-template-columns:1fr;gap:10px;margin:10px 0 14px 0;}" +
+      ".fb-sub-pick-card{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:14px;border:1px solid rgba(148,163,184,0.28);background:rgba(30,41,59,0.85);color:#f8fafc;font-size:15px;font-weight:700;cursor:pointer;text-align:left;}" +
+      "body.light-mode .fb-sub-pick-card{background:#f8fafc;color:#0f172a;border-color:rgba(15,23,42,0.16);}" +
+      ".fb-sub-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px 0;}" +
+      ".fb-sub-tab{border:1px solid rgba(148,163,184,0.35);background:rgba(30,41,59,0.75);color:#cbd5e1;padding:7px 11px;border-radius:999px;font-size:12px;font-weight:700;cursor:pointer;}" +
+      ".fb-sub-tab.active{background:#0284c7;border-color:#38bdf8;color:#fff;}" +
+      "body.light-mode .fb-sub-tab{background:#e2e8f0;color:#0f172a;border-color:rgba(15,23,42,0.15);}" +
+      "body.light-mode .fb-sub-tab.active{background:#0284c7;color:#fff;}";
     document.head.appendChild(st);
   }
 
@@ -313,16 +350,12 @@
     var cls = getActiveClass();
     var subjects = getSubjectsForClass(cls);
 
-    // 1. Update header subtitle
     var subEl = document.querySelector(".brand-text .subtitle");
     if (subEl) {
       subEl.textContent = cls === "10th" ? "Class 10 • Bihar Board" : "Class 12 Arts • Bihar Board";
     }
-
-    // 2. Update document title
     document.title = cls === "10th" ? "Focus Board - Class 10th" : "Focus Board - Class 12th Arts";
 
-    // 3. Render Home screen subject grid (ONLY selected class!)
     var homeGrid = document.querySelector("#homeScreen .subject-grid");
     if (homeGrid) {
       homeGrid.innerHTML = "";
@@ -344,7 +377,6 @@
       });
     }
 
-    // 4. Render Study screen cards (ONLY selected class!)
     var studyList = document.querySelector("#studyScreen .study-card-list");
     if (studyList) {
       studyList.innerHTML = "";
@@ -366,7 +398,6 @@
       });
     }
 
-    // 5. Update Doubt subject dropdown
     var doubtSel = document.getElementById("doubtSubject");
     if (doubtSel) {
       var prev = doubtSel.value;
@@ -384,12 +415,101 @@
       }
     }
 
-    // 6. Update Home profile bar display cleanly (NO edit button on home bar)
     var prof = getSavedProfile();
     var disp = document.getElementById("profileDisplay");
     if (disp) {
       disp.textContent = prof.name + " (" + prof.cls + ")";
     }
+  }
+
+  /* ---------- SUB-BOOK PICKER INSIDE CHAPTERS SCREEN ---------- */
+  function renderChapterCards(subject, chapterNames, listDiv) {
+    chapterNames.forEach(function (chapterName) {
+      var card = document.createElement("div");
+      card.className = "chapter-card";
+
+      var title = document.createElement("strong");
+      title.textContent = chapterName;
+
+      var actions = document.createElement("div");
+      actions.className = "chapter-actions";
+
+      var quizBtn = document.createElement("button");
+      quizBtn.textContent = "Play Quiz";
+      quizBtn.className = "quiz-mini-btn";
+      quizBtn.onclick = function () {
+        if (typeof startQuiz === "function") startQuiz(subject, chapterName);
+      };
+
+      var notesBtn = document.createElement("button");
+      notesBtn.textContent = "Read Notes";
+      notesBtn.className = "notes-mini-btn";
+      notesBtn.onclick = function () {
+        if (typeof openNotes === "function") openNotes(subject, chapterName);
+      };
+
+      actions.appendChild(quizBtn);
+      actions.appendChild(notesBtn);
+      card.appendChild(title);
+      card.appendChild(actions);
+      listDiv.appendChild(card);
+    });
+  }
+
+  function renderSubGroupPicker(subject, groups, activeGroupId) {
+    var listDiv = document.getElementById("chapterList");
+    var titleEl = document.getElementById("chapterTitle");
+    if (!listDiv) return;
+
+    listDiv.innerHTML = "";
+    var is10 = subject.indexOf("10_") === 0;
+    var baseTitle = (DISPLAY_NAMES[subject] || subject) + (is10 ? " (Class 10)" : " (Class 12 Arts)");
+
+    // First view: ask student which book/branch they want to study
+    if (!activeGroupId) {
+      if (titleEl) titleEl.textContent = baseTitle + " - चुनें";
+      var prompt = document.createElement("p");
+      prompt.style.cssText = "font-size:12px;color:#94a3b8;margin:4px 0 8px 0;";
+      prompt.textContent = "आप किस भाग का टेस्ट या नोट्स खोलना चाहते हैं?";
+      listDiv.appendChild(prompt);
+
+      var picker = document.createElement("div");
+      picker.className = "fb-sub-picker";
+      groups.forEach(function (g) {
+        var card = document.createElement("button");
+        card.type = "button";
+        card.className = "fb-sub-pick-card";
+        card.innerHTML = "<span>" + g.icon + " " + g.label + "</span><span>→</span>";
+        card.onclick = function () {
+          renderSubGroupPicker(subject, groups, g.id);
+        };
+        picker.appendChild(card);
+      });
+      listDiv.appendChild(picker);
+      return;
+    }
+
+    // Selected sub-book view: show quick switcher tabs + ONLY that book's chapters
+    var activeGroup = groups.filter(function (g) { return g.id === activeGroupId; })[0] || groups[0];
+    if (titleEl) titleEl.textContent = activeGroup.icon + " " + activeGroup.label;
+
+    var tabBar = document.createElement("div");
+    tabBar.className = "fb-sub-tabs";
+    groups.forEach(function (g) {
+      var tb = document.createElement("button");
+      tb.type = "button";
+      tb.className = "fb-sub-tab" + (g.id === activeGroup.id ? " active" : "");
+      tb.textContent = g.icon + " " + g.label.split(" (")[0];
+      tb.onclick = function () {
+        renderSubGroupPicker(subject, groups, g.id);
+      };
+      tabBar.appendChild(tb);
+    });
+    listDiv.appendChild(tabBar);
+
+    var allNames = Object.keys(allQuestions[subject] || {});
+    var filtered = allNames.filter(activeGroup.match);
+    renderChapterCards(subject, filtered, listDiv);
   }
 
   /* ---------- SIDE DRAWER CLASS DROPDOWN ---------- */
@@ -416,8 +536,7 @@
     if (typeof origOpen === "function" && !origOpen._fbWrapped) {
       window.openSideMenu = function () {
         origOpen.apply(this, arguments);
-        var prof = getSavedProfile();
-        upgradeClassInputToSelect("drawerStudentClass", prof.cls);
+        upgradeClassInputToSelect("drawerStudentClass", getActiveClass());
       };
       window.openSideMenu._fbWrapped = true;
     }
@@ -527,12 +646,16 @@
     }
   }
 
-  /* ---------- CLEAN CHAPTER TITLES FOR 10th & ENGLISH ---------- */
+  /* ---------- WRAP openChapters FOR SUB-BOOK PICKER & CLEAN TITLES ---------- */
   function wrapOpenChapters() {
     var orig = window.openChapters;
     if (typeof orig !== "function" || orig._fbWrapped) return;
     window.openChapters = function (subject) {
       var r = orig.apply(this, arguments);
+      if (SUB_GROUPS[subject]) {
+        renderSubGroupPicker(subject, SUB_GROUPS[subject], null);
+        return r;
+      }
       var titleEl = document.getElementById("chapterTitle");
       if (titleEl && DISPLAY_NAMES[subject]) {
         var is10 = subject.indexOf("10_") === 0;
@@ -543,26 +666,14 @@
     window.openChapters._fbWrapped = true;
   }
 
-  /* ---------- WATCH FOR PROFILE CHANGES ---------- */
-  function wrapStartQuizFallback() {
-    var origStart = window.startQuiz;
-    if (typeof origStart !== "function" || origStart._fbWrapped) return;
-    window.startQuiz = function (subject, chapter) {
-      return origStart.apply(this, arguments);
-    };
-    window.startQuiz._fbWrapped = true;
-  }
-
   function init() {
     injectStyles();
     registerSyllabi();
     wrapSideDrawer();
     wrapOpenChapters();
-    wrapStartQuizFallback();
     setupAdminPanel();
     renderForActiveClass();
 
-    // Also upgrade login modal if it is already visible on first open
     if (document.getElementById("loginClassInput")) {
       upgradeClassInputToSelect("loginClassInput", getActiveClass());
     }
@@ -581,6 +692,5 @@
     renderForActiveClass();
   });
 
-  // Expose helper for debugging/other modules
   window.fbRefreshClassUI = renderForActiveClass;
 })();
