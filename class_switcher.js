@@ -547,9 +547,7 @@
         var cEl = document.getElementById("drawerStudentClass");
         if (cEl) cEl.value = normalizeClass(cEl.value);
         origSave.apply(this, arguments);
-        installClassDoubtForum();
-    syncDoubtSubjectUI();
-    renderForActiveClass();
+        renderForActiveClass();
         var msg = document.getElementById("drawerProfileMsg");
         if (msg) msg.textContent = "✓ Profile और Class (" + getActiveClass() + ") save हो गया!";
       };
@@ -740,6 +738,14 @@
   }
 
   function installClassDoubtForum() {
+    var origOpenDoubts = window.openDoubts;
+    if (typeof origOpenDoubts === "function" && !origOpenDoubts._fbWrapped) {
+      window.openDoubts = function () {
+        syncDoubtSubjectUI();
+        return origOpenDoubts.apply(this, arguments);
+      };
+      window.openDoubts._fbWrapped = true;
+    }
     window.renderDoubts = async function () {
       syncDoubtSubjectUI();
       var feed = document.getElementById("doubtFeed");
@@ -846,6 +852,8 @@
     wrapSideDrawer();
     wrapOpenChapters();
     setupAdminPanel();
+    installClassDoubtForum();
+    syncDoubtSubjectUI();
     renderForActiveClass();
 
     if (document.getElementById("loginClassInput")) {
