@@ -61,6 +61,24 @@
     var st = document.createElement("style");
     st.id = "fbMindMapStyles";
     st.textContent = `
+      .chapter-actions {
+        display: flex !important;
+        flex-wrap: nowrap !important;
+        gap: 5px !important;
+        align-items: stretch !important;
+      }
+      .chapter-actions > button {
+        flex: 1 1 0 !important;
+        min-width: 0 !important;
+        padding: 8px 4px !important;
+        font-size: 11px !important;
+        line-height: 1.2 !important;
+        text-align: center !important;
+        white-space: normal !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+      }
       .mm-open-btn {
         background: rgba(129, 140, 248, 0.16);
         color: #a5b4fc;
