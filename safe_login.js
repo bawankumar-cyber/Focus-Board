@@ -1,4 +1,4 @@
-/* Focus Board — Privacy-First Login (safe_login.js v1)
+/* Focus Board — Privacy-First Login (safe_login.js v2)
  * - ZERO Mobile Number, ZERO Gmail required or saved
  * - Unique Login Name (Username) + SHA-256 hashed Password (never stored in plain text)
  * - Same Login Name restores full XP, class & quiz stats; new Login Name creates a separate account
@@ -137,6 +137,8 @@
     var disp = document.getElementById("profileDisplay");
     if (disp) disp.textContent = displayName + " (" + cleanCls + ")";
     if (typeof window.fbRefreshClassUI === "function") window.fbRefreshClassUI();
+    var xpBadge = document.getElementById("homeXpBadge");
+    if (xpBadge) xpBadge.textContent = "⚡ " + getSavedXP() + " XP 🏆";
   }
 
   async function saveSafeUserRecord(userKey, payload) {
@@ -217,7 +219,7 @@
         return;
       }
 
-      var restoredXP = Math.max(getSavedXP(), parseInt(remote.xp, 10) || 0);
+      var restoredXP = Math.max(0, parseInt(remote.xp, 10) || 0);
       var stats = remote.stats || { correct: 0, wrong: 0, skipped: 0 };
       try {
         localStorage.setItem("focusBoardUserKey", userKey);
@@ -255,14 +257,17 @@
     // New account creation
     var displayName = dInp && dInp.value.trim() ? dInp.value.trim() : rawLogin;
     var chosenCls = cSel ? cSel.value : "12th Arts";
-    var xpNow = getSavedXP();
-    var myStats = typeof getStats === "function" ? getStats() : { correct: 0, wrong: 0, skipped: 0 };
+    // Start every brand-new account cleanly at 0 XP & fresh stats (never copy previous account's XP)
+    var xpNow = 0;
+    var myStats = { correct: 0, wrong: 0, skipped: 0 };
 
     try {
       localStorage.setItem("focusBoardUserKey", userKey);
       localStorage.setItem("focusBoardStudentId", userKey);
       localStorage.setItem("focusBoardPassHash", passHash);
       localStorage.removeItem("focusBoardPass");
+      localStorage.setItem("studentXP", "0");
+      if (typeof saveStats === "function") saveStats(myStats);
     } catch (e) {}
 
     applySafeProfile(displayName, chosenCls, rawLogin);
