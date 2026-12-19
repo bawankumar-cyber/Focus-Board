@@ -46,6 +46,60 @@
     if (rs) rs.classList.add("hidden");
   };
 
+  var fbActiveQuizKey = "fb_active_quiz_v1";
+  function saveActiveQuizState() {
+    try {
+      if (exam.submitted || !exam.questions || !exam.questions.length) return;
+      var qScr = document.getElementById("quizScreen");
+      if (!qScr || qScr.classList.contains("hidden")) return;
+      var payload = {
+        subject: typeof currentSubject !== "undefined" ? currentSubject : "",
+        chapter: typeof currentChapter !== "undefined" ? currentChapter : "",
+        questions: exam.questions,
+        current: exam.current,
+        timeLeft: exam.timeLeft,
+        startTime: exam.startTime,
+        savedAt: Date.now()
+      };
+      localStorage.setItem(fbActiveQuizKey, JSON.stringify(payload));
+    } catch (e) {}
+  }
+  function clearActiveQuizState() {
+    try { localStorage.removeItem(fbActiveQuizKey); } catch (e) {}
+  }
+  window.fbSaveActiveQuiz = saveActiveQuizState;
+  window.fbClearActiveQuiz = clearActiveQuizState;
+  window.fbResumeActiveQuiz = function () {
+    try {
+      var raw = localStorage.getItem(fbActiveQuizKey);
+      if (!raw) return false;
+      var data = JSON.parse(raw);
+      if (!data || !Array.isArray(data.questions) || !data.questions.length) {
+        clearActiveQuizState();
+        return false;
+      }
+      stopExamTimer();
+      currentSubject = data.subject || "";
+      currentChapter = data.chapter || "";
+      exam.questions = data.questions;
+      exam.current = Math.min(Math.max(0, data.current || 0), exam.questions.length - 1);
+      exam.timeLeft = Math.max(10, data.timeLeft || exam.questions.length * 30);
+      exam.startTime = Date.now() - Math.max(0, (exam.questions.length * 30 - exam.timeLeft) * 1000);
+      exam.submitted = false;
+      exam.logs = [];
+      hideAllScreens();
+      var qScr = document.getElementById("quizScreen");
+      if (qScr) qScr.classList.remove("hidden");
+      var subEl = document.getElementById("examSubName");
+      if (subEl) subEl.textContent = currentSubject + " • " + currentChapter;
+      renderExamQuestion();
+      startExamTimer();
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+
   window.startQuiz = async function (subject, chapter) {
     stopExamTimer();
     currentSubject = subject;
@@ -189,6 +243,7 @@
     if (nextBtn) {
       nextBtn.textContent = exam.current === exam.questions.length - 1 ? "Save & Submit" : "Save & Next";
     }
+    saveActiveQuizState();
   }
 
   window.toggleMarkReview = function () {
@@ -226,6 +281,7 @@
     }
     exam.submitted = true;
     stopExamTimer();
+    clearActiveQuizState();
 
     var correct = 0;
     var wrong = 0;
@@ -456,3 +512,7 @@
     }
   }
 })();
+
+/* Auto-save active quiz when pressing Home / Overview / switching apps */
+document.addEventListener("visibilitychange", function () { if (document.hidden) { try { if (window.fbSaveActiveQuiz) window.fbSaveActiveQuiz(); } catch (e) {} } });
+window.addEventListener("pagehide", function () { try { if (window.fbSaveActiveQuiz) window.fbSaveActiveQuiz(); } catch (e) {} });
