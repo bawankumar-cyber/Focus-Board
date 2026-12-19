@@ -70,7 +70,7 @@
       if (saved !== null) return Math.max(0, parseInt(saved, 10) || 0);
       if (typeof getStats === "function") {
         var st = getStats();
-        var initXP = ((st.correct || 0) + (st.wrong || 0)) * 2;
+        var initXP = ((st.correct || 0) * 2) + (st.wrong || 0);
         localStorage.setItem("studentXP", String(initXP));
         return initXP;
       }
@@ -781,7 +781,7 @@
       "• Promotion Zone (हरा): 10 दिन बाद Level +1 बढ़ेगा।\n" +
       "• Safety Zone (पीला): वही Level बना रहेगा।\n" +
       "• Demotion Zone (लाल): 10 दिन बाद Level -1 नीचे होगा (Level 1 से नीचे नहीं जाएगा)।\n\n" +
-      "हर 1 Quiz सवाल खेलने पर +2 XP मिलते हैं!"
+      "सही Quiz जवाब पर +2 XP और गलत जवाब पर +1 XP मिलते हैं! (Skip पर 0 XP)"
     );
   };
 
@@ -1098,20 +1098,23 @@
   var prevSubmitExam = window.submitExamTest;
   if (typeof prevSubmitExam === "function") {
     window.submitExamTest = async function (auto) {
-      var beforePlayed = 0;
+      var beforeCorrect = 0, beforeWrong = 0;
       if (typeof getStats === "function") {
         var b = getStats();
-        beforePlayed = (b.correct || 0) + (b.wrong || 0);
+        beforeCorrect = b.correct || 0;
+        beforeWrong = b.wrong || 0;
       }
       await prevSubmitExam(auto);
-      var afterPlayed = beforePlayed;
+      var afterCorrect = beforeCorrect, afterWrong = beforeWrong;
       if (typeof getStats === "function") {
         var a = getStats();
-        afterPlayed = (a.correct || 0) + (a.wrong || 0);
+        afterCorrect = a.correct || 0;
+        afterWrong = a.wrong || 0;
       }
-      var newlyPlayed = Math.max(0, afterPlayed - beforePlayed);
-      if (newlyPlayed > 0) {
-        var earned = newlyPlayed * 2;
+      var newlyCorrect = Math.max(0, afterCorrect - beforeCorrect);
+      var newlyWrong = Math.max(0, afterWrong - beforeWrong);
+      var earned = (newlyCorrect * 2) + newlyWrong;
+      if (earned > 0) {
         var totalXP = addXP(earned);
         showResultXPBanner(earned, totalXP);
       }
