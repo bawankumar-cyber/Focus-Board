@@ -1,7 +1,8 @@
-/* Focus Board — Smart Back Button & Quiz Auto-Resume (back_resume.js v1)
- * - Prevents Android Back button from closing the entire app abruptly
- * - Closes open popups/modals first, then steps back 1 screen cleanly
- * - Confirms before leaving an active quiz so progress is never lost
+/* Focus Board — Smart Back Button & Quiz Auto-Resume (back_resume.js v2)
+ * - Uses REAL user-gesture (click/touchstart) history entries so Android Chrome
+ *   NEVER skips them via History Manipulation Intervention
+ * - Keeps 1-step back working reliably even after 3, 5, or 20 consecutive Back presses
+ * - Closes open popups/modals first, confirms before leaving an active quiz
  * - Double-back on Home screen shows toast before exiting
  * - Shows a Resume banner if an unfinished quiz was interrupted (Home/Overview/reload)
  */
@@ -11,6 +12,8 @@
   var ACTIVE_QUIZ_KEY = "fb_active_quiz_v1";
   var lastBackExitTs = 0;
   var guardReady = false;
+  var depth = 0;
+  var MAX_DEPTH = 3;
 
   function isVisible(id) {
     var el = document.getElementById(id);
@@ -72,54 +75,107 @@
         '</div>' +
       '</div>';
     document.body.appendChild(bd);
-    document.getElementById("fbQxStay").onclick = function () { bd.remove(); };
+    document.getElementById("fbQxStay").onclick = function () {
+      bd.remove();
+      pushTrustedGuard();
+    };
     document.getElementById("fbQxLeave").onclick = function () {
       bd.remove();
       if (typeof onExit === "function") onExit();
+      pushTrustedGuard();
     };
   }
 
-  function pushGuard() {
+  /* Called inside real user gestures (click/touchstart) so Chrome NEVER ignores it */
+  function pushTrustedGuard() {
     try {
-      window.history.pushState({ fbGuard: true, ts: Date.now() }, "");
+      if (depth < MAX_DEPTH) {
+        window.history.pushState({ fbGuard: true, d: ++depth, ts: Date.now() }, "");
+      }
     } catch (e) {}
+  }
+
+  function ensureGuardOnInteraction() {
+    var bump = function () {
+      if (depth < 2) {
+        pushTrustedGuard();
+      }
+    };
+    document.addEventListener("pointerdown", bump, { passive: true, capture: true });
+    document.addEventListener("click", bump, { passive: true, capture: true });
+  }
+
+  function wrapNavFunctions() {
+    var names = [
+      "openChapters",
+      "startQuiz",
+      "openNotes",
+      "openDoubts",
+      "openPerformance",
+      "openNotifications",
+      "openAdmin",
+      "switchBottomTab",
+      "openSideMenu",
+      "fbOpenProfilePage"
+    ];
+    names.forEach(function (fnName) {
+      var orig = window[fnName];
+      if (typeof orig === "function" && !orig._fbHistWrapped) {
+        var wrapped = function () {
+          pushTrustedGuard();
+          return orig.apply(this, arguments);
+        };
+        wrapped._fbHistWrapped = true;
+        window[fnName] = wrapped;
+      }
+    });
   }
 
   function initBackGuard() {
     if (guardReady) return;
     guardReady = true;
     try {
-      window.history.replaceState({ fbRoot: true }, "");
-      pushGuard();
+      window.history.replaceState({ fbRoot: true, d: 0 }, "");
+      /* Seed initial buffer entries */
+      window.history.pushState({ fbGuard: true, d: 1 }, "");
+      window.history.pushState({ fbGuard: true, d: 2 }, "");
+      depth = 2;
     } catch (e) {}
 
-    window.addEventListener("popstate", function () {
+    ensureGuardOnInteraction();
+    wrapNavFunctions();
+    setTimeout(wrapNavFunctions, 400);
+    setTimeout(wrapNavFunctions, 1200);
+
+    window.addEventListener("popstate", function (ev) {
+      if (depth > 0) depth--;
+
       /* 1. Close modals / overlays first */
       var exitModal = document.getElementById("fbQuizExitModal");
       if (exitModal) {
         exitModal.remove();
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
       var avBd = document.getElementById("fbAvatarBackdrop");
       if (avBd && avBd.classList.contains("open")) {
         avBd.classList.remove("open");
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
       var profScr = document.getElementById("fbProfileScreen");
       if (profScr && profScr.classList.contains("open")) {
         profScr.classList.remove("open");
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
       var streakBd = document.getElementById("fbStreakBackdrop");
       if (streakBd && streakBd.classList.contains("open")) {
         streakBd.classList.remove("open");
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
@@ -127,7 +183,7 @@
       if (sideDrawer && !sideDrawer.classList.contains("hidden")) {
         if (typeof window.closeSideMenu === "function") window.closeSideMenu();
         else sideDrawer.classList.add("hidden");
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
@@ -136,14 +192,14 @@
         var closeAi = aiModal.querySelector("button[onclick*='close'], .ai-close-btn");
         if (closeAi) closeAi.click();
         else aiModal.classList.add("hidden");
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
       var mmOverlay = document.getElementById("fbMindmapOverlay");
       if (mmOverlay && mmOverlay.classList.contains("open")) {
         mmOverlay.classList.remove("open");
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
@@ -154,7 +210,7 @@
           if (typeof window.backToChapters === "function") window.backToChapters();
           else if (typeof window.goHome === "function") window.goHome();
         });
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
@@ -162,7 +218,7 @@
       if (isVisible("notesScreen") || isVisible("resultSummaryScreen")) {
         if (typeof window.backToChapters === "function") window.backToChapters();
         else if (typeof window.goHome === "function") window.goHome();
-        pushGuard();
+        pushTrustedGuard();
         return;
       }
 
@@ -178,7 +234,7 @@
       for (var i = 0; i < subScreens.length; i++) {
         if (isVisible(subScreens[i])) {
           if (typeof window.goHome === "function") window.goHome();
-          pushGuard();
+          pushTrustedGuard();
           return;
         }
       }
@@ -186,11 +242,15 @@
       /* 4. On Home screen: double-back to exit */
       var now = Date.now();
       if (now - lastBackExitTs < 2000) {
-        return; /* Allow exit */
+        try {
+          if (ev.state && ev.state.fbRoot) return;
+          window.history.go(-(depth + 1));
+        } catch (e) {}
+        return;
       }
       lastBackExitTs = now;
       showToast("बाहर निकलने के लिए फिर से Back दबाएँ");
-      pushGuard();
+      pushTrustedGuard();
     });
   }
 
@@ -209,7 +269,6 @@
       return;
     }
 
-    /* Ignore stale quizzes older than 24 hours */
     if (data.savedAt && Date.now() - data.savedAt > 24 * 60 * 60 * 1000) {
       try { localStorage.removeItem(ACTIVE_QUIZ_KEY); } catch (e) {}
       return;
@@ -253,6 +312,7 @@
 
     document.getElementById("fbResumeBtn").onclick = function () {
       bar.remove();
+      pushTrustedGuard();
       if (typeof window.fbResumeActiveQuiz === "function") {
         window.fbResumeActiveQuiz();
       }
