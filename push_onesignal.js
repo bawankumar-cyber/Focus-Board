@@ -1,4 +1,4 @@
-/* Focus Board — Background Push Notifications (push_onesignal.js v3 — Final)
+/* Focus Board — Background Push Notifications (push_onesignal.js v4 — Final)
  * - Hides raw ID from students for a clean UI
  * - Uses target_channel: "push" + keepalive: true so push always fires even if app closes immediately
  * - Auto opt-in when permission is already granted
@@ -17,6 +17,32 @@
   var isOptedIn = false;
   var lastErr = "";
   var lastPushTs = 0;
+
+  var lastSyncedCls = "";
+
+  function getActiveClass() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      var raw = String((saved && saved.cls) || "").toLowerCase();
+      if (raw.indexOf("10") !== -1 || raw.indexOf("matric") !== -1) return "10th";
+    } catch (e) {}
+    return "12th Arts";
+  }
+
+  function syncPushClassTag(force) {
+    var cls = getActiveClass();
+    if (!force && cls === lastSyncedCls) return;
+    window.OneSignalDeferred = window.OneSignalDeferred || [];
+    window.OneSignalDeferred.push(async function (OneSignal) {
+      try {
+        if (OneSignal.User && typeof OneSignal.User.addTag === "function") {
+          await OneSignal.User.addTag("cls", cls);
+          lastSyncedCls = cls;
+        }
+      } catch (e) {}
+    });
+  }
+  window.fbSyncPushClassTag = syncPushClassTag;
 
   function loadOneSignalSDK() {
     if (sdkLoaded) return;
@@ -58,6 +84,7 @@
       } catch (e) {
         lastErr = (e && e.message) ? e.message : String(e);
       }
+      syncPushClassTag(true);
       updatePushButtons();
     });
 
@@ -166,7 +193,8 @@
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               author: payload.author || "कोई छात्र",
-              subject: payload.subject || "Class 12 Arts",
+              subject: payload.subject || (getActiveClass() === "10th" ? "Class 10th" : "Class 12 Arts"),
+              cls: (payload.cls && String(payload.cls).toLowerCase().indexOf("10") !== -1) ? "10th" : (String(payload.subject || "").indexOf("10th ") === 0 ? "10th" : getActiveClass()),
               text: payload.text || "नया Doubt पूछा गया है।"
             })
           }).catch(function () {});
@@ -180,6 +208,10 @@
   function init() {
     loadOneSignalSDK();
     injectAll();
+    setInterval(function () { syncPushClassTag(false); }, 3000);
+    window.addEventListener("storage", function (ev) {
+      if (ev && ev.key === "studentProfile") syncPushClassTag(true);
+    });
   }
 
   if (document.readyState === "loading") {
