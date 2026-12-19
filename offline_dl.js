@@ -153,6 +153,28 @@
     document.head.appendChild(st);
   }
 
+  function getActiveClass() {
+    try {
+      var p = JSON.parse(localStorage.getItem("studentProfile"));
+      if (p && String(p.cls || "").indexOf("10") !== -1) return "10th";
+    } catch (e) {}
+    return "12th Arts";
+  }
+
+  function getItemClass(item) {
+    if (item && item.cls) {
+      return String(item.cls).indexOf("10") !== -1 ? "10th" : "12th Arts";
+    }
+    var subj = item && item.subject ? String(item.subject) : "";
+    return subj.indexOf("10_") === 0 ? "10th" : "12th Arts";
+  }
+
+  function displaySubjectName(subj) {
+    var s = String(subj || "");
+    if (s.indexOf("10_") === 0) return s.slice(3).replace(/SocialScience/, "Social Science");
+    return s;
+  }
+
   function makeKey(subject, chapter) {
     return String(subject) + "||" + String(chapter);
   }
@@ -241,9 +263,11 @@
 
     try {
       var store = loadStore();
+      var itemCls = String(subject || "").indexOf("10_") === 0 ? "10th" : getActiveClass();
       store[makeKey(subject, chapter)] = {
         subject: subject,
         chapter: chapter,
+        cls: itemCls,
         count: clean.length,
         savedAt: Date.now(),
         questions: clean
@@ -369,9 +393,15 @@
     var listEl = document.getElementById("downloadsList");
     if (!listEl) return;
 
+    var activeCls = getActiveClass();
+    var headTitle = document.querySelector("#downloadsScreen .dl-top-head h2");
+    if (headTitle) {
+      headTitle.textContent = "⬇️ Downloads • " + (activeCls === "10th" ? "Class 10th" : "Class 12th");
+    }
+
     var store = loadStore();
     var items = Object.keys(store).map(function (k) { return store[k]; }).filter(function (x) {
-      return x && x.subject && x.chapter && Array.isArray(x.questions);
+      return x && x.subject && x.chapter && Array.isArray(x.questions) && getItemClass(x) === activeCls;
     });
     items.sort(function (a, b) { return (b.savedAt || 0) - (a.savedAt || 0); });
 
@@ -391,7 +421,7 @@
       listEl.innerHTML =
         '<div class="dl-empty">' +
         '  <div style="font-size:32px;margin-bottom:6px;">📥</div>' +
-        '  <strong style="color:#f8fafc;display:block;margin-bottom:4px;">Abhi koi chapter download nahi hai</strong>' +
+        '  <strong style="color:#f8fafc;display:block;margin-bottom:4px;">' + (activeCls === "10th" ? "Class 10th" : "Class 12th") + ' mein abhi koi chapter download nahi hai</strong>' +
         '  Kisi bhi subject ke chapters kholein aur uske aage <b>⬇️ Download</b> button dabayein — fir bina internet ke quiz khel sakenge!' +
         '</div>';
       return;
@@ -414,7 +444,7 @@
         '  <button type="button" class="dl-del-btn" title="Delete">🗑️</button>' +
         '</div>';
       card.querySelector(".dl-item-title").textContent = item.chapter;
-      card.querySelector(".dl-item-meta").textContent = item.subject + " • Saved " + formatSavedDate(item.savedAt || Date.now());
+      card.querySelector(".dl-item-meta").textContent = displaySubjectName(item.subject) + " • Saved " + formatSavedDate(item.savedAt || Date.now());
       card.querySelector(".dl-item-badge").textContent = (item.count || item.questions.length) + " Qs";
       card.querySelector(".dl-play-btn").onclick = function () {
         playOfflineQuiz(item.subject, item.chapter);
