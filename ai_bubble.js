@@ -72,10 +72,10 @@
       #aiGuruScreen {
         position: fixed !important;
         top: 0 !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-        z-index: 9999;
+        z-index: 98000 !important;
         display: flex; flex-direction: column;
         width: 100% !important; max-width: 100% !important;
-        height: 100vh; height: 100dvh;
+        height: 100vh !important; height: 100dvh !important;
         background: linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
         border: none !important; border-radius: 0 !important; overflow: hidden;
         padding: 0 !important; margin: 0 !important;
@@ -146,7 +146,7 @@
       .aig-chip:active { border-color: #818cf8; background: rgba(79, 70, 229, 0.24); }
 
       #aiChatFeed.aig-feed {
-        flex: 1; overflow-y: auto; padding: 14px 14px 18px 14px;
+        flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px 18px 14px;
         display: flex; flex-direction: column; gap: 12px;
         background: transparent; margin: 0; max-height: none; border: none;
       }
@@ -479,7 +479,7 @@
 
       /* Fullscreen image zoom modal */
       .aig-img-modal {
-        position: fixed; inset: 0; z-index: 10010;
+        position: fixed; inset: 0; z-index: 98500;
         background: rgba(2, 6, 23, 0.92);
         display: none; align-items: center; justify-content: center; padding: 18px;
       }
@@ -1322,8 +1322,47 @@
   }
 
   /* ---------- PROFESSIONAL UI RENDER ---------- */
-  function upgradeAiGuruScreen() {
+  function ensureAiGuruOnBody() {
     var sc = document.getElementById("aiGuruScreen");
+    if (sc && sc.parentNode !== document.body) {
+      document.body.appendChild(sc);
+    }
+    return sc;
+  }
+
+  function captureScreenBeforeAi() {
+    var ids = [
+      "resultSummaryScreen",
+      "notesScreen",
+      "chapterScreen",
+      "studyScreen",
+      "doubtScreen",
+      "performanceScreen",
+      "notifScreen",
+      "adminScreen",
+      "homeScreen"
+    ];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && !el.classList.contains("hidden")) {
+        var st = window.getComputedStyle(el);
+        if (st.display !== "none" && st.visibility !== "hidden") {
+          return ids[i];
+        }
+      }
+    }
+    return "";
+  }
+
+  window.fbStopAiSpeech = function () {
+    stopAiSpeech();
+    try {
+      if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    } catch (e) {}
+  };
+
+  function upgradeAiGuruScreen() {
+    var sc = ensureAiGuruOnBody();
     if (!sc || sc.dataset.proReady === "7") return;
     sc.dataset.proReady = "7";
 
@@ -2134,23 +2173,32 @@
   function clamp(val, min, max) { return Math.max(min, Math.min(max, val)); }
 
   window.closeAiGuruFull = function () {
-    stopAiSpeech();
+    window.fbStopAiSpeech();
     document.body.classList.remove("ai-full-open");
     window.toggleAiHistoryDrawer(false);
-    if (typeof window.switchBottomTab === "function") {
+    if (typeof window.fbCloseAiGuru === "function") {
+      window.fbCloseAiGuru();
+      setTimeout(updateVisibility, 15);
+      return;
+    }
+    var prev = window.fbLastScreenBeforeAi || "";
+    window.fbLastScreenBeforeAi = "";
+    var aiSc = document.getElementById("aiGuruScreen");
+    if (aiSc) aiSc.classList.add("hidden");
+    if (prev && prev !== "homeScreen" && prev !== "aiGuruScreen" && document.getElementById(prev)) {
+      if (typeof window.hideAllScreens === "function") window.hideAllScreens();
+      document.getElementById(prev).classList.remove("hidden");
+    } else if (typeof window.switchBottomTab === "function") {
       window.switchBottomTab("home");
     } else if (typeof window.goHome === "function") {
       window.goHome();
-    } else {
-      var aiSc = document.getElementById("aiGuruScreen");
-      if (aiSc) aiSc.classList.add("hidden");
     }
     setTimeout(updateVisibility, 15);
   };
 
   function updateVisibility() {
     var btn = document.getElementById("aiGuruFloat");
-    var aiSc = document.getElementById("aiGuruScreen");
+    var aiSc = ensureAiGuruOnBody();
     var isOpen = !!(aiSc && !aiSc.classList.contains("hidden"));
     if (isOpen) {
       upgradeAiGuruScreen();
@@ -2159,6 +2207,7 @@
     } else {
       document.body.classList.remove("ai-full-open");
       if (btn) btn.classList.remove("hidden-on-ai");
+      window.fbStopAiSpeech();
     }
   }
 
@@ -2211,6 +2260,8 @@
       if (!dragging) return;
       dragging = false; btn.classList.remove("dragging");
       if (!moved) {
+        var fromScr = captureScreenBeforeAi();
+        if (fromScr && fromScr !== "aiGuruScreen") window.fbLastScreenBeforeAi = fromScr;
         if (typeof window.switchBottomTab === "function") window.switchBottomTab("ai");
         upgradeAiGuruScreen();
         updateVisibility();
@@ -2247,15 +2298,31 @@
     var prevHideAll = window.hideAllScreens;
     window.hideAllScreens = function () {
       if (typeof prevHideAll === "function") prevHideAll();
+      var aiSc = document.getElementById("aiGuruScreen");
+      if (aiSc && aiSc.classList.contains("hidden")) window.fbStopAiSpeech();
       setTimeout(updateVisibility, 10);
     };
     var prevSwitch = window.switchBottomTab;
     if (typeof prevSwitch === "function") {
       window.switchBottomTab = function (tab) {
+        if (tab === "ai") {
+          var fromScr = captureScreenBeforeAi();
+          if (fromScr && fromScr !== "aiGuruScreen" && !window.fbLastScreenBeforeAi) {
+            window.fbLastScreenBeforeAi = fromScr;
+          }
+        } else {
+          window.fbStopAiSpeech();
+        }
         prevSwitch(tab);
         setTimeout(updateVisibility, 10);
       };
     }
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) window.fbStopAiSpeech();
+    });
+    window.addEventListener("pagehide", function () {
+      window.fbStopAiSpeech();
+    });
     updateVisibility();
   }
 
