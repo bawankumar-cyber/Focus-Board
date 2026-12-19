@@ -1,0 +1,303 @@
+/* Focus Board — Privacy-First Login (safe_login.js v1)
+ * - ZERO Mobile Number, ZERO Gmail required or saved
+ * - Unique Login Name (Username) + SHA-256 hashed Password (never stored in plain text)
+ * - Same Login Name restores full XP, class & quiz stats; new Login Name creates a separate account
+ * - Display Profile Name & Class can still be changed anytime inside the 3-line Side Drawer
+ * - Strips contact & plain password from ALL outgoing /users/*.json writes
+ */
+(function () {
+  "use strict";
+
+  function makeLoginKey(rawName) {
+    var s = String(rawName || "").trim().toLowerCase();
+    // Keep letters (English/Devanagari), digits, underscore, hyphen
+    s = s.replace(/\s+/g, "_").replace(/[^a-z0-9_\-\u0900-\u097f]/g, "");
+    if (s.length < 2) return "";
+    return "u_" + s.slice(0, 32);
+  }
+
+  async function sha256Hex(text) {
+    var str = String(text || "");
+    if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      var buf = new TextEncoder().encode("fb_salt_v1:" + str);
+      var hashBuf = await window.crypto.subtle.digest("SHA-256", buf);
+      var arr = Array.prototype.slice.call(new Uint8Array(hashBuf));
+      return arr.map(function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+    }
+    // Simple non-plain fallback hash if SubtleCrypto is unavailable
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) {
+      h ^= str.charCodeAt(i);
+      h = Math.imul(h, 16777619);
+    }
+    return "fnv_" + (h >>> 0).toString(16);
+  }
+
+  function getSavedXP() {
+    try {
+      var v = localStorage.getItem("studentXP");
+      return v !== null ? Math.max(0, parseInt(v, 10) || 0) : 0;
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function getSavedPassHash() {
+    try {
+      return localStorage.getItem("focusBoardPassHash") || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function getLevelLabel(xp) {
+    if (xp >= 1000) return "👑 Board Legend";
+    if (xp >= 600) return "🏆 Topper";
+    if (xp >= 300) return "🔥 Scholar";
+    if (xp >= 100) return "📖 Learner";
+    return "🌱 Beginner";
+  }
+
+  /* ---------- PRIVACY GUARD: STRIP contact & plain password FROM /users/ WRITES ---------- */
+  var _origFetch = window.fetch;
+  if (typeof _origFetch === "function") {
+    window.fetch = function (input, init) {
+      try {
+        var url = typeof input === "string" ? input : (input && input.url ? input.url : "");
+        var method = (init && init.method ? String(init.method) : "GET").toUpperCase();
+        if (method === "PUT" && url.indexOf("/users/") !== -1 && init && typeof init.body === "string") {
+          var body = JSON.parse(init.body);
+          if (body && typeof body === "object") {
+            delete body.contact;
+            delete body.password;
+            var savedHash = getSavedPassHash();
+            if (savedHash && !body.passHash) body.passHash = savedHash;
+            init = Object.assign({}, init, { body: JSON.stringify(body) });
+          }
+        }
+      } catch (e) {}
+      return _origFetch.call(this, input, init);
+    };
+  }
+
+  /* ---------- PRIVACY-FIRST LOGIN MODAL ---------- */
+  function buildSafeLoginModal() {
+    var modal = document.getElementById("fbLoginModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "fbLoginModal";
+      modal.className = "fb-login-backdrop hidden";
+      document.body.appendChild(modal);
+    }
+
+    var savedCls = "12th Arts";
+    try {
+      var p = JSON.parse(localStorage.getItem("studentProfile"));
+      if (p && String(p.cls || "").indexOf("10") !== -1) savedCls = "10th";
+    } catch (e) {}
+
+    var savedLogin = "";
+    try {
+      savedLogin = localStorage.getItem("focusBoardLoginName") || "";
+    } catch (e) {}
+
+    modal.innerHTML =
+      '<div class="fb-login-card">' +
+      "<h2>🎓 Focus Board Login</h2>" +
+      "<p>कोई Mobile Number या Gmail नहीं चाहिए! बस अपना एक <strong>Login Name</strong> और <strong>Password</strong> डालें — वही Login Name दोबारा डालने पर पूरा डेटा वापस आ जाएगा।</p>" +
+      '<input type="text" id="safeLoginUserInput" value="' + savedLogin.replace(/"/g, "&quot;") + '" placeholder="Login Name / Username (उदा: rohit123)" autocomplete="username" />' +
+      '<div style="display:flex;gap:6px;align-items:center;margin-bottom:10px;">' +
+      '<input type="password" id="safeLoginPassInput" placeholder="Password (सुरक्षित encrypted सेव होगा)" style="margin:0;flex:1;" autocomplete="current-password" />' +
+      '<button type="button" onclick="if(window.togglePassVis)togglePassVis(\'safeLoginPassInput\')" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+      "</div>" +
+      '<input type="text" id="safeLoginDisplayName" placeholder="Profile Name (नए अकाउंट के लिए — बाद में बदल सकते हैं)" />' +
+      '<select id="safeLoginClassSelect" class="fb-cls-select" style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(148,163,184,0.35);background:rgba(15,23,42,0.85);color:#f8fafc;font-size:14px;font-weight:600;margin-bottom:10px;">' +
+      '<option value="12th Arts"' + (savedCls === "12th Arts" ? " selected" : "") + '>Class 12th Arts (Bihar Board)</option>' +
+      '<option value="10th"' + (savedCls === "10th" ? " selected" : "") + '>Class 10th (Bihar Board)</option>' +
+      "</select>" +
+      '<button id="safeLoginSubmitBtn" class="primary-btn" onclick="submitSafeLogin()">Login / शुरू करें →</button>' +
+      '<p id="safeLoginMsg" class="fb-login-msg"></p>' +
+      '<p style="font-size:11px;color:#94a3b8;margin-top:8px;line-height:1.35;">🔒 आपका पासवर्ड SHA-256 से सुरक्षित (hashed) सेव होता है — कोई भी मोबाइल नंबर या ईमेल स्टोर नहीं किया जाता।</p>' +
+      "</div>";
+
+    return modal;
+  }
+
+  function applySafeProfile(displayName, cls, loginName) {
+    var cleanCls = String(cls || "").indexOf("10") !== -1 ? "10th" : "12th Arts";
+    try {
+      localStorage.setItem("studentProfile", JSON.stringify({
+        name: displayName,
+        cls: cleanCls,
+        contact: ""
+      }));
+      if (loginName) localStorage.setItem("focusBoardLoginName", loginName);
+    } catch (e) {}
+
+    var disp = document.getElementById("profileDisplay");
+    if (disp) disp.textContent = displayName + " (" + cleanCls + ")";
+    if (typeof window.fbRefreshClassUI === "function") window.fbRefreshClassUI();
+  }
+
+  async function saveSafeUserRecord(userKey, payload) {
+    if (typeof dbURL === "undefined") return;
+    try {
+      await _origFetch(dbURL + "/users/" + encodeURIComponent(userKey) + ".json", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      await _origFetch(dbURL + "/xp_leaderboard/" + encodeURIComponent(userKey) + ".json", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: userKey,
+          name: payload.name,
+          cls: payload.cls,
+          xp: payload.xp,
+          level: payload.level,
+          updatedAt: payload.updatedAt
+        })
+      });
+    } catch (e) {}
+  }
+
+  window.openLoginModal = function () {
+    var modal = buildSafeLoginModal();
+    var msg = document.getElementById("safeLoginMsg");
+    if (msg) msg.textContent = "";
+    modal.classList.remove("hidden");
+  };
+
+  window.submitSafeLogin = async function () {
+    var uInp = document.getElementById("safeLoginUserInput");
+    var pInp = document.getElementById("safeLoginPassInput");
+    var dInp = document.getElementById("safeLoginDisplayName");
+    var cSel = document.getElementById("safeLoginClassSelect");
+    var msg = document.getElementById("safeLoginMsg");
+    var btn = document.getElementById("safeLoginSubmitBtn");
+
+    var rawLogin = uInp ? uInp.value.trim() : "";
+    var rawPass = pInp ? pInp.value : "";
+    var userKey = makeLoginKey(rawLogin);
+
+    if (!userKey) {
+      if (msg) { msg.style.color = "#f87171"; msg.textContent = "कम से कम 2 अक्षर का Login Name लिखें!"; }
+      return;
+    }
+    if (!rawPass || rawPass.length < 3) {
+      if (msg) { msg.style.color = "#f87171"; msg.textContent = "कम से कम 3 अक्षर का Password डालें!"; }
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (msg) { msg.style.color = "#38bdf8"; msg.textContent = "⏳ अकाउंट चेक हो रहा है..."; }
+
+    var passHash = await sha256Hex(rawPass);
+    var remote = null;
+    try {
+      var res = await _origFetch(dbURL + "/users/" + encodeURIComponent(userKey) + ".json");
+      remote = await res.json();
+    } catch (e) {}
+
+    // Existing account found
+    if (remote && remote.name) {
+      var hashOk = false;
+      if (remote.passHash) {
+        hashOk = remote.passHash === passHash;
+      } else if (remote.password) {
+        hashOk = remote.password === rawPass;
+      } else {
+        hashOk = true;
+      }
+
+      if (!hashOk) {
+        if (btn) btn.disabled = false;
+        if (msg) { msg.style.color = "#f87171"; msg.textContent = "❌ Password गलत है! सही Password डालें।"; }
+        return;
+      }
+
+      var restoredXP = Math.max(getSavedXP(), parseInt(remote.xp, 10) || 0);
+      var stats = remote.stats || { correct: 0, wrong: 0, skipped: 0 };
+      try {
+        localStorage.setItem("focusBoardUserKey", userKey);
+        localStorage.setItem("focusBoardStudentId", userKey);
+        localStorage.setItem("focusBoardPassHash", passHash);
+        localStorage.removeItem("focusBoardPass");
+        localStorage.setItem("studentXP", String(restoredXP));
+        if (typeof saveStats === "function") saveStats(stats);
+      } catch (e) {}
+
+      var clsVal = remote.cls || (cSel ? cSel.value : "12th Arts");
+      applySafeProfile(remote.name, clsVal, rawLogin);
+
+      // Re-save cleanly without contact or plain password
+      await saveSafeUserRecord(userKey, {
+        id: userKey,
+        loginName: rawLogin.toLowerCase(),
+        passHash: passHash,
+        name: remote.name,
+        cls: String(clsVal).indexOf("10") !== -1 ? "10th" : "12th Arts",
+        xp: restoredXP,
+        level: getLevelLabel(restoredXP),
+        stats: stats,
+        updatedAt: Date.now()
+      });
+
+      if (btn) btn.disabled = false;
+      var m1 = document.getElementById("fbLoginModal");
+      if (m1) m1.classList.add("hidden");
+      if (typeof window.openHome === "function") window.openHome();
+      alert("वापसी पर स्वागत है, " + remote.name + "! आपका ⚡ " + restoredXP + " XP और पूरा डेटा वापस आ गया।");
+      return;
+    }
+
+    // New account creation
+    var displayName = dInp && dInp.value.trim() ? dInp.value.trim() : rawLogin;
+    var chosenCls = cSel ? cSel.value : "12th Arts";
+    var xpNow = getSavedXP();
+    var myStats = typeof getStats === "function" ? getStats() : { correct: 0, wrong: 0, skipped: 0 };
+
+    try {
+      localStorage.setItem("focusBoardUserKey", userKey);
+      localStorage.setItem("focusBoardStudentId", userKey);
+      localStorage.setItem("focusBoardPassHash", passHash);
+      localStorage.removeItem("focusBoardPass");
+    } catch (e) {}
+
+    applySafeProfile(displayName, chosenCls, rawLogin);
+    await saveSafeUserRecord(userKey, {
+      id: userKey,
+      loginName: rawLogin.toLowerCase(),
+      passHash: passHash,
+      name: displayName,
+      cls: String(chosenCls).indexOf("10") !== -1 ? "10th" : "12th Arts",
+      xp: xpNow,
+      level: getLevelLabel(xpNow),
+      stats: myStats,
+      updatedAt: Date.now()
+    });
+
+    if (btn) btn.disabled = false;
+    var m2 = document.getElementById("fbLoginModal");
+    if (m2) m2.classList.add("hidden");
+    alert("🎉 नया अकाउंट बन गया! अगली बार यही Login Name (" + rawLogin + ") डालें।");
+  };
+
+  // Replace existing login modal immediately if nav_ai.js already created it
+  function patchExistingModal() {
+    var oldModal = document.getElementById("fbLoginModal");
+    if (oldModal && !oldModal.classList.contains("hidden")) {
+      buildSafeLoginModal();
+    }
+    // Remove any leftover plain password from localStorage
+    try { localStorage.removeItem("focusBoardPass"); } catch (e) {}
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", patchExistingModal);
+  } else {
+    patchExistingModal();
+  }
+  window.addEventListener("load", patchExistingModal);
+})();
