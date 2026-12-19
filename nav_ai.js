@@ -880,6 +880,9 @@
     var uid = getStudentId();
     var myProf = getStudentProfile();
     var myXP = getTotalXP();
+    var myCls = String((myProf && myProf.cls) || "").indexOf("10") !== -1 ? "10th" : "12th Arts";
+    var titleEl = sc.querySelector(".xp-pw-title");
+    if (titleEl) titleEl.textContent = "Leaderboard • " + (myCls === "10th" ? "Class 10th" : "Class 12th");
 
     podiumEl.innerHTML = '<div class="xp-lvl-label">Level loading...</div>';
     zoneEl.innerHTML = '<p style="color:#94a3b8;font-size:12px;text-align:center;margin:0;">10-Day Zone loading...</p>';
@@ -895,6 +898,7 @@
         var rid = String(item.id || key || "").trim();
         if (!rid || rid === "null" || rid === "undefined") return;
         var rname = String(item.name || "").trim();
+        var rcls = String(item.cls || "").indexOf("10") !== -1 ? "10th" : "12th Arts";
         var rxp = parseInt(item.xp, 10);
         if (isNaN(rxp) || rxp < 0) rxp = 0;
 
@@ -906,11 +910,13 @@
           merged[rid] = {
             id: rid,
             name: rname || "Student",
+            cls: rcls,
             xp: rxp,
             updatedAt: item.updatedAt || 0
           };
         } else {
           if (rxp > existing.xp) existing.xp = rxp;
+          if (item.cls) existing.cls = rcls;
           if (rname && rname !== "Guest Student" && rname !== "Student") {
             existing.name = rname;
           } else if (rname && (!existing.name || existing.name === "Student")) {
@@ -948,6 +954,7 @@
         merged[uid] = {
           id: uid,
           name: (myProf.name && myProf.name.trim()) ? myProf.name.trim() : "Guest Student",
+          cls: myCls,
           xp: myXP,
           updatedAt: Date.now()
         };
@@ -964,7 +971,12 @@
         }
       }
 
-      var rows = Object.keys(merged).map(function (k) { return merged[k]; });
+      /* Separate leaderboard by class: 10th sees only 10th, 12th sees only 12th */
+      var rows = Object.keys(merged).map(function (k) { return merged[k]; }).filter(function (r) {
+        if (!r) return false;
+        if (r.id === uid) return true;
+        return (r.cls || "12th Arts") === myCls;
+      });
       rows.sort(function (a, b) {
         if ((b.xp || 0) !== (a.xp || 0)) return (b.xp || 0) - (a.xp || 0);
         return (a.updatedAt || 0) - (b.updatedAt || 0);
