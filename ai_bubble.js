@@ -626,6 +626,11 @@
       }
       return m;
     });
+    // Guard against truncated SVG responses so raw broken code never leaks into chat
+    if (/```(?:svg|xml|html)?\s*<svg/i.test(text) || /<svg[\s>]/i.test(text)) {
+      text = text.replace(/```(?:svg|xml|html)?\s*<svg[\s\S]*$/i, "\n⚠️ यह डायग्राम बीच में अधूरा रह गया (Worker token limit)। कृपया छोटा डायग्राम माँगें या 'दोबारा बनाओ' लिखें।");
+      text = text.replace(/<svg[\s\S]*$/i, "\n⚠️ यह डायग्राम बीच में अधूरा रह गया। कृपया छोटा डायग्राम माँगें या 'दोबारा बनाओ' लिखें।");
+    }
     return { text: text, svgs: svgs };
   }
 
@@ -1458,7 +1463,20 @@
       }
     } else {
       var div = document.createElement("div");
-      renderBotReplyWithSvgs(div, text);
+      var histMap = (String(text || "").indexOf("🗺️ ") === 0) ? findVerifiedMap(text) : null;
+      if (histMap) {
+        var hImg = document.createElement("img");
+        hImg.src = histMap.imgUrl;
+        hImg.alt = histMap.title;
+        hImg.style.cssText = "display:block;width:100%;height:auto;border-radius:8px;background:#fff;margin-bottom:6px;cursor:zoom-in;";
+        hImg.onclick = function () { if (typeof window.openAiImageModal === "function") window.openAiImageModal(histMap.imgUrl); };
+        div.appendChild(hImg);
+        var hTxt = document.createElement("div");
+        hTxt.innerHTML = formatReply(histMap.summary);
+        div.appendChild(hTxt);
+      } else {
+        renderBotReplyWithSvgs(div, text);
+      }
       bubble.appendChild(div);
       if (!isError && text) {
         var sBtn = document.createElement("button");
@@ -1713,6 +1731,99 @@
 
   var CREATOR_REPLY_TEXT = "मुझे Focus Board टीम (Focus Board के बिल्डर Bawan Sir) ने तैयार किया है—मेरा मक़सद बिहार बोर्ड के छात्रों की बोर्ड परीक्षा की तैयारी को आसान और तेज़ बनाना है। मैं आपका अपना AI Guru हूँ—बताओ आज किस टॉपिक में मदद करूँ?";
 
+  var VERIFIED_MAPS = [
+    {
+      id: "bihar",
+      match: /(bihar|बिहार).{0,25}(map|naksha|नक्शा|मानचित्र|जिल|district|मॅप|मैप)|(map|naksha|नक्शा|मानचित्र|मैप).{0,20}(bihar|बिहार)/i,
+      title: "बिहार का मानचित्र (38 ज़िले • हिंदी)",
+      imgUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/BiharDistricts_hi.svg",
+      summary: "बिहार में कुल **38 ज़िले** और **9 प्रमंडल** हैं। राजधानी: **पटना**।",
+      credit: "स्रोत: Wikimedia Commons (Public Domain / CC)"
+    },
+    {
+      id: "india",
+      match: /(india|bharat|hindustan|भारत|हिंदुस्तान|इंडिया).{0,25}(map|naksha|नक्शा|मानचित्र|राजधानी|capital|state|राज्य|मैप)|(map|naksha|नक्शा|मानचित्र|मैप).{0,20}(india|bharat|भारत|इंडिया)/i,
+      title: "भारत का राजनीतिक मानचित्र (राज्य एवं राजधानियाँ)",
+      imgUrl: "https://commons.wikimedia.org/wiki/Special:FilePath/India_-_administrative_map.png",
+      summary: "भारत में वर्तमान में **28 राज्य** और **8 केंद्र शासित प्रदेश** हैं। राजधानी: **नई दिल्ली**।",
+      credit: "स्रोत: Wikimedia Commons (CC BY-SA)"
+    }
+  ];
+
+  function findVerifiedMap(q) {
+    if (!q) return null;
+    var s = String(q);
+    for (var i = 0; i < VERIFIED_MAPS.length; i++) {
+      if (VERIFIED_MAPS[i].match.test(s)) return VERIFIED_MAPS[i];
+    }
+    return null;
+  }
+
+  function appendVerifiedMapRow(mapObj, timeStr) {
+    var feed = document.getElementById("aiChatFeed");
+    if (!feed) return;
+    var welcome = feed.querySelector(".aig-welcome");
+    if (welcome) welcome.remove();
+
+    var row = document.createElement("div");
+    row.className = "aig-msg-row bot";
+
+    var bubble = document.createElement("div");
+    bubble.className = "aig-bubble";
+
+    var card = document.createElement("div");
+    card.className = "aig-svg-card";
+
+    var titleEl = document.createElement("div");
+    titleEl.style.cssText = "font-size:13px;font-weight:800;color:#0f172a;margin-bottom:6px;text-align:center;";
+    titleEl.textContent = "🗺️ " + mapObj.title;
+
+    var img = document.createElement("img");
+    img.src = mapObj.imgUrl;
+    img.alt = mapObj.title;
+    img.loading = "eager";
+    img.style.cssText = "display:block;width:100%;height:auto;border-radius:8px;background:#ffffff;cursor:zoom-in;";
+    img.onclick = function () {
+      if (typeof window.openAiImageModal === "function") {
+        window.openAiImageModal(mapObj.imgUrl);
+      } else {
+        window.open(mapObj.imgUrl, "_blank");
+      }
+    };
+
+    var btnRow = document.createElement("div");
+    btnRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;";
+
+    var openBtn = document.createElement("a");
+    openBtn.href = mapObj.imgUrl;
+    openBtn.target = "_blank";
+    openBtn.rel = "noopener noreferrer";
+    openBtn.className = "aig-svg-dl-btn";
+    openBtn.style.textDecoration = "none";
+    openBtn.textContent = "🔍 बड़ा देखें / डाउनलोड";
+
+    btnRow.appendChild(openBtn);
+    card.appendChild(titleEl);
+    card.appendChild(img);
+    card.appendChild(btnRow);
+
+    var txt = document.createElement("div");
+    txt.style.cssText = "margin-top:8px;font-size:13px;line-height:1.45;";
+    txt.innerHTML = formatReply(mapObj.summary) + '<div style="margin-top:4px;font-size:10px;opacity:0.7;">' + escapeHtml(mapObj.credit) + '</div>';
+
+    bubble.appendChild(card);
+    bubble.appendChild(txt);
+
+    var meta = document.createElement("div");
+    meta.className = "aig-meta";
+    meta.textContent = timeStr ? ("AI Guru • " + timeStr) : "AI Guru";
+
+    row.appendChild(bubble);
+    row.appendChild(meta);
+    feed.appendChild(row);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
   function isCreatorQuestion(q) {
     if (!q) return false;
     var s = String(q).toLowerCase().trim();
@@ -1796,6 +1907,24 @@
         var box = document.getElementById("aiGuruInput");
         if (box) box.focus();
       }, 350);
+      return;
+    }
+
+    var matchedMap = !imgObj ? findVerifiedMap(q) : null;
+    if (matchedMap) {
+      setTimeout(function () {
+        if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        var tBot = nowTime();
+        var mapNote = "🗺️ " + matchedMap.title + "\n" + matchedMap.summary + "\n" + matchedMap.imgUrl;
+        session.messages.push({ role: "model", text: mapNote, time: tBot });
+        session.updatedAt = Date.now();
+        saveSessions(sessions);
+        appendVerifiedMapRow(matchedMap, tBot);
+        isBusy = false;
+        setSendDisabled(false);
+        var box = document.getElementById("aiGuruInput");
+        if (box) box.focus();
+      }, 250);
       return;
     }
 
