@@ -342,6 +342,35 @@
 
       /* Voice / Read-Aloud Controls */
       .aig-header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .aig-svg-card {
+        margin: 8px 0 6px 0;
+        padding: 10px;
+        border-radius: 12px;
+        background: #ffffff;
+        border: 1px solid rgba(148, 163, 184, 0.35);
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+        overflow: hidden;
+      }
+      .aig-svg-wrap svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        max-height: 420px;
+      }
+      .aig-svg-dl-btn {
+        margin-top: 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 11px;
+        border-radius: 999px;
+        border: none;
+        background: linear-gradient(135deg, #4f46e5, #0ea5e9);
+        color: #ffffff;
+        font-size: 11px;
+        font-weight: 700;
+        cursor: pointer;
+      }
       .aig-speak-btn {
         display: inline-flex; align-items: center; gap: 4px;
         margin-top: 8px; padding: 5px 10px; border-radius: 999px;
@@ -555,6 +584,128 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function sanitizeSvg(raw) {
+    if (!raw) return "";
+    var s = String(raw);
+    s = s.replace(/<script[\s\S]*?<\/script>/gi, "");
+    s = s.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "");
+    s = s.replace(/<(iframe|object|embed|link|meta)[^>]*>[\s\S]*?<\/>/gi, "");
+    s = s.replace(/<(iframe|object|embed|link|meta)[^>]*\/?>/gi, "");
+    s = s.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+    s = s.replace(/javascript\s*:/gi, "");
+    if (!/<svg[\s>]/i.test(s)) return "";
+    if (!/xmlns=/i.test(s)) {
+      s = s.replace(/<svg/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+    }
+    return s.trim();
+  }
+
+  function extractSvgBlocks(rawText) {
+    var text = String(rawText || "");
+    var svgs = [];
+    // First capture fenced ```svg ... ``` or ```xml ... ``` blocks containing <svg
+    text = text.replace(/```(?:svg|xml|html)?\s*([\s\S]*?<svg[\s\S]*?<\/svg>[\s\S]*?)```/gi, function (m, inner) {
+      var match = inner.match(/<svg[\s\S]*?<\/svg>/i);
+      if (match) {
+        var clean = sanitizeSvg(match[0]);
+        if (clean) {
+          svgs.push(clean);
+          return "\n__FB_SVG_SLOT_" + (svgs.length - 1) + "__\n";
+        }
+      }
+      return m;
+    });
+    // Also capture bare <svg ...>...</svg> blocks if model omitted fences
+    text = text.replace(/<svg[\s\S]*?<\/svg>/gi, function (m) {
+      var clean = sanitizeSvg(m);
+      if (clean) {
+        svgs.push(clean);
+        return "\n__FB_SVG_SLOT_" + (svgs.length - 1) + "__\n";
+      }
+      return m;
+    });
+    return { text: text, svgs: svgs };
+  }
+
+  function downloadSvgAsPng(svgMarkup, btnEl) {
+    try {
+      var svgBlob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+      var url = URL.createObjectURL(svgBlob);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth || img.width || 900;
+        var h = img.naturalHeight || img.height || 600;
+        var scale = Math.max(2, Math.min(3, 1200 / Math.max(w, 1)));
+        var canvas = document.createElement("canvas");
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+        var ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        URL.revokeObjectURL(url);
+        var pngUrl = canvas.toDataURL("image/png");
+        var a = document.createElement("a");
+        a.href = pngUrl;
+        a.download = "focus-board-diagram.png";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        if (btnEl) {
+          var old = btnEl.textContent;
+          btnEl.textContent = "✓ डाउनलोड हो गया";
+          setTimeout(function () { btnEl.textContent = old; }, 1600);
+        }
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); };
+      img.src = url;
+    } catch (e) {}
+  }
+
+  function renderBotReplyWithSvgs(container, rawText) {
+    var parsed = extractSvgBlocks(rawText);
+    var html = formatReply(parsed.text);
+    if (!parsed.svgs.length) {
+      container.innerHTML = html;
+      return;
+    }
+    var parts = html.split(/__FB_SVG_SLOT_(\d+)__/g);
+    for (var i = 0; i < parts.length; i++) {
+      if (i % 2 === 0) {
+        var chunk = parts[i].replace(/^(<br>)+|(<br>)+$/g, "");
+        if (chunk) {
+          var sp = document.createElement("div");
+          sp.innerHTML = chunk;
+          container.appendChild(sp);
+        }
+      } else {
+        var idx = parseInt(parts[i], 10);
+        var svgCode = parsed.svgs[idx];
+        if (!svgCode) continue;
+        var card = document.createElement("div");
+        card.className = "aig-svg-card";
+        var wrap = document.createElement("div");
+        wrap.className = "aig-svg-wrap";
+        wrap.innerHTML = svgCode;
+        var dlBtn = document.createElement("button");
+        dlBtn.type = "button";
+        dlBtn.className = "aig-svg-dl-btn";
+        dlBtn.textContent = "⬇️ डाउनलोड PNG";
+        (function (code, btn) {
+          btn.onclick = function () { downloadSvgAsPng(code, btn); };
+        })(svgCode, dlBtn);
+        card.appendChild(wrap);
+        card.appendChild(dlBtn);
+        container.appendChild(card);
+      }
+    }
+  }
+
+  function isDiagramRequest(q) {
+    if (!q) return false;
+    return /(diagram|flowchart|flow chart|timeline|chart|graph|svg|draw|sketch|figure|map|picture|photo|image|illustration|डायग्राम|चित्र|आरेख|फ्लोचार्ट|टाइमलाइन|चार्ट|ग्राफ|नक्शा|मैप|तस्वीर|फोटो|फ़ोटो|बनाओ|बना दो|बनाइए)/i.test(String(q));
   }
 
   function formatReply(text) {
@@ -956,6 +1107,7 @@
   function cleanTextForSpeech(text) {
     return String(text || "")
       .replace(/```[\s\S]*?```/g, " ")
+      .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
       .replace(/`([^`]+)`/g, "$1")
       .replace(/\*\*(.+?)\*\*/g, "$1")
       .replace(/\*(.+?)\*/g, "$1")
@@ -1306,7 +1458,7 @@
       }
     } else {
       var div = document.createElement("div");
-      div.innerHTML = formatReply(text);
+      renderBotReplyWithSvgs(div, text);
       bubble.appendChild(div);
       if (!isError && text) {
         var sBtn = document.createElement("button");
@@ -1408,8 +1560,18 @@
       if (!parts.length) parts.push({ text: "इस तस्वीर को समझाइए।" });
       return { role: m.role === "user" ? "user" : "model", parts: parts };
     });
-    // Silently attach active class mode directive to the latest user turn (never shown in UI)
+    // Silently attach active class mode directive (+ optional colorful SVG diagram instruction)
     var directive = buildClassModeDirective();
+    var lastUserText = "";
+    for (var j = messages.length - 1; j >= 0; j--) {
+      if (messages[j] && messages[j].role === "user" && messages[j].text) {
+        lastUserText = String(messages[j].text);
+        break;
+      }
+    }
+    if (isDiagramRequest(lastUserText)) {
+      directive += "\n\n[डायग्राम निर्देश: छात्र ने चित्र/डायग्राम/चार्ट/टाइमलाइन/मैप माँगा है। कृपया एक साफ़, रंगीन और सरल लेबल वाला SVG डायग्राम ```svg ... ``` ब्लॉक के अंदर बनाएँ (viewBox=\"0 0 600 400\", background सफेद #ffffff, मोटे व साफ़ हिंदी/अंग्रेज़ी लेबल, <script> बिल्कुल नहीं)। नीचे 2-3 लाइन में सरल व्याख्या लिखें।]";
+    }
     for (var i = built.length - 1; i >= 0; i--) {
       if (built[i].role === "user") {
         built[i].parts.unshift({ text: directive + "\n\n" });
