@@ -1355,6 +1355,7 @@
       '  <button type="button" class="aig-chip" onclick="askQuickGuru(\'भारतीय संविधान के प्रमुख मौलिक अधिकार बताइए\')">मौलिक अधिकार</button>' +
       '  <button type="button" class="aig-chip" onclick="askQuickGuru(\'शीत युद्ध के मुख्य कारण क्या थे?\')">शीत युद्ध</button>' +
       '  <button type="button" class="aig-chip" onclick="pickAiGuruImage()">+ फोटो से पूछें</button>' +
+      '  <button type="button" id="aigImgModeChip" class="aig-chip" style="border-color:rgba(245,158,11,0.55);color:#fde68a;" onclick="toggleAiImageMode()">🎨 फ़ोटो बनाएँ</button>' +
       '</div>' +
       '<div id="aiChatFeed" class="aig-feed"></div>' +
       '<div id="aigAttachBackdrop" class="aig-attach-backdrop" onclick="toggleAiAttachMenu(false)"></div>' +
@@ -1367,6 +1368,9 @@
       '  </button>' +
       '  <button type="button" class="aig-attach-opt" onclick="pickAiSource(\'file\')">' +
       '    <span class="aig-attach-ico file">📄</span><span>फ़ाइल (PDF / File)</span>' +
+      '  </button>' +
+      '  <button type="button" class="aig-attach-opt" onclick="toggleAiAttachMenu(false); toggleAiImageMode(true);">' +
+      '    <span class="aig-attach-ico gallery">🎨</span><span>फ़ोटो बनाएँ (AI Image)</span>' +
       '  </button>' +
       '</div>' +
       '<div id="aigImgPreviewBar" class="aig-img-preview-bar">' +
@@ -1844,6 +1848,147 @@
     return false;
   }
 
+  var aiImageMode = false;
+
+  window.toggleAiImageMode = function (forceOn) {
+    aiImageMode = (typeof forceOn === "boolean") ? forceOn : !aiImageMode;
+    var chip = document.getElementById("aigImgModeChip");
+    var inp = document.getElementById("aiGuruInput");
+    if (chip) {
+      if (aiImageMode) {
+        chip.style.background = "linear-gradient(135deg,#f59e0b,#ea580c)";
+        chip.style.color = "#0f172a";
+        chip.style.fontWeight = "800";
+        chip.textContent = "🎨 फ़ोटो मोड ON ×";
+      } else {
+        chip.style.background = "";
+        chip.style.color = "#fde68a";
+        chip.style.fontWeight = "";
+        chip.textContent = "🎨 फ़ोटो बनाएँ";
+      }
+    }
+    if (inp) {
+      inp.placeholder = aiImageMode
+        ? "किस टॉपिक की फ़ोटो बनानी है? लिखें..."
+        : "सवाल लिखें या फोटो भेजें...";
+      if (aiImageMode) inp.focus();
+    }
+  };
+
+  function isPhotoGenRequest(q) {
+    if (!q) return false;
+    var s = String(q).toLowerCase().trim();
+    if (/(map|naksha|नक्शा|मानचित्र|मैप)/i.test(s) && /(india|bharat|bihar|भारत|बिहार)/i.test(s)) return false;
+    if (/(flowchart|flow chart|timeline|mind\s*map|माइंड\s*मैप|फ्लोचार्ट|समयरेखा|बार\s*चार्ट|पाई\s*चार्ट|pie\s*chart|bar\s*chart)/i.test(s)) return false;
+    return /(photo|picture|image|pic|chitra|tasveer|tasvir|फ़ोटो|फोटो|तस्वीर|चित्र|पिक्चर|इमेज).{0,25}(banao|banaiye|bana|bna|dikhao|dikhaye|generate|create|draw|make|बनाओ|बनाइए|बना|दिखाओ|दिखाइए|तैयार|जेनरेट)/i.test(s) ||
+      /(banao|banaiye|bana\s*do|generate|create|make|draw|बनाओ|बनाइए|जेनरेट).{0,20}(photo|picture|image|pic|chitra|tasveer|tasvir|फ़ोटो|फोटो|तस्वीर|चित्र|पिक्चर|इमेज)/i.test(s);
+  }
+
+  function appendGeneratedImageRow(imgDataUrl, promptText, timeStr) {
+    var feed = document.getElementById("aiChatFeed");
+    if (!feed) return;
+    var welcome = feed.querySelector(".aig-welcome");
+    if (welcome) welcome.remove();
+
+    var row = document.createElement("div");
+    row.className = "aig-msg-row bot";
+
+    var bubble = document.createElement("div");
+    bubble.className = "aig-bubble";
+
+    var card = document.createElement("div");
+    card.className = "aig-svg-card";
+
+    var titleEl = document.createElement("div");
+    titleEl.style.cssText = "font-size:12.5px;font-weight:800;color:#0f172a;margin-bottom:6px;";
+    titleEl.textContent = "🎨 " + (promptText || "AI Guru फ़ोटो");
+
+    var img = document.createElement("img");
+    img.src = imgDataUrl;
+    img.alt = promptText || "AI Guru Image";
+    img.style.cssText = "display:block;width:100%;height:auto;border-radius:10px;background:#0f172a;cursor:zoom-in;";
+    img.onclick = function () {
+      if (typeof window.openAiImageModal === "function") {
+        window.openAiImageModal(imgDataUrl);
+      }
+    };
+
+    var btnRow = document.createElement("div");
+    btnRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;";
+
+    var dlBtn = document.createElement("a");
+    dlBtn.href = imgDataUrl;
+    dlBtn.download = "focus-board-image.jpg";
+    dlBtn.className = "aig-svg-dl-btn";
+    dlBtn.style.textDecoration = "none";
+    dlBtn.textContent = "⬇️ डाउनलोड फ़ोटो";
+
+    var zoomBtn = document.createElement("button");
+    zoomBtn.type = "button";
+    zoomBtn.className = "aig-svg-dl-btn";
+    zoomBtn.textContent = "🔍 बड़ा देखें";
+    zoomBtn.onclick = function () {
+      if (typeof window.openAiImageModal === "function") {
+        window.openAiImageModal(imgDataUrl);
+      }
+    };
+
+    btnRow.appendChild(dlBtn);
+    btnRow.appendChild(zoomBtn);
+    card.appendChild(titleEl);
+    card.appendChild(img);
+    card.appendChild(btnRow);
+    bubble.appendChild(card);
+
+    var meta = document.createElement("div");
+    meta.className = "aig-meta";
+    meta.textContent = timeStr ? ("AI Guru • " + timeStr) : "AI Guru";
+
+    row.appendChild(bubble);
+    row.appendChild(meta);
+    feed.appendChild(row);
+    feed.scrollTop = feed.scrollHeight;
+  }
+
+  function requestGeneratedImage(promptText, session, typingRow) {
+    var txtEl = typingRow ? typingRow.querySelector(".aig-thinking-txt, span") : null;
+    if (txtEl && txtEl.textContent) txtEl.textContent = "🎨 AI Guru फ़ोटो बना रहा है";
+    fetch(WORKER_URL + "/generate-image", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ prompt: promptText })
+    })
+      .then(function (res) { return res.json().then(function (d) { return { ok: res.ok, data: d }; }); })
+      .then(function (out) {
+        if (typingRow && typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        var tBot = nowTime();
+        if (out.ok && out.data && out.data.ok && out.data.image) {
+          session.messages.push({ role: "model", text: "🎨 फ़ोटो तैयार है: " + promptText, time: tBot });
+          session.updatedAt = Date.now();
+          saveSessions(sessions);
+          appendGeneratedImageRow(out.data.image, promptText, tBot);
+        } else {
+          var errMsg = "माफ़ कीजिए, अभी फ़ोटो नहीं बन पाई। कृपया थोड़ा अलग शब्दों में दोबारा कोशिश करें।";
+          session.messages.push({ role: "model", text: errMsg, time: tBot });
+          session.updatedAt = Date.now();
+          saveSessions(sessions);
+          appendMessageRow("bot", errMsg, tBot, false, "");
+        }
+        isBusy = false;
+        setSendDisabled(false);
+        var box = document.getElementById("aiGuruInput");
+        if (box) box.focus();
+      })
+      .catch(function () {
+        if (typingRow && typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        var tBot = nowTime();
+        var errMsg = "इंटरनेट या सर्वर से फ़ोटो नहीं बन पाई। कृपया दोबारा कोशिश करें।";
+        appendMessageRow("bot", errMsg, tBot, false, "");
+        isBusy = false;
+        setSendDisabled(false);
+      });
+  }
+
   window.askAiGuru = function () {
     if (isBusy) return;
     stopAiSpeech();
@@ -1925,6 +2070,13 @@
         var box = document.getElementById("aiGuruInput");
         if (box) box.focus();
       }, 250);
+      return;
+    }
+
+    if (!imgObj && (aiImageMode || isPhotoGenRequest(q))) {
+      var wasImgMode = aiImageMode;
+      if (wasImgMode) window.toggleAiImageMode(false);
+      requestGeneratedImage(q, session, typingRow);
       return;
     }
 
