@@ -9,7 +9,7 @@
   "use strict";
 
   var WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
-  var CACHE_KEY = "fb_mindmap_cache_v1";
+  var CACHE_KEY = "fb_mindmap_cache_v2";
   var currentZoom = 1;
   var currentTree = null;
   var currentMeta = { subject: "", chapter: "", cacheId: "" };
@@ -191,7 +191,7 @@
         transition: transform 0.16s ease;
         position: relative;
         display: inline-block;
-        padding: 20px 40px 60px 48px;
+        padding: 24px 48px 60px 64px;
         min-width: 100%;
         box-sizing: border-box;
       }
@@ -359,15 +359,35 @@
   }
 
   function sanitizeNode(node, depth) {
-    var title = String((node && (node.title || node.label || node.name)) || "Topic").trim().slice(0, 140);
+    if (typeof node === "string" || typeof node === "number") {
+      return { title: String(node).trim().slice(0, 160) || "बिंदु", children: [] };
+    }
+    var rawTitle = node && (node.title || node.label || node.name || node.text || node.point || node.heading);
+    var title = String(rawTitle || "").trim().slice(0, 160);
+    if (!title) title = depth === 0 ? "Chapter" : "मुख्य बिंदु";
     var out = { title: title, children: [] };
-    if (depth < 2 && node && Array.isArray(node.children)) {
-      var kids = node.children.slice(0, depth === 0 ? 8 : 7);
+    var childArr = node && (node.children || node.points || node.subtopics || node.items);
+    if (depth < 2 && Array.isArray(childArr)) {
+      var kids = childArr.slice(0, depth === 0 ? 8 : 7);
       for (var i = 0; i < kids.length; i++) {
-        if (kids[i]) out.children.push(sanitizeNode(kids[i], depth + 1));
+        if (kids[i] !== null && kids[i] !== undefined) out.children.push(sanitizeNode(kids[i], depth + 1));
       }
     }
     return out;
+  }
+
+  function hasCorruptTopicLeaves(tree) {
+    var total = 0, bad = 0;
+    if (!tree || !Array.isArray(tree.children)) return true;
+    for (var i = 0; i < tree.children.length; i++) {
+      var kids = (tree.children[i] && tree.children[i].children) || [];
+      for (var j = 0; j < kids.length; j++) {
+        total++;
+        var t = String((kids[j] && kids[j].title) || kids[j] || "").trim();
+        if (!t || t === "Topic" || t === "बिंदु") bad++;
+      }
+    }
+    return total > 0 && bad >= Math.ceil(total * 0.5);
   }
 
   async function generateMindMapViaAi(subject, chapter) {
@@ -619,10 +639,18 @@
     if (tEl) tEl.textContent = chapter;
     if (sEl) sEl.textContent = displaySubject(subject) + " • Interactive Mind Map";
 
-    // 1. Check localStorage first (instant & offline)
+    // 0. Check prebuilt instant Mind Maps first (zero API, instant offline!)
+    if (window.PREBUILT_MINDMAPS && window.PREBUILT_MINDMAPS[cacheId]) {
+      currentTree = sanitizeNode(window.PREBUILT_MINDMAPS[cacheId], 0);
+      resetExpandedToCollapsed(currentTree);
+      renderTree();
+      return;
+    }
+
+    // 1. Check localStorage cache (instant & offline)
     var local = readLocalCache()[cacheId];
-    if (local && local.tree && Array.isArray(local.tree.children)) {
-      currentTree = local.tree;
+    if (local && local.tree && Array.isArray(local.tree.children) && !hasCorruptTopicLeaves(local.tree)) {
+      currentTree = sanitizeNode(local.tree, 0);
       resetExpandedToCollapsed(currentTree);
       renderTree();
       return;
@@ -630,14 +658,14 @@
 
     showLoader("Mind Map लोड हो रहा है...");
 
-    // 2. Check Firebase RTDB shared cache
+    // 2. Check Firebase RTDB shared cache (skip corrupted v1 "Topic" entries)
     if (navigator.onLine !== false) {
       try {
         var r = await fetch(getDbBase() + "/mindmaps/" + encodeURIComponent(cacheId) + ".json");
         if (r.ok) {
           var fbData = await r.json();
-          if (fbData && fbData.tree && Array.isArray(fbData.tree.children)) {
-            currentTree = fbData.tree;
+          if (fbData && fbData.tree && Array.isArray(fbData.tree.children) && !hasCorruptTopicLeaves(fbData.tree)) {
+            currentTree = sanitizeNode(fbData.tree, 0);
             writeLocalCache(cacheId, currentTree);
             resetExpandedToCollapsed(currentTree);
             renderTree();
