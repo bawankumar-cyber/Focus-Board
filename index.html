@@ -27,120 +27,184 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(circle at 50% 42%, #131c36 0%, #070b14 68%);
+      background: #ffffff;
       opacity: 1;
-      transition: opacity 0.45s ease, transform 0.45s ease;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
       user-select: none;
       -webkit-user-select: none;
       pointer-events: auto;
+      overflow: hidden;
     }
     #fbSplashOverlay.fb-splash-hide {
       opacity: 0;
       transform: scale(1.04);
       pointer-events: none;
     }
-    .fb-sp-ring-wrap {
+    .fb-sp-svg-wrap {
       position: relative;
-      width: 132px;
-      height: 132px;
+      width: 240px;
+      height: 240px;
       display: flex;
       align-items: center;
       justify-content: center;
-      animation: fbSpPopIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) forwards;
     }
-    .fb-sp-ring {
+    .fb-sp-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .fb-sp-letters {
+      transform-origin: 256px 218px;
+      animation: fbSpZoomOut 0.68s cubic-bezier(0.18, 0.92, 0.24, 1) 0.04s both;
+    }
+    .fb-sp-ring-stroke {
+      stroke-dasharray: 1433;
+      stroke-dashoffset: 1433;
+      transform-origin: 256px 256px;
+      transform: rotate(-90deg);
+      animation: fbSpRingDraw 1.05s cubic-bezier(0.32, 0.9, 0.35, 1) 0.35s forwards;
+    }
+    .fb-sp-clip-y {
+      animation: fbSpSwipeRight 0.68s cubic-bezier(0.22, 0.9, 0.32, 1) 0.42s both;
+    }
+    .fb-sp-clip-k {
+      animation: fbSpSwipeRight 0.68s cubic-bezier(0.22, 0.9, 0.32, 1) 0.64s both;
+    }
+    .fb-sp-sheen {
       position: absolute;
       inset: 0;
       border-radius: 50%;
-      padding: 4px;
-      background: conic-gradient(from 0deg, #f59e0b, #38bdf8, #6366f1, #fbbf24, #f59e0b);
-      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
-      -webkit-mask-composite: xor;
-      mask-composite: exclude;
-      animation: fbLogoSpin 2.2s linear infinite;
-      filter: drop-shadow(0 0 16px rgba(251, 191, 36, 0.45));
+      overflow: hidden;
+      pointer-events: none;
     }
-    .fb-sp-glow {
+    .fb-sp-sheen::after {
+      content: "";
       position: absolute;
-      inset: -14px;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(99, 102, 241, 0.35), rgba(245, 158, 11, 0.12) 55%, transparent 72%);
-      animation: fbSpPulse 1.6s ease-in-out infinite;
+      top: -20%;
+      left: -80%;
+      width: 48%;
+      height: 140%;
+      background: linear-gradient(108deg, transparent 0%, rgba(255,255,255,0.0) 20%, rgba(255,255,255,0.72) 50%, rgba(255,255,255,0.0) 80%, transparent 100%);
+      transform: skewX(-20deg);
+      animation: fbSpSheenSweep 0.72s ease-in-out 1.32s both;
     }
-    .fb-sp-logo {
-      position: relative;
-      width: 112px;
-      height: 112px;
-      border-radius: 50%;
-      object-fit: cover;
-      background: #ffffff;
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
-      z-index: 2;
-    }
-    .fb-sp-title {
-      margin-top: 22px;
-      font-size: 28px;
+    .fb-sp-brand {
+      margin-top: 18px;
+      font-size: 21px;
       font-weight: 800;
-      letter-spacing: 0.4px;
-      background: linear-gradient(90deg, #fbbf24, #4ade80, #38bdf8);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
-      opacity: 0;
-      transform: translateY(14px);
-      animation: fbSpFadeUp 0.55s ease 0.35s forwards;
-    }
-    .fb-sp-sub {
-      margin-top: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #94a3b8;
-      letter-spacing: 0.3px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #0f172a;
       opacity: 0;
       transform: translateY(10px);
-      animation: fbSpFadeUp 0.5s ease 0.55s forwards;
+      animation: fbSpBrandIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1.05s forwards;
     }
-    .fb-sp-bar {
-      margin-top: 24px;
-      width: 148px;
-      height: 3.5px;
-      border-radius: 99px;
-      background: rgba(148, 163, 184, 0.22);
-      overflow: hidden;
+    .fb-sp-brand span {
+      color: #f59e0b;
+    }
+    .fb-sp-tagline {
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #64748b;
       opacity: 0;
-      animation: fbSpFadeUp 0.4s ease 0.45s forwards;
+      transform: translateY(6px);
+      animation: fbSpBrandIn 0.5s ease 1.2s forwards;
     }
-    .fb-sp-bar-fill {
-      height: 100%;
-      width: 0%;
-      border-radius: 99px;
-      background: linear-gradient(90deg, #f59e0b, #6366f1, #38bdf8);
-      animation: fbSpBarFill 1.85s ease-out 0.25s forwards;
+    @keyframes fbSpZoomOut {
+      0% { opacity: 0; transform: scale(2.35); }
+      45% { opacity: 1; }
+      100% { opacity: 1; transform: scale(1); }
     }
-    @keyframes fbLogoSpin { to { transform: rotate(360deg); } }
-    @keyframes fbSpPopIn {
-      0% { opacity: 0; transform: scale(0.45) rotate(-18deg); }
-      65% { opacity: 1; transform: scale(1.06) rotate(3deg); }
-      100% { opacity: 1; transform: scale(1) rotate(0deg); }
+    @keyframes fbSpRingDraw {
+      to { stroke-dashoffset: 0; }
     }
-    @keyframes fbSpPulse {
-      0%, 100% { transform: scale(0.95); opacity: 0.7; }
-      50% { transform: scale(1.1); opacity: 1; }
+    @keyframes fbSpSwipeRight {
+      0% { width: 0px; }
+      100% { width: 512px; }
     }
-    @keyframes fbSpFadeUp { to { opacity: 1; transform: translateY(0); } }
-    @keyframes fbSpBarFill { to { width: 100%; } }
+    @keyframes fbSpSheenSweep {
+      0% { left: -80%; }
+      100% { left: 145%; }
+    }
+    @keyframes fbSpBrandIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
   </style>
 </head>
 <body>
 <div id="fbSplashOverlay">
-  <div class="fb-sp-ring-wrap">
-    <div class="fb-sp-glow"></div>
-    <div class="fb-sp-ring"></div>
-    <img src="./logo.png?v=2" alt="Focus Board" class="fb-sp-logo" />
+  <div class="fb-sp-svg-wrap">
+    <svg class="fb-sp-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-label="Focus Board">
+      <defs>
+        <linearGradient id="fbRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#06b6d4" />
+          <stop offset="28%" stop-color="#a3e635" />
+          <stop offset="52%" stop-color="#ffea00" />
+          <stop offset="76%" stop-color="#84cc16" />
+          <stop offset="100%" stop-color="#0891b2" />
+        </linearGradient>
+        <linearGradient id="fbMetalF" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1f2326" />
+          <stop offset="35%" stop-color="#6b7278" />
+          <stop offset="68%" stop-color="#2b2f33" />
+          <stop offset="100%" stop-color="#0d0e10" />
+        </linearGradient>
+        <linearGradient id="fbMetalB" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3c4044" />
+          <stop offset="45%" stop-color="#121315" />
+          <stop offset="100%" stop-color="#050506" />
+        </linearGradient>
+        <linearGradient id="fbWaveYellow" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f59e0b" />
+          <stop offset="45%" stop-color="#fbbf24" />
+          <stop offset="100%" stop-color="#ff9800" />
+        </linearGradient>
+        <clipPath id="fbClipYellow">
+          <rect class="fb-sp-clip-y" x="0" y="290" width="0" height="140" />
+        </clipPath>
+        <clipPath id="fbClipBlack">
+          <rect class="fb-sp-clip-k" x="0" y="340" width="0" height="120" />
+        </clipPath>
+        <clipPath id="fbWaveCutLetters">
+          <path d="M0,0 H512 V325 Q395,355 290,320 Q180,285 90,342 L0,350 Z" />
+        </clipPath>
+      </defs>
+
+      <!-- 3) Outer Yellow-Green-Teal Gradient Circle -->
+      <circle class="fb-sp-ring-stroke" cx="256" cy="256" r="228" fill="none" stroke="url(#fbRingGrad)" stroke-width="11" stroke-linecap="round" />
+
+      <!-- 1) FB Metallic Letters — Zoom Out into Exact Position -->
+      <g class="fb-sp-letters" clip-path="url(#fbWaveCutLetters)">
+        <!-- Bold F -->
+        <path fill="url(#fbMetalF)" stroke="#111214" stroke-width="2"
+          d="M104,126 H236 V176 H160 V198 H231 V244 H160 V336 H104 Z" />
+        <!-- Bold B -->
+        <path fill="url(#fbMetalB)" stroke="#0d0e10" stroke-width="2"
+          d="M246,126 H344 C394,126 420,148 420,182 C420,206 406,222 384,230 C412,238 428,256 428,284 C428,318 398,342 346,342 H246 Z
+             M304,174 V208 H344 C359,208 366,200 366,191 C366,181 359,174 344,174 Z
+             M304,248 V288 H348 C365,288 373,280 373,268 C373,256 365,248 348,248 Z"
+          fill-rule="evenodd" />
+      </g>
+
+      <!-- 2a) Yellow/Orange Wave Swoosh — Draws Left to Right -->
+      <g clip-path="url(#fbClipYellow)">
+        <path fill="url(#fbWaveYellow)"
+          d="M84,376 Q142,292 246,326 Q356,368 450,334 Q388,412 248,370 Q154,340 84,376 Z" />
+      </g>
+
+      <!-- 2b) Black Wave Swoosh — Draws Left to Right Right After Yellow -->
+      <g clip-path="url(#fbClipBlack)">
+        <path fill="#0a0a0a"
+          d="M90,384 Q158,344 252,374 Q344,404 410,398 Q336,442 238,402 Q162,372 90,384 Z" />
+      </g>
+    </svg>
+    <div class="fb-sp-sheen"></div>
   </div>
-  <div class="fb-sp-title">Focus Board</div>
-  <div class="fb-sp-sub">Bihar Board • Class 10 &amp; 12 Arts</div>
-  <div class="fb-sp-bar"><div class="fb-sp-bar-fill"></div></div>
+  <div class="fb-sp-brand">FOCUS <span>BOARD</span></div>
+  <div class="fb-sp-tagline">Bihar Board • Class 10 &amp; 12 Arts</div>
 </div>
 <script>
   (function(){
@@ -149,7 +213,7 @@
     setTimeout(function(){
       ov.classList.add("fb-splash-hide");
       setTimeout(function(){ if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }, 480);
-    }, 2200);
+    }, 2350);
   })();
 </script>
 
@@ -597,7 +661,7 @@
 <script src="mindmaps_12_english.js?v=1"></script>
 <script src="mindmaps_12_hsc.js?v=1"></script>
 <script src="mindmap.js?v=4"></script>
-<script src="logo_anim.js?v=3"></script>
+<script src="logo_anim.js?v=4"></script>
 <script src="streak.js?v=1"></script>
 <script src="header_fix.js?v=3"></script>
 <script src="profile_page.js?v=2"></script>
@@ -606,7 +670,7 @@
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=81").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=83").catch(function () {});
     });
   }
 </script>
