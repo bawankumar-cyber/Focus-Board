@@ -173,16 +173,53 @@
     }, 1000);
   }
 
+  function ensurePaletteStyle() {
+    if (document.getElementById("fbPalettePinScrollCss")) return;
+    var st = document.createElement("style");
+    st.id = "fbPalettePinScrollCss";
+    st.textContent = [
+      "#examPalette { position: relative; overflow-x: auto !important; -webkit-overflow-scrolling: touch; scrollbar-width: none; }",
+      "#examPalette::-webkit-scrollbar { display: none; }",
+      "#examPalette .pal-btn { flex-shrink: 0; transition: border-color 0.18s ease, box-shadow 0.18s ease, transform 0.18s ease; }",
+      "#examPalette .pal-btn.pal-current { border: 2px solid #ef4444 !important; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.32), 0 0 10px rgba(239, 68, 68, 0.4) !important; transform: scale(1.04); }"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+
   function renderPalette() {
+    ensurePaletteStyle();
     var pal = document.getElementById("examPalette");
     if (!pal) return;
-    pal.innerHTML = "";
+
+    var qLen = exam.questions.length;
+    var needsRebuild = pal.children.length !== qLen || pal.dataset.qCount !== String(qLen);
+
+    if (needsRebuild) {
+      pal.innerHTML = "";
+      pal.dataset.qCount = String(qLen);
+      for (var i = 0; i < qLen; i++) {
+        (function (idx) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.textContent = idx + 1;
+          btn.onclick = function () {
+            exam.current = idx;
+            renderExamQuestion();
+          };
+          pal.appendChild(btn);
+        })(i);
+      }
+    }
+
+    var currentBtn = null;
     exam.questions.forEach(function (item, idx) {
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.textContent = idx + 1;
+      var btn = pal.children[idx];
+      if (!btn) return;
       var cls = "pal-btn";
-      if (idx === exam.current) cls += " pal-current";
+      if (idx === exam.current) {
+        cls += " pal-current";
+        currentBtn = btn;
+      }
       if (item.selectedIndex !== null && item.marked) {
         cls += " pal-ans-mark";
       } else if (item.selectedIndex !== null) {
@@ -193,12 +230,23 @@
         cls += " pal-skipped";
       }
       btn.className = cls;
-      btn.onclick = function () {
-        exam.current = idx;
-        renderExamQuestion();
-      };
-      pal.appendChild(btn);
     });
+
+    if (currentBtn) {
+      // Pin current active question at leftmost slot (slot #1) from Q1 onward;
+      // once the last question hits the right edge, clamping stops scrolling so the red box moves right to the end.
+      requestAnimationFrame(function () {
+        var palPadLeft = 2;
+        var rawLeft = currentBtn.offsetLeft - palPadLeft;
+        var maxScroll = Math.max(0, pal.scrollWidth - pal.clientWidth);
+        var targetScroll = Math.min(maxScroll, Math.max(0, rawLeft));
+        try {
+          pal.scrollTo({ left: targetScroll, behavior: "smooth" });
+        } catch (e) {
+          pal.scrollLeft = targetScroll;
+        }
+      });
+    }
   }
 
   function renderExamQuestion() {
