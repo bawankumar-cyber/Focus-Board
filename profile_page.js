@@ -166,7 +166,11 @@
       }
     } catch (e) {}
 
-    var level = 1 + Math.floor(xp / 100);
+    var level = 1;
+    try {
+      var lbLvl = parseInt(window.fbLeaderboardLevel || localStorage.getItem("fb_leaderboard_level_v1") || "1", 10);
+      if (lbLvl >= 1) level = lbLvl;
+    } catch (e) {}
     return { xp: xp, level: level, streak: streak, solved: solved, acc: acc };
   }
 
