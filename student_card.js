@@ -251,8 +251,8 @@
       ".fb-sc-inner.is-flipped .fb-sc-back{pointer-events:auto;z-index:2;}",
       ".fb-sc-face::after{content:'';position:absolute;top:-20%;left:-60%;width:44%;height:140%;pointer-events:none;",
       "  background:linear-gradient(110deg,transparent 0%,rgba(254,240,138,0.16) 48%,rgba(255,255,255,0.22) 52%,transparent 100%);",
-      "  transform:skewX(-18deg);animation:fbScShimmer 3.6s ease-in-out infinite;}",
-      "@keyframes fbScShimmer{0%{left:-65%;}60%,100%{left:145%;}}",
+      "  transform:skewX(-18deg);animation:fbScShimmer 7.5s ease-in-out infinite;}",
+      "@keyframes fbScShimmer{0%{left:-70%;}72%{left:145%;}100%{left:145%;}}",
       ".fb-sc-notch-l,.fb-sc-notch-r{position:absolute;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#070b14;border:1.8px solid rgba(250,204,21,0.72);z-index:3;pointer-events:none;}",
       ".fb-sc-notch-l{left:-11px;}.fb-sc-notch-r{right:-11px;}",
       "body.light-mode .fb-sc-notch-l,body.light-mode .fb-sc-notch-r{background:#f1f5f9;}",
@@ -330,7 +330,7 @@
       var home = document.getElementById("homeScreen");
       if (!home || home.classList.contains("hidden")) return;
       flipCard();
-    }, 4500);
+    }, 30000);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
