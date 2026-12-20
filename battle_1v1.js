@@ -1,4 +1,4 @@
-/* Focus Board - Dedicated Live 1v1 Battleground (battle_1v1.js v=1)
+/* Focus Board - Dedicated Live 1v1 Battleground (battle_1v1.js v=2 — Synced Matchmaking)
  * - Full-screen separate 1v1 battle page (#fbBattleScreen)
  * - Dynamically loads ALL available questions from selected Subject + Chapter
  *   (local allQuestions + Firebase /questions so newly added Qs appear automatically)
@@ -13,7 +13,7 @@
   var SCREEN_ID = "fbBattleScreen";
   var STYLE_ID = "fbBattleStyles";
   var Q_TIME_SEC = 15;
-  var POLL_MS = 1800;
+  var POLL_MS = 1400;
 
   var state = {
     battleId: null,
@@ -23,7 +23,9 @@
     myId: "",
     myName: "Student",
     myAvatar: "",
-    phase: "idle", // lobby | playing | waiting | result
+    phase: "idle", // lobby | matchmaking | countdown | playing | waiting | result
+    countdownVal: 3,
+    countdownId: null,
     qIndex: 0,
     correct: 0,
     wrong: 0,
@@ -164,6 +166,7 @@
 
   function stopTimers() {
     if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+    if (state.countdownId) { clearInterval(state.countdownId); state.countdownId = null; }
   }
   function stopPolling() {
     if (state.pollId) { clearInterval(state.pollId); state.pollId = null; }
@@ -273,7 +276,7 @@
       players: {
         from: {
           id: me.fbId, name: me.name, avatar: me.avatar || "",
-          status: "ready", score: 0, correct: 0, wrong: 0, skipped: 0,
+          status: "lobby", score: 0, correct: 0, wrong: 0, skipped: 0,
           answered: 0, timeSec: 0, lastSeen: Date.now()
         },
         to: {
@@ -328,8 +331,9 @@
     var st = p.status || "waiting";
     if (st === "finished") return '<span class="fbb-p-status fbb-st-done">✅ Finished</span>';
     if (st === "playing") return '<span class="fbb-p-status fbb-st-play">⚔️ Playing</span>';
-    if (st === "ready") return '<span class="fbb-p-status fbb-st-online">🟢 Online</span>';
-    return '<span class="fbb-p-status fbb-st-wait">⏳ Pending</span>';
+    if (st === "ready") return '<span class="fbb-p-status fbb-st-online">🟢 Ready!</span>';
+    if (st === "lobby") return '<span class="fbb-p-status fbb-st-online">🟡 In Lobby</span>';
+    return '<span class="fbb-p-status fbb-st-wait">⏳ Not Entered</span>';
   }
 
   function getPlayerPair() {
@@ -441,6 +445,29 @@
           '</div>' +
           '<button type="button" id="fbbStartBtn" class="fbb-btn-primary">🚀 Start 1v1 Battle</button>' +
         '</div>';
+    } else if (state.phase === "matchmaking") {
+      var pairM = getPlayerPair();
+      bodyHtml =
+        '<div class="fbb-card" style="text-align:center;">' +
+          '<div class="fbb-pulse"></div>' +
+          '<div style="font-size:17px;font-weight:900;color:#fef08a;">🔍 दोस्त को खोजा जा रहा है...</div>' +
+          '<div style="font-size:12.5px;color:#cbd5e1;margin-top:8px;line-height:1.55;">' +
+            'आप <strong style="color:#86efac;">Ready</strong> हैं!<br/>' +
+            'जब तक <strong>' + esc(pairM.opp.name || "दोस्त") + '</strong> भी Battle में आकर <strong>"Start 1v1 Battle"</strong> नहीं दबाएँगे, मैच शुरू नहीं होगा।' +
+          '</div>' +
+          '<div class="fbb-rule-chips" style="justify-content:center;margin-top:12px;">' +
+            '<span class="fbb-chip" style="background:rgba(34,197,94,0.18);border-color:rgba(74,222,128,0.4);color:#86efac;">🟢 आप Ready</span>' +
+            '<span class="fbb-chip" style="background:rgba(245,158,11,0.18);border-color:rgba(251,191,36,0.4);color:#fde047;">⏳ दोस्त का इंतज़ार...</span>' +
+          '</div>' +
+          '<button type="button" id="fbbCancelMatchBtn" class="fbb-btn-sec" style="margin-top:8px;">← Cancel (इंतज़ार रोकें)</button>' +
+        '</div>';
+    } else if (state.phase === "countdown") {
+      bodyHtml =
+        '<div class="fbb-card" style="text-align:center;padding:28px 14px;">' +
+          '<div style="font-size:13px;font-weight:800;color:#86efac;letter-spacing:0.6px;">✅ दोनों खिलाड़ी Ready!</div>' +
+          '<div id="fbbCountdownNum" style="font-size:64px;font-weight:900;color:#fde047;line-height:1.15;margin:10px 0;">' + (state.countdownVal > 0 ? state.countdownVal : "GO!") + '</div>' +
+          '<div style="font-size:13px;font-weight:700;color:#e2e8f0;">⚔️ 1v1 Battle शुरू हो रहा है...</div>' +
+        '</div>';
     } else if (state.phase === "playing") {
       var qData = (b.questions || [])[state.qIndex];
       if (!qData) {
@@ -538,7 +565,10 @@
     if (doneExit) doneExit.onclick = window.fbBattleClose;
 
     var startBtn = document.getElementById("fbbStartBtn");
-    if (startBtn) startBtn.onclick = startPlaying;
+    if (startBtn) startBtn.onclick = requestStartBattle;
+
+    var cancelMatchBtn = document.getElementById("fbbCancelMatchBtn");
+    if (cancelMatchBtn) cancelMatchBtn.onclick = cancelMatchmaking;
 
     var rematchBtn = document.getElementById("fbbRematchBtn");
     if (rematchBtn) {
@@ -639,6 +669,52 @@
     }, 700);
   }
 
+  async function requestStartBattle() {
+    if (state.phase !== "lobby") return;
+    state.phase = "matchmaking";
+    render();
+    await patchMyPlayer({ status: "ready", readyAt: Date.now() });
+    try {
+      var res = await fetch(DB_URL + "/id_challenges/" + encodeURIComponent(state.battleId) + ".json");
+      if (res.ok) {
+        var latest = await res.json();
+        if (latest && typeof latest === "object") {
+          state.battle = latest;
+          var opp = latest.players && latest.players[state.oppRole];
+          if (opp && (opp.status === "ready" || opp.status === "playing" || opp.status === "finished")) {
+            beginSyncedCountdown();
+            return;
+          }
+        }
+      }
+    } catch (e) {}
+  }
+
+  function cancelMatchmaking() {
+    stopTimers();
+    state.phase = "lobby";
+    patchMyPlayer({ status: "lobby" });
+    render();
+  }
+
+  function beginSyncedCountdown() {
+    if (state.phase === "countdown" || state.phase === "playing") return;
+    stopTimers();
+    state.phase = "countdown";
+    state.countdownVal = 3;
+    render();
+    state.countdownId = setInterval(function () {
+      state.countdownVal--;
+      var numEl = document.getElementById("fbbCountdownNum");
+      if (numEl) numEl.textContent = state.countdownVal > 0 ? String(state.countdownVal) : "GO!";
+      if (state.countdownVal <= 0) {
+        clearInterval(state.countdownId);
+        state.countdownId = null;
+        startPlaying();
+      }
+    }, 850);
+  }
+
   function startPlaying() {
     state.qIndex = 0;
     state.correct = 0;
@@ -677,12 +753,16 @@
       var opp = latest.players && latest.players[state.oppRole];
       var meP = latest.players && latest.players[state.myRole];
 
+      if (state.phase === "matchmaking" && opp && (opp.status === "ready" || opp.status === "playing" || opp.status === "finished")) {
+        beginSyncedCountdown();
+        return;
+      }
       if (state.phase === "waiting" && opp && opp.status === "finished") {
         state.phase = "result";
         render();
         return;
       }
-      if (state.phase === "lobby" || state.phase === "playing") {
+      if (state.phase === "lobby" || state.phase === "matchmaking" || state.phase === "playing") {
         var el = document.getElementById(SCREEN_ID);
         if (el) {
           var arenaOld = el.querySelector(".fbb-arena");
@@ -758,9 +838,15 @@
 
       if (myP && myP.status === "finished") {
         state.phase = (oppP && oppP.status === "finished") ? "result" : "waiting";
+      } else if (myP && myP.status === "ready" && oppP && (oppP.status === "ready" || oppP.status === "playing" || oppP.status === "finished")) {
+        beginSyncedCountdown();
+        startPolling();
+        return;
+      } else if (myP && myP.status === "ready") {
+        state.phase = "matchmaking";
       } else {
         state.phase = "lobby";
-        patchMyPlayer({ status: "ready" });
+        patchMyPlayer({ status: "lobby" });
       }
       render();
       startPolling();
@@ -778,6 +864,9 @@
   };
 
   window.fbBattleClose = function () {
+    if (state.phase === "matchmaking") {
+      patchMyPlayer({ status: "lobby" });
+    }
     stopTimers();
     stopPolling();
     state.phase = "idle";
