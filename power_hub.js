@@ -1,4 +1,4 @@
-/* Focus Board - Floating Gold Power Button + Power Hub (power_hub.js v4)
+/* Focus Board - Floating Gold Power Button + Power Hub (power_hub.js v5)
  * - Adds a gleaming center floating gold "Power" button inside #bottomNav with a left-to-right shine sweep.
  * - Opens Focus Power Hub (auto-works for BOTH Class 10th & Class 12th):
  *   1) Daily Scratch Card (HTML5 Canvas finger scratch-off, variable reward every 24h)
@@ -198,42 +198,35 @@
       "  height: 100% !important;",
       "  pointer-events: none !important;",
       "}",
-      /* Bright animated line gliding LEFT -> RIGHT along the top edge of bottomNav every 3s */
+      /* GUARANTEED visible sweeping gold-white beam on top edge of bottomNav (zero mask-image!) */
       "#fbPowerSweepBar {",
       "  position: fixed !important;",
       "  left: 0 !important;",
       "  right: 0 !important;",
+      "  width: 100% !important;",
       "  height: 3px !important;",
       "  pointer-events: none !important;",
-      "  overflow: hidden !important;",
-      "  z-index: 955 !important;",
-      "  -webkit-mask-image: radial-gradient(circle 39px at 50% -6px, transparent 0, transparent 38px, #000 39px) !important;",
-      "  mask-image: radial-gradient(circle 39px at 50% -6px, transparent 0, transparent 38px, #000 39px) !important;",
-      "}",
-      "#fbPowerSweepBar::before {",
-      "  content: '' !important;",
-      "  position: absolute !important;",
-      "  left: 14px !important;",
-      "  right: 14px !important;",
-      "  top: 1px !important;",
-      "  height: 1px !important;",
+      "  overflow: visible !important;",
       "  background: rgba(148, 163, 184, 0.22) !important;",
+      "  z-index: 958 !important;",
       "}",
-      "#fbPowerSweepBar::after {",
-      "  content: '' !important;",
+      "#fbPowerSweepBeam {",
       "  position: absolute !important;",
-      "  top: 0 !important;",
-      "  left: -32% !important;",
-      "  width: 30% !important;",
-      "  height: 100% !important;",
+      "  top: -0.5px !important;",
+      "  left: 0 !important;",
+      "  display: block !important;",
+      "  width: 34vw !important;",
+      "  height: 4px !important;",
       "  border-radius: 99px !important;",
-      "  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.7) 25%, #fffbeb 52%, #f59e0b 78%, transparent 100%) !important;",
-      "  box-shadow: 0 0 12px 2px rgba(251, 191, 36, 0.9) !important;",
-      "  animation: fbPowerEdgeSweep 3s linear infinite !important;",
+      "  background: linear-gradient(90deg, rgba(245,158,11,0) 0%, #f59e0b 28%, #ffffff 50%, #fde047 72%, rgba(245,158,11,0) 100%) !important;",
+      "  box-shadow: 0 0 14px 2px rgba(251, 191, 36, 0.95), 0 0 6px rgba(255, 255, 255, 0.9) !important;",
+      "  will-change: transform !important;",
+      "  pointer-events: none !important;",
+      "  animation: fbPowerBeamMove 3s linear infinite !important;",
       "}",
-      "@keyframes fbPowerEdgeSweep {",
-      "  0% { left: -32%; }",
-      "  100% { left: 102%; }",
+      "@keyframes fbPowerBeamMove {",
+      "  0% { transform: translateX(-36vw); }",
+      "  100% { transform: translateX(102vw); }",
       "}",
       /* Independent floating gold orb mounted directly on body: 60% above / 40% below */
       "#fbPowerFloatBtn {",
@@ -406,11 +399,18 @@
     if (oldLine && oldLine.parentNode) oldLine.parentNode.removeChild(oldLine);
 
     /* 3) Separate glowing sweep line sitting along the exact top edge of #bottomNav */
-    if (!document.getElementById("fbPowerSweepBar")) {
-      var bar = document.createElement("div");
+    var bar = document.getElementById("fbPowerSweepBar");
+    if (!bar) {
+      bar = document.createElement("div");
       bar.id = "fbPowerSweepBar";
       bar.setAttribute("aria-hidden", "true");
       document.body.appendChild(bar);
+    }
+    if (!document.getElementById("fbPowerSweepBeam")) {
+      var beam = document.createElement("span");
+      beam.id = "fbPowerSweepBeam";
+      beam.setAttribute("aria-hidden", "true");
+      bar.appendChild(beam);
     }
 
     /* 4) Separate floating 60x60 gold Power button on document.body (60% up / 40% down) */
