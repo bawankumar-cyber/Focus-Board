@@ -1,4 +1,4 @@
-/* Focus Board — Privacy-First Login (safe_login.js v3)
+/* Focus Board — Privacy-First Login (safe_login.js v4)
  * - ONE-TIME forced reset (fb_safe_reset_v3) on every student's phone:
  *   wipes old ph_/em_ accounts, old XP, old stats & old profile, and opens the fresh Login screen at 0 XP
  * - ZERO Mobile Number, ZERO Gmail required or saved
@@ -177,6 +177,7 @@
       '<option value="12th Arts"' + (savedCls === "12th Arts" ? " selected" : "") + '>Class 12th Arts (Bihar Board)</option>' +
       '<option value="10th"' + (savedCls === "10th" ? " selected" : "") + '>Class 10th (Bihar Board)</option>' +
       "</select>" +
+      '<input type="text" id="safeLoginInviteId" placeholder="दोस्त का FB ID (Optional — दोनों को +10 XP व 🔥 Monster Badge)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px dashed rgba(250,204,21,0.55);background:rgba(15,23,42,0.85);color:#fef08a;font-size:12.5px;font-weight:700;margin-bottom:10px;box-sizing:border-box;" />' +
       '<button id="safeLoginSubmitBtn" class="primary-btn" onclick="submitSafeLogin()">Login / शुरू करें →</button>' +
       '<p id="safeLoginMsg" class="fb-login-msg"></p>' +
       '<p style="font-size:11px;color:#94a3b8;margin-top:8px;line-height:1.35;">🔒 आपका पासवर्ड SHA-256 से सुरक्षित (hashed) सेव होता है — कोई भी मोबाइल नंबर या ईमेल स्टोर नहीं किया जाता।</p>' +
@@ -315,18 +316,54 @@
       return;
     }
 
-    // New account creation — strictly start at 0 XP & fresh stats
+    // New account creation — 0 XP default, or +10 XP & 🔥 Monster Badge with valid friend FB ID
     var displayName = dInp && dInp.value.trim() ? dInp.value.trim() : rawLogin;
     var chosenCls = cSel ? cSel.value : "12th Arts";
+    var iInp = document.getElementById("safeLoginInviteId");
+    var rawInvite = iInp ? iInp.value.trim().toUpperCase().replace(/[^A-Z0-9\-]/g, "") : "";
     var xpNow = 0;
     var myStats = { correct: 0, wrong: 0, skipped: 0 };
+    var inviteResultNote = "";
+
+    if (rawInvite) {
+      var alreadyUsed = false;
+      try { alreadyUsed = localStorage.getItem("fb_invite_used_v1") === "1"; } catch (e) {}
+      if (!alreadyUsed && typeof dbURL !== "undefined") {
+        if (msg) { msg.style.color = "#fde047"; msg.textContent = "🎁 दोस्त का FB ID जाँचा जा रहा है..."; }
+        try {
+          var fData = await _origFetch(dbURL + "/student_ids/" + encodeURIComponent(rawInvite) + ".json").then(function (r) { return r.json(); });
+          if (fData && fData.fbId) {
+            xpNow = 10;
+            try {
+              localStorage.setItem("fb_invite_used_v1", "1");
+              localStorage.setItem("fb_my_badge_v1", "🔥 Monster Badge");
+            } catch (e) {}
+            await _origFetch(dbURL + "/student_ids/" + encodeURIComponent(rawInvite) + ".json", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                xp: (parseInt(fData.xp || 0, 10) || 0) + 10,
+                invites: (parseInt(fData.invites || 0, 10) || 0) + 1,
+                badge: "🔥 Monster Badge",
+                inviteBonusApplied: true
+              })
+            });
+            inviteResultNote = "\n🎁 Invite सफल! आपको और " + (fData.name || "दोस्त") + " दोनों को +10 Bonus XP और 🔥 Monster Badge मिला!";
+          } else {
+            inviteResultNote = "\n⚠️ डाला गया FB ID (" + rawInvite + ") नहीं मिला, इसलिए अकाउंट 0 XP से बना।";
+          }
+        } catch (e) {
+          inviteResultNote = "\n⚠️ Invite जांचते समय नेटवर्क समस्या आई।";
+        }
+      }
+    }
 
     try {
       localStorage.setItem("focusBoardUserKey", userKey);
       localStorage.setItem("focusBoardStudentId", userKey);
       localStorage.setItem("focusBoardPassHash", passHash);
       localStorage.removeItem("focusBoardPass");
-      localStorage.setItem("studentXP", "0");
+      localStorage.setItem("studentXP", String(xpNow));
       if (typeof saveStats === "function") saveStats(myStats);
     } catch (e) {}
 
@@ -340,13 +377,18 @@
       xp: xpNow,
       level: getLevelLabel(xpNow),
       stats: myStats,
+      badge: xpNow >= 10 ? "🔥 Monster Badge" : "",
       updatedAt: Date.now()
     });
+
+    if (typeof window.fbSyncStudentCard === "function") {
+      try { window.fbSyncStudentCard(); } catch (e) {}
+    }
 
     if (btn) btn.disabled = false;
     var m2 = document.getElementById("fbLoginModal");
     if (m2) m2.classList.add("hidden");
-    alert("🎉 नया अकाउंट बन गया (0 XP)! अगली बार यही Login Name (" + rawLogin + ") डालें।");
+    alert("🎉 नया अकाउंट बन गया (" + xpNow + " XP)! अगली बार यही Login Name (" + rawLogin + ") डालें।" + inviteResultNote);
   };
 
   function enforceFreshLoginUI() {
