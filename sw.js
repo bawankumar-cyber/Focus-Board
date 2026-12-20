@@ -1,36 +1,114 @@
-const CACHE_NAME = "focus-board-v84";
+const CACHE_NAME = "focus-board-v85";
+const APP_SHELL = [
+  "./",
+  "./index.html",
+  "./logo.png?v=2",
+  "./manifest.json?v=13",
+  "./style.css?v=9",
+  "./result.css?v=9",
+  "./nav_ai.css?v=9",
+  "./script.js?v=9",
+  "./result.js?v=14",
+  "./nav_ai.js?v=17",
+  "./offline_dl.js?v=4",
+  "./ai_bubble.js?v=22",
+  "./admin_manage.js?v=2",
+  "./admin_auth.js?v=3",
+  "./theme_toggle.js?v=2",
+  "./ai_tracker.js?v=1",
+  "./doubt_alerts.js?v=4",
+  "./push_onesignal.js?v=6",
+  "./class_switcher.js?v=4",
+  "./safe_login.js?v=5",
+  "./qbank_12_eng_hsc.js?v=1",
+  "./mindmaps_12_history.js?v=1",
+  "./mindmaps_12_geo.js?v=1",
+  "./mindmaps_12_pol.js?v=1",
+  "./mindmaps_12_hindi.js?v=1",
+  "./mindmaps_12_english.js?v=1",
+  "./mindmaps_12_hsc.js?v=1",
+  "./mindmap.js?v=4",
+  "./logo_anim.js?v=5",
+  "./streak.js?v=1",
+  "./header_fix.js?v=3",
+  "./profile_page.js?v=2",
+  "./back_resume.js?v=3",
+  "./student_card.js?v=6"
+];
 
 self.addEventListener("install", (event) => {
-  self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(
+        APP_SHELL.map((url) =>
+          fetch(url, { cache: "reload" })
+            .then((res) => (res && res.ok ? cache.put(url, res) : null))
+            .catch(() => null)
+        )
+      )
+    ).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) return caches.delete(key);
-        })
+    caches.keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME) return caches.delete(key);
+          })
+        )
       )
-    ).then(() => self.clients.claim())
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
-  if (!event.request.url.startsWith("http")) return;
+  const req = event.request;
+  if (req.method !== "GET") return;
+  if (!req.url.startsWith("http")) return;
+
+  // Navigation (opening app / index.html offline): NEVER show ERR_FAILED
+  if (req.mode === "navigate") {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.ok) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((c) => {
+              c.put("./index.html", clone.clone()).catch(() => {});
+              c.put(req, clone).catch(() => {});
+            });
+          }
+          return res;
+        })
+        .catch(() =>
+          caches.match(req, { ignoreSearch: true })
+            .then((m) => m || caches.match("./index.html", { ignoreSearch: true }))
+            .then((m) => m || caches.match("./", { ignoreSearch: true }))
+        )
+    );
+    return;
+  }
+
+  const url = req.url;
+  const isSameOrigin = url.startsWith(self.location.origin);
+
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then((res) => {
-        if (res && res.ok) {
+        if (res && res.ok && isSameOrigin) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, clone).catch(() => {});
+            cache.put(req, clone).catch(() => {});
           });
         }
         return res;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() =>
+        caches.match(req).then((m) => m || caches.match(req, { ignoreSearch: true }))
+      )
   );
 });
 
