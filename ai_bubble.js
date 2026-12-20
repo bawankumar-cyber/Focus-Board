@@ -450,6 +450,60 @@
         box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
       }
       .aig-drawer-chat-pill:active { transform: scale(0.97); }
+      .aig-drawer-footer-split {
+        padding: 12px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      }
+      .aig-drawer-gear-btn {
+        width: 44px; height: 44px; border-radius: 50%;
+        background: rgba(30, 41, 59, 0.9);
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        color: #f1f5f9;
+        display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; flex-shrink: 0;
+        transition: transform 0.2s ease, background 0.2s ease;
+      }
+      .aig-drawer-gear-btn:active { transform: scale(0.93); background: rgba(59, 130, 246, 0.25); }
+      .aig-settings-screen {
+        position: absolute; inset: 0; z-index: 10004;
+        background: #05070b; color: #f8fafc;
+        display: flex; flex-direction: column;
+        transform: translateX(102%); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      .aig-settings-screen.open { transform: translateX(0); }
+      .aig-set-head {
+        display: flex; align-items: center; gap: 10px;
+        padding: 14px 14px;
+        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        background: #070a10; flex-shrink: 0;
+      }
+      .aig-set-head h3 { margin: 0; font-size: 17px; font-weight: 600; color: #f8fafc; }
+      .aig-set-body {
+        flex: 1; overflow-y: auto; padding: 14px 14px calc(24px + env(safe-area-inset-bottom, 0px));
+        display: flex; flex-direction: column; gap: 14px;
+      }
+      .aig-set-group-label {
+        font-size: 11.5px; font-weight: 600; color: #94a3b8;
+        padding: 0 6px; margin-bottom: -8px; letter-spacing: 0.3px;
+      }
+      .aig-set-card {
+        background: #141923;
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        border-radius: 16px; overflow: hidden;
+      }
+      .aig-set-row {
+        width: 100%; display: flex; align-items: center; justify-content: space-between;
+        gap: 12px; padding: 14px 14px;
+        background: transparent; border: none; color: #f1f5f9;
+        font-size: 14px; font-weight: 500; cursor: pointer; text-align: left;
+      }
+      .aig-set-row + .aig-set-row { border-top: 1px solid rgba(148, 163, 184, 0.1); }
+      .aig-set-row:active { background: rgba(148, 163, 184, 0.08); }
+      .aig-set-row-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .aig-set-row-ico { width: 24px; text-align: center; font-size: 17px; flex-shrink: 0; }
+      .aig-set-row-val { font-size: 12.5px; color: #93c5fd; font-weight: 600; white-space: nowrap; }
+      .aig-set-row-sub { font-size: 11.5px; color: #64748b; margin-top: 1px; font-weight: 400; }
       .aig-svg-card {
         margin: 8px 0 6px 0;
         padding: 10px;
@@ -654,34 +708,9 @@
   }
 
   /* ---------- AVATAR SVG ---------- */
+  var AI_GURU_AVATAR_URI = "data:image/webp;base64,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";
   function avatarSvg() {
-    return (
-      '<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-label="AI Guru">' +
-      '  <circle cx="50" cy="50" r="50" fill="#ddd6fe"/>' +
-      '  <ellipse cx="50" cy="96" rx="28" ry="18" fill="#4f46e5"/>' +
-      '  <path d="M41 72 L59 72 L61 84 L50 90 L39 84 Z" fill="#f1c29b"/>' +
-      '  <path d="M41 76 Q50 86 59 76 L62 84 L50 91 L38 84 Z" fill="#e0e7ff"/>' +
-      '  <rect x="44" y="64" width="12" height="12" rx="5" fill="#e5b08a"/>' +
-      '  <circle cx="30" cy="52" r="5.5" fill="#f1c29b"/>' +
-      '  <circle cx="70" cy="52" r="5.5" fill="#f1c29b"/>' +
-      '  <path d="M31 44 C31 28 69 28 69 44 L69 55 C69 66 59 72 50 72 C41 72 31 66 31 55 Z" fill="#f6cba8"/>' +
-      '  <path d="M28 45 C27 25 46 18 65 23 C73 25 76 31 72 44 C68 36 58 33 49 34 C40 35 33 38 28 45 Z" fill="#27272a"/>' +
-      '  <path d="M34 31 C45 20 67 22 72 34 C66 28 53 26 42 30 Z" fill="#3f3f46"/>' +
-      '  <path d="M36 44 Q41 42 46 44" stroke="#27272a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
-      '  <path d="M54 44 Q59 42 64 44" stroke="#27272a" stroke-width="2" fill="none" stroke-linecap="round"/>' +
-      '  <rect x="34" y="47" width="13" height="10" rx="4" fill="#ffffff" fill-opacity="0.35" stroke="#18181b" stroke-width="2.2"/>' +
-      '  <rect x="53" y="47" width="13" height="10" rx="4" fill="#ffffff" fill-opacity="0.35" stroke="#18181b" stroke-width="2.2"/>' +
-      '  <line x1="47" y1="51.5" x2="53" y2="51.5" stroke="#18181b" stroke-width="2.2"/>' +
-      '  <line x1="31" y1="50" x2="34" y2="50" stroke="#18181b" stroke-width="2"/>' +
-      '  <line x1="66" y1="50" x2="69" y2="50" stroke="#18181b" stroke-width="2"/>' +
-      '  <circle cx="40.5" cy="52" r="2.2" fill="#18181b"/>' +
-      '  <circle cx="59.5" cy="52" r="2.2" fill="#18181b"/>' +
-      '  <circle cx="41.2" cy="51.2" r="0.7" fill="#ffffff"/>' +
-      '  <circle cx="60.2" cy="51.2" r="0.7" fill="#ffffff"/>' +
-      '  <path d="M50 54 L49 59 L51.5 59.5" stroke="#d49b76" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
-      '  <path d="M44 63 Q50 67.5 56 63" stroke="#9a5d42" stroke-width="2" fill="none" stroke-linecap="round"/>' +
-      '</svg>'
-    );
+    return '<img src="' + AI_GURU_AVATAR_URI + '" alt="AI Guru" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none;" />';
   }
 
   /* ---------- HELPERS ---------- */
@@ -1477,8 +1506,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "9") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "9";
+    if (!sc || sc.dataset.proReady === "10") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "10";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -1562,32 +1591,67 @@
       '    </div>' +
       '    <button type="button" class="aig-icon-btn" onclick="toggleAiHistoryDrawer(false)" aria-label="Close">×</button>' +
       '  </div>' +
-      '  <div class="aig-drawer-sec-label">आवाज़ और सेटिंग्स</div>' +
-      '  <div class="aig-drawer-controls">' +
-      '    <button type="button" class="aig-drawer-ctrl-row" onclick="toggleAiAutoSpeak()">' +
-      '      <span class="aig-drawer-ctrl-left">' +
-      '        <span id="aigVoiceToggleBtn" class="aig-drawer-ctrl-ico">' + (autoSpeak ? "🔊" : "🔇") + '</span>' +
-      '        <span>बोलकर सुनाएँ (Speaker)</span>' +
-      '      </span>' +
-      '      <span id="aigVoiceStateBadge" class="aig-drawer-ctrl-state' + (autoSpeak ? " on" : "") + '">' + (autoSpeak ? "ON" : "OFF") + '</span>' +
-      '    </button>' +
-      '    <button type="button" class="aig-drawer-ctrl-row" onclick="toggleAiHistoryDrawer(false); toggleAiVoicePicker(true);">' +
-      '      <span class="aig-drawer-ctrl-left">' +
-      '        <span class="aig-drawer-ctrl-ico">🎙️</span>' +
-      '        <span>आवाज़ और रफ़्तार चुनें (Voice)</span>' +
-      '      </span>' +
-      '      <span style="color:#64748b;font-size:15px;">›</span>' +
-      '    </button>' +
-      '  </div>' +
       '  <div class="aig-drawer-sec-label">चैट हिस्ट्री</div>' +
       '  <div id="aigDrawerList" class="aig-drawer-list"></div>' +
-      '  <div class="aig-drawer-footer">' +
+      '  <div class="aig-drawer-footer-split">' +
+      '    <button type="button" id="aigDrawerSettingsBtn" class="aig-drawer-gear-btn" onclick="toggleAiSettingsPanel(true)" aria-label="Settings" title="AI Guru सेटिंग्स">' +
+      '      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>' +
+      '    </button>' +
       '    <button type="button" class="aig-drawer-chat-pill" onclick="startNewAiGuruChat()">' +
       '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>' +
       '      <span>Chat</span>' +
       '    </button>' +
       '  </div>' +
       '</aside>' +
+      '<div id="aigSettingsScreen" class="aig-settings-screen">' +
+      '  <div class="aig-set-head">' +
+      '    <button type="button" class="aig-icon-btn" onclick="toggleAiSettingsPanel(false)" aria-label="Back">' +
+      '      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>' +
+      '    </button>' +
+      '    <h3>Settings</h3>' +
+      '  </div>' +
+      '  <div class="aig-set-body">' +
+      '    <div class="aig-set-card">' +
+      '      <div class="aig-set-row" style="cursor:default;">' +
+      '        <span class="aig-set-row-left"><span class="aig-set-row-ico">🎓</span><span><div>सक्रिय क्लास (Batch)</div><div class="aig-set-row-sub">मुख्य ऐप बैच से अपने-आप सिंक</div></span></span>' +
+      '        <span id="aigSetClassVal" class="aig-set-row-val">' + getActiveClassBadgeText() + '</span>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="aig-set-group-label">आवाज़ और नियंत्रण</div>' +
+      '    <div class="aig-set-card">' +
+      '      <button type="button" class="aig-set-row" onclick="toggleAiAutoSpeak()">' +
+      '        <span class="aig-set-row-left"><span id="aigVoiceToggleBtn" class="aig-set-row-ico">' + (autoSpeak ? "🔊" : "🔇") + '</span><span>बोलकर सुनाएँ (Speaker)</span></span>' +
+      '        <span id="aigVoiceStateBadge" class="aig-drawer-ctrl-state' + (autoSpeak ? " on" : "") + '">' + (autoSpeak ? "ON" : "OFF") + '</span>' +
+      '      </button>' +
+      '      <button type="button" class="aig-set-row" onclick="toggleAiVoicePicker(true)">' +
+      '        <span class="aig-set-row-left"><span class="aig-set-row-ico">🎙️</span><span>आवाज़ और रफ़्तार (Voice)</span></span>' +
+      '        <span style="color:#64748b;font-size:17px;">›</span>' +
+      '      </button>' +
+      '    </div>' +
+      '    <div class="aig-set-group-label">उत्तर की प्राथमिकताएँ (Preferences)</div>' +
+      '    <div class="aig-set-card">' +
+      '      <button type="button" class="aig-set-row" onclick="cycleAiLangStyle()">' +
+      '        <span class="aig-set-row-left"><span class="aig-set-row-ico">🌐</span><span>उत्तर की भाषा (Language)</span></span>' +
+      '        <span id="aigSetLangVal" class="aig-set-row-val">Auto</span>' +
+      '      </button>' +
+      '      <button type="button" class="aig-set-row" onclick="cycleAiAnswerLength()">' +
+      '        <span class="aig-set-row-left"><span class="aig-set-row-ico">📝</span><span>उत्तर की लंबाई (Length)</span></span>' +
+      '        <span id="aigSetLenVal" class="aig-set-row-val">Smart</span>' +
+      '      </button>' +
+      '      <button type="button" class="aig-set-row" onclick="toggleAiSettingsPanel(false); toggleAiHistoryDrawer(false); toggleAiImageMode(true);">' +
+      '        <span class="aig-set-row-left"><span class="aig-set-row-ico">🎨</span><span>AI फ़ोटो बनाएँ (Image Mode)</span></span>' +
+      '        <span style="color:#64748b;font-size:17px;">›</span>' +
+      '      </button>' +
+      '    </div>' +
+      '    <div class="aig-set-group-label">डेटा</div>' +
+      '    <div class="aig-set-card">' +
+      '      <button type="button" class="aig-set-row" onclick="clearAllAiGuruHistory()">' +
+      '        <span class="aig-set-row-left"><span class="aig-set-row-ico">🗑️</span><span style="color:#fca5a5;">सभी चैट हिस्ट्री मिटाएँ</span></span>' +
+      '        <span style="color:#64748b;font-size:17px;">›</span>' +
+      '      </button>' +
+      '    </div>' +
+      '  </div>' +
+      '</div>' +
       '<div id="aigVoiceBackdrop" class="aig-voice-backdrop" onclick="if(event.target===this) toggleAiVoicePicker(false)">' +
       '  <div class="aig-voice-sheet">' +
       '    <div class="aig-voice-head">' +
@@ -1768,12 +1832,102 @@
   }
   window.fbSyncAiGuruClass = syncAiGuruBatchUi;
 
+  var AI_LANG_KEY = "fb_ai_lang_style_v1";
+  var AI_LEN_KEY = "fb_ai_ans_len_v1";
+  var LANG_MODES = [
+    { id: "auto", label: "Auto" },
+    { id: "hinglish", label: "Hinglish" },
+    { id: "hindi", label: "Pure Hindi" }
+  ];
+  var LEN_MODES = [
+    { id: "smart", label: "Smart" },
+    { id: "short", label: "Short (Exam)" },
+    { id: "detailed", label: "Detailed" }
+  ];
+  function getAiPref(key, modes) {
+    try {
+      var v = localStorage.getItem(key);
+      if (modes.some(function (m) { return m.id === v; })) return v;
+    } catch (e) {}
+    return modes[0].id;
+  }
+  function getAiPrefLabel(key, modes) {
+    var id = getAiPref(key, modes);
+    var found = modes.find(function (m) { return m.id === id; });
+    return found ? found.label : modes[0].label;
+  }
+  function syncAiSettingsUi() {
+    var clsEl = document.getElementById("aigSetClassVal");
+    if (clsEl) clsEl.textContent = getActiveClassBadgeText();
+    var lEl = document.getElementById("aigSetLangVal");
+    if (lEl) lEl.textContent = getAiPrefLabel(AI_LANG_KEY, LANG_MODES);
+    var lenEl = document.getElementById("aigSetLenVal");
+    if (lenEl) lenEl.textContent = getAiPrefLabel(AI_LEN_KEY, LEN_MODES);
+    var vBtn = document.getElementById("aigVoiceToggleBtn");
+    if (vBtn) vBtn.textContent = autoSpeak ? "🔊" : "🔇";
+    var vBadge = document.getElementById("aigVoiceStateBadge");
+    if (vBadge) {
+      vBadge.textContent = autoSpeak ? "ON" : "OFF";
+      vBadge.className = "aig-drawer-ctrl-state" + (autoSpeak ? " on" : "");
+    }
+  }
+  window.toggleAiSettingsPanel = function (forceOpen) {
+    var el = document.getElementById("aigSettingsScreen");
+    if (!el) return;
+    var shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !el.classList.contains("open");
+    if (shouldOpen) {
+      syncAiGuruBatchUi();
+      syncAiSettingsUi();
+      el.classList.add("open");
+    } else {
+      el.classList.remove("open");
+    }
+  };
+  window.cycleAiLangStyle = function () {
+    var cur = getAiPref(AI_LANG_KEY, LANG_MODES);
+    var idx = LANG_MODES.findIndex(function (m) { return m.id === cur; });
+    var next = LANG_MODES[(idx + 1) % LANG_MODES.length];
+    try { localStorage.setItem(AI_LANG_KEY, next.id); } catch (e) {}
+    syncAiSettingsUi();
+  };
+  window.cycleAiAnswerLength = function () {
+    var cur = getAiPref(AI_LEN_KEY, LEN_MODES);
+    var idx = LEN_MODES.findIndex(function (m) { return m.id === cur; });
+    var next = LEN_MODES[(idx + 1) % LEN_MODES.length];
+    try { localStorage.setItem(AI_LEN_KEY, next.id); } catch (e) {}
+    syncAiSettingsUi();
+  };
+  window.clearAllAiGuruHistory = function () {
+    if (!window.confirm("क्या आप AI Guru की सभी सेव की गई चैट हिस्ट्री मिटाना चाहते हैं?")) return;
+    sessions = [];
+    saveSessions(sessions);
+    setActiveSessionId(null);
+    renderAllHistory();
+    renderHistoryDrawer();
+    window.toggleAiSettingsPanel(false);
+    window.toggleAiHistoryDrawer(false);
+  };
+
   function buildClassModeDirective() {
     var cls = getActiveStudentClass();
     if (cls === "10th") {
-      return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 10th (Matric) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 11th, 12th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।]";
+      var prefExtra10 = "";
+      var lMode10 = getAiPref(AI_LANG_KEY, LANG_MODES);
+      if (lMode10 === "hinglish") prefExtra10 += " उत्तर आसान Hinglish (Roman Hindi) में दें।";
+      else if (lMode10 === "hindi") prefExtra10 += " उत्तर शुद्ध और आसान हिंदी (Devanagari) में दें।";
+      var lenMode10 = getAiPref(AI_LEN_KEY, LEN_MODES);
+      if (lenMode10 === "short") prefExtra10 += " उत्तर परीक्षा के लिए छोटा और पॉइंट-वाइज़ दें।";
+      else if (lenMode10 === "detailed") prefExtra10 += " उत्तर उदाहरण सहित थोड़ा विस्तृत दें।";
+      return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 10th (Matric) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 11th, 12th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra10 + "]";
     }
-    return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 12th Arts (Inter) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।]";
+    var prefExtra = "";
+    var lMode = getAiPref(AI_LANG_KEY, LANG_MODES);
+    if (lMode === "hinglish") prefExtra += " उत्तर आसान Hinglish (Roman Hindi) में दें।";
+    else if (lMode === "hindi") prefExtra += " उत्तर शुद्ध और आसान हिंदी (Devanagari) में दें।";
+    var lenMode = getAiPref(AI_LEN_KEY, LEN_MODES);
+    if (lenMode === "short") prefExtra += " उत्तर परीक्षा के लिए छोटा और पॉइंट-वाइज़ दें।";
+    else if (lenMode === "detailed") prefExtra += " उत्तर उदाहरण सहित थोड़ा विस्तृत दें।";
+    return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 12th Arts (Inter) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + "]";
   }
 
   function buildContents(messages, latestImage) {
@@ -2365,6 +2519,7 @@
   window.closeAiGuruFull = function () {
     window.fbStopAiSpeech();
     document.body.classList.remove("ai-full-open");
+    if (typeof window.toggleAiSettingsPanel === "function") window.toggleAiSettingsPanel(false);
     window.toggleAiHistoryDrawer(false);
     if (typeof window.fbCloseAiGuru === "function") {
       window.fbCloseAiGuru();
