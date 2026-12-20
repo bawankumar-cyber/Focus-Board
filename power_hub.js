@@ -1,4 +1,4 @@
-/* Focus Board - Floating Gold Power Button + Power Hub (power_hub.js v2)
+/* Focus Board - Floating Gold Power Button + Power Hub (power_hub.js v4)
  * - Adds a gleaming center floating gold "Power" button inside #bottomNav with a left-to-right shine sweep.
  * - Opens Focus Power Hub (auto-works for BOTH Class 10th & Class 12th):
  *   1) Daily Scratch Card (HTML5 Canvas finger scratch-off, variable reward every 24h)
@@ -179,104 +179,122 @@
     var st = document.createElement("style");
     st.id = "fbPowerHubCss";
     st.textContent = [
-      /* 5-column bottom nav with exact 50/50 floating center Power button + top-edge sweeping line */
+      /* 5-column bottom nav with TRUE transparent curved notch cutout (60% up / 40% down) */
       "#bottomNav, .bottom-nav {",
       "  position: fixed !important;",
       "  display: grid !important;",
       "  grid-template-columns: repeat(5, 1fr) !important;",
       "  align-items: center !important;",
-      "  overflow: visible !important;",
-      "  border-top: 1px solid rgba(148, 163, 184, 0.18) !important;",
+      "  border-top: none !important;",
+      "  border-top-left-radius: 16px !important;",
+      "  border-top-right-radius: 16px !important;",
+      "  -webkit-mask-image: radial-gradient(circle 38px at 50% -6px, transparent 0, transparent 36.5px, #000 37.5px) !important;",
+      "  mask-image: radial-gradient(circle 38px at 50% -6px, transparent 0, transparent 36.5px, #000 37.5px) !important;",
+      "  z-index: 950 !important;",
       "}",
-      ".fb-pw-topbar-line {",
-      "  position: absolute !important;",
-      "  top: -1.5px !important;",
+      ".fb-pw-spacer {",
+      "  display: block !important;",
+      "  width: 100% !important;",
+      "  height: 100% !important;",
+      "  pointer-events: none !important;",
+      "}",
+      /* Bright animated line gliding LEFT -> RIGHT along the top edge of bottomNav every 3s */
+      "#fbPowerSweepBar {",
+      "  position: fixed !important;",
       "  left: 0 !important;",
       "  right: 0 !important;",
       "  height: 3px !important;",
-      "  overflow: hidden !important;",
       "  pointer-events: none !important;",
-      "  z-index: 2 !important;",
+      "  overflow: hidden !important;",
+      "  z-index: 955 !important;",
+      "  -webkit-mask-image: radial-gradient(circle 39px at 50% -6px, transparent 0, transparent 38px, #000 39px) !important;",
+      "  mask-image: radial-gradient(circle 39px at 50% -6px, transparent 0, transparent 38px, #000 39px) !important;",
       "}",
-      ".fb-pw-topbar-line::after {",
+      "#fbPowerSweepBar::before {",
+      "  content: '' !important;",
+      "  position: absolute !important;",
+      "  left: 14px !important;",
+      "  right: 14px !important;",
+      "  top: 1px !important;",
+      "  height: 1px !important;",
+      "  background: rgba(148, 163, 184, 0.22) !important;",
+      "}",
+      "#fbPowerSweepBar::after {",
       "  content: '' !important;",
       "  position: absolute !important;",
       "  top: 0 !important;",
-      "  left: -38% !important;",
-      "  width: 34% !important;",
+      "  left: -32% !important;",
+      "  width: 30% !important;",
       "  height: 100% !important;",
       "  border-radius: 99px !important;",
-      "  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.55) 28%, #fef08a 52%, #f59e0b 78%, transparent 100%) !important;",
-      "  box-shadow: 0 0 10px rgba(251, 191, 36, 0.85) !important;",
-      "  animation: fbPowerTopLineSweep 3.4s linear infinite !important;",
+      "  background: linear-gradient(90deg, transparent 0%, rgba(245, 158, 11, 0.7) 25%, #fffbeb 52%, #f59e0b 78%, transparent 100%) !important;",
+      "  box-shadow: 0 0 12px 2px rgba(251, 191, 36, 0.9) !important;",
+      "  animation: fbPowerEdgeSweep 3s linear infinite !important;",
       "}",
-      "@keyframes fbPowerTopLineSweep {",
-      "  0% { left: -38%; }",
-      "  100% { left: 106%; }",
+      "@keyframes fbPowerEdgeSweep {",
+      "  0% { left: -32%; }",
+      "  100% { left: 102%; }",
       "}",
-      ".fb-pw-nav-slot {",
-      "  position: relative !important;",
-      "  display: block !important;",
-      "  height: 100% !important;",
-      "  background: transparent !important;",
-      "  border: none !important;",
+      /* Independent floating gold orb mounted directly on body: 60% above / 40% below */
+      "#fbPowerFloatBtn {",
+      "  position: fixed !important;",
+      "  left: 50% !important;",
+      "  transform: translateX(-50%) !important;",
+      "  width: 60px !important;",
+      "  height: 60px !important;",
+      "  border-radius: 50% !important;",
       "  padding: 0 !important;",
       "  margin: 0 !important;",
-      "  cursor: pointer !important;",
-      "  overflow: visible !important;",
-      "  z-index: 5 !important;",
-      "  -webkit-tap-highlight-color: transparent !important;",
-      "}",
-      ".fb-pw-orb {",
-      "  position: absolute !important;",
-      "  left: 50% !important;",
-      "  top: 0 !important;",
-      "  transform: translate(-50%, -50%) !important;",
-      "  width: 58px !important;",
-      "  height: 58px !important;",
-      "  border-radius: 50% !important;",
-      "  background: linear-gradient(155deg, #fde047 0%, #f59e0b 52%, #b45309 100%) !important;",
-      "  border: 3px solid #fef3c7 !important;",
-      "  box-shadow: 0 0 0 4px rgba(11, 17, 32, 0.96), 0 6px 20px rgba(245, 158, 11, 0.52) !important;",
+      "  background: linear-gradient(160deg, #fde047 0%, #f59e0b 52%, #b45309 100%) !important;",
+      "  border: 2.5px solid #ffffff !important;",
+      "  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.52), 0 2px 8px rgba(0, 0, 0, 0.45) !important;",
       "  display: flex !important;",
       "  flex-direction: column !important;",
       "  align-items: center !important;",
       "  justify-content: center !important;",
-      "  overflow: hidden !important;",
-      "  z-index: 6 !important;",
-      "  transition: transform 0.16s ease !important;",
+      "  cursor: pointer !important;",
+      "  z-index: 965 !important;",
+      "  overflow: visible !important;",
+      "  -webkit-tap-highlight-color: transparent !important;",
+      "  transition: transform 0.14s ease !important;",
       "}",
-      ".fb-pw-nav-slot:active .fb-pw-orb { transform: translate(-50%, -50%) scale(0.92) !important; }",
-      ".fb-pw-orb::after {",
+      "#fbPowerFloatBtn:active { transform: translateX(-50%) scale(0.92) !important; }",
+      "#fbPowerFloatBtn .fb-pw-orb-clip {",
+      "  position: absolute !important;",
+      "  inset: 0 !important;",
+      "  border-radius: 50% !important;",
+      "  overflow: hidden !important;",
+      "  pointer-events: none !important;",
+      "}",
+      "#fbPowerFloatBtn .fb-pw-orb-clip::after {",
       "  content: '' !important;",
       "  position: absolute !important;",
       "  top: -25% !important;",
       "  left: -95% !important;",
       "  width: 48% !important;",
       "  height: 150% !important;",
-      "  background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.0) 22%, rgba(255,255,255,0.68) 50%, rgba(255,255,255,0.0) 78%, transparent 100%) !important;",
+      "  background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,0.0) 20%, rgba(255,255,255,0.72) 50%, rgba(255,255,255,0.0) 80%, transparent 100%) !important;",
       "  transform: skewX(-22deg) !important;",
-      "  animation: fbPowerShine 3.4s ease-in-out infinite !important;",
-      "  pointer-events: none !important;",
+      "  animation: fbPowerShine 3s ease-in-out infinite !important;",
       "}",
       "@keyframes fbPowerShine {",
       "  0% { left: -95%; }",
-      "  36% { left: 145%; }",
+      "  40% { left: 145%; }",
       "  100% { left: 145%; }",
       "}",
-      ".fb-pw-ico { font-size: 19px !important; line-height: 1 !important; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }",
-      ".fb-pw-txt { font-size: 10px !important; font-weight: 900 !important; color: #451a03 !important; letter-spacing: 0.2px !important; margin-top: 2px !important; line-height: 1 !important; }",
+      ".fb-pw-ico { font-size: 20px !important; line-height: 1 !important; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.3)); position: relative; z-index: 2; }",
+      ".fb-pw-txt { font-size: 10px !important; font-weight: 900 !important; color: #ffffff !important; text-shadow: 0 1px 2px rgba(120,53,15,0.75) !important; letter-spacing: 0.25px !important; margin-top: 1px !important; line-height: 1 !important; position: relative; z-index: 2; }",
       ".fb-pw-dot {",
       "  position: absolute !important;",
-      "  top: -27px !important;",
-      "  left: calc(50% + 17px) !important;",
+      "  top: 0px !important;",
+      "  right: 1px !important;",
       "  width: 11px !important;",
       "  height: 11px !important;",
       "  border-radius: 50% !important;",
       "  background: #ef4444 !important;",
       "  border: 2px solid #0b1120 !important;",
       "  box-shadow: 0 0 8px rgba(239,68,68,0.85) !important;",
-      "  z-index: 8 !important;",
+      "  z-index: 10 !important;",
       "  animation: fbPwPulse 1.6s infinite !important;",
       "}",
       ".fb-pw-dot.hidden { display: none !important; }",
@@ -342,37 +360,78 @@
     else dot.classList.remove("hidden");
   }
 
-  function mountCenterButton() {
-    var nav = document.getElementById("bottomNav");
+  function syncPowerPositions() {
+    var nav = document.getElementById("bottomNav") || document.querySelector(".bottom-nav");
     if (!nav) return;
-    if (!document.getElementById("fbPwTopLine")) {
-      var ln = document.createElement("span");
-      ln.id = "fbPwTopLine";
-      ln.className = "fb-pw-topbar-line";
-      ln.setAttribute("aria-hidden", "true");
-      nav.appendChild(ln);
+    var rect = nav.getBoundingClientRect();
+    var navH = Math.round(rect.height || 64);
+    if (navH < 44) navH = 64;
+    var orb = document.getElementById("fbPowerFloatBtn");
+    var bar = document.getElementById("fbPowerSweepBar");
+    var isOffline = (navigator.onLine === false) || document.body.classList.contains("fb-offline-mode");
+    var hideNav = isOffline || (nav.style.display === "none" || nav.classList.contains("hidden") || rect.height === 0);
+    var sp = document.getElementById("fbPowerSpacer");
+    if (sp) sp.style.display = isOffline ? "none" : "block";
+    if (isOffline) { var ov = document.getElementById("fbPowerOverlay"); if (ov) ov.classList.add("hidden"); }
+    if (orb) {
+      /* 60px orb: 24px (40%) inside nav, 36px (60%) above nav */
+      orb.style.bottom = (navH - 24) + "px";
+      orb.style.display = hideNav ? "none" : "flex";
     }
-    if (document.getElementById("fbPowerNavBtn")) return;
-    var dlBtn = document.getElementById("navBtnDl");
+    if (bar) {
+      bar.style.bottom = (navH - 1.5) + "px";
+      bar.style.display = hideNav ? "none" : "block";
+    }
+  }
 
-    var btn = document.createElement("button");
-    btn.id = "fbPowerNavBtn";
-    btn.type = "button";
-    btn.className = "fb-pw-nav-slot";
-    btn.setAttribute("aria-label", "Focus Power Hub");
-    btn.innerHTML =
-      '<div class="fb-pw-orb">' +
+  function mountCenterButton() {
+    var nav = document.getElementById("bottomNav") || document.querySelector(".bottom-nav");
+    if (!nav) return;
+
+    /* 1) Empty center spacer inside #bottomNav so 4 tabs sit neatly on left & right */
+    if (!document.getElementById("fbPowerSpacer")) {
+      var sp = document.createElement("span");
+      sp.id = "fbPowerSpacer";
+      sp.className = "fb-pw-spacer";
+      sp.setAttribute("aria-hidden", "true");
+      var dlBtn = document.getElementById("navBtnDl");
+      if (dlBtn && dlBtn.parentNode === nav) nav.insertBefore(sp, dlBtn);
+      else nav.appendChild(sp);
+    }
+
+    /* 2) Remove old inside-nav button if cached */
+    var oldBtn = document.getElementById("fbPowerNavBtn");
+    if (oldBtn && oldBtn.parentNode) oldBtn.parentNode.removeChild(oldBtn);
+    var oldLine = document.getElementById("fbPwTopLine");
+    if (oldLine && oldLine.parentNode) oldLine.parentNode.removeChild(oldLine);
+
+    /* 3) Separate glowing sweep line sitting along the exact top edge of #bottomNav */
+    if (!document.getElementById("fbPowerSweepBar")) {
+      var bar = document.createElement("div");
+      bar.id = "fbPowerSweepBar";
+      bar.setAttribute("aria-hidden", "true");
+      document.body.appendChild(bar);
+    }
+
+    /* 4) Separate floating 60x60 gold Power button on document.body (60% up / 40% down) */
+    if (!document.getElementById("fbPowerFloatBtn")) {
+      var btn = document.createElement("button");
+      btn.id = "fbPowerFloatBtn";
+      btn.type = "button";
+      btn.setAttribute("aria-label", "Focus Power Hub");
+      btn.innerHTML =
+        '<span class="fb-pw-orb-clip"></span>' +
         '<span class="fb-pw-ico">⚡</span>' +
         '<span class="fb-pw-txt">Power</span>' +
-      '</div>' +
-      '<span id="fbPowerDot" class="fb-pw-dot hidden"></span>';
-    btn.addEventListener("click", function () {
-      openPowerHub();
-    });
+        '<span id="fbPowerDot" class="fb-pw-dot hidden"></span>';
+      btn.addEventListener("click", function () {
+        openPowerHub();
+      });
+      document.body.appendChild(btn);
+    }
 
-    if (dlBtn && dlBtn.parentNode === nav) nav.insertBefore(btn, dlBtn);
-    else nav.appendChild(btn);
     updateDot();
+    syncPowerPositions();
   }
 
   function pickDailyReward() {
@@ -772,6 +831,10 @@
     mountCenterButton();
     setTimeout(mountCenterButton, 800);
     setTimeout(mountCenterButton, 2200);
+    window.addEventListener('resize', syncPowerPositions);
+    window.addEventListener('offline', syncPowerPositions);
+    window.addEventListener('online', syncPowerPositions);
+    setInterval(syncPowerPositions, 1000);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
