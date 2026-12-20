@@ -68,8 +68,14 @@
       "  overflow-x: hidden !important;",
       "  -webkit-overflow-scrolling: touch !important;",
       "  overscroll-behavior-y: contain !important;",
+      "  border-radius: 0 !important;",
+      "  border: none !important;",
+      "  box-shadow: none !important;",
+      "  scrollbar-width: none !important;",
+      "  -ms-overflow-style: none !important;",
       "  z-index: 10 !important;",
       "}",
+      ".app-container::-webkit-scrollbar { display: none !important; width: 0 !important; height: 0 !important; }",
 
       /* 2-row flex layout inside header */
       ".app-header .header-flex {",
