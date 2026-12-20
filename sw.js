@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v102";
+const CACHE_NAME = "focus-board-v105";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -8,9 +8,9 @@ const APP_SHELL = [
   "./result.css?v=9",
   "./nav_ai.css?v=9",
   "./script.js?v=9",
-  "./result.js?v=14",
-  "./nav_ai.js?v=17",
-  "./offline_dl.js?v=5",
+  "./result.js?v=15",
+  "./nav_ai.js?v=19",
+  "./offline_dl.js?v=6",
   "./ai_bubble.js?v=22",
   "./admin_manage.js?v=2",
   "./admin_auth.js?v=3",
@@ -19,8 +19,13 @@ const APP_SHELL = [
   "./doubt_alerts.js?v=4",
   "./push_onesignal.js?v=6",
   "./class_switcher.js?v=4",
-  "./safe_login.js?v=5",
+  "./safe_login.js?v=8",
   "./qbank_12_eng_hsc.js?v=1",
+  "./qbank_12_hist_ch2.js?v=1",
+  "./qbank_12_hist_ch3.js?v=1",
+  "./qbank_12_hist_ch4.js?v=1",
+  "./qbank_12_hist_ch5.js?v=1",
+  "./qbank_12_hist_ch6.js?v=1",
   "./mindmaps_12_history.js?v=1",
   "./mindmaps_12_geo.js?v=1",
   "./mindmaps_12_pol.js?v=1",
@@ -29,12 +34,14 @@ const APP_SHELL = [
   "./mindmaps_12_hsc.js?v=1",
   "./mindmap.js?v=4",
   "./logo_anim.js?v=5",
-  "./streak.js?v=1",
-  "./header_fix.js?v=3",
+  "./streak.js?v=3",
+  "./header_fix.js?v=4",
   "./profile_page.js?v=2",
   "./back_resume.js?v=3",
   "./battle_1v1.js?v=2",
-  "./student_card.js?v=8"
+  "./student_card.js?v=10",
+  "./refer_coins.js?v=5",
+  "./power_hub.js?v=4"
 ];
 
 self.addEventListener("install", (event) => {
