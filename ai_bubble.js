@@ -377,6 +377,79 @@
 
       /* Voice / Read-Aloud Controls */
       .aig-header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .aig-menu-btn {
+        width: 36px; height: 36px; border-radius: 10px;
+        background: transparent; border: none; color: #f8fafc;
+        display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; flex-shrink: 0; padding: 0;
+      }
+      .aig-menu-btn:active { background: rgba(148, 163, 184, 0.14); }
+      .aig-title-col { min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+      .aig-title-row { display: flex; align-items: center; gap: 6px; }
+      .aig-title-clean { margin: 0; font-size: 18px; font-weight: 600; color: #f8fafc; letter-spacing: 0.1px; line-height: 1.15; }
+      .aig-class-sub {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-size: 12px; font-weight: 500; color: #94a3b8; margin-top: 1px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .aig-new-circle-btn {
+        width: 36px; height: 36px; border-radius: 50%;
+        background: transparent; border: none; color: #f1f5f9;
+        display: inline-flex; align-items: center; justify-content: center;
+        cursor: pointer; flex-shrink: 0; padding: 0;
+      }
+      .aig-new-circle-btn:active { background: rgba(148, 163, 184, 0.14); }
+      .aig-drawer-clean {
+        background: #05070b !important;
+        border-right: 1px solid rgba(148, 163, 184, 0.16) !important;
+      }
+      .aig-drawer-brand { display: flex; flex-direction: column; gap: 2px; }
+      .aig-drawer-class-pill {
+        font-size: 11px; color: #93c5fd; font-weight: 600;
+      }
+      .aig-drawer-sec-label {
+        padding: 8px 14px 4px; font-size: 11px; font-weight: 600;
+        color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;
+      }
+      .aig-drawer-controls {
+        margin: 8px 12px 6px; border-radius: 14px;
+        background: rgba(30, 41, 59, 0.55);
+        border: 1px solid rgba(148, 163, 184, 0.14);
+        overflow: hidden;
+      }
+      .aig-drawer-ctrl-row {
+        width: 100%; display: flex; align-items: center; justify-content: space-between;
+        padding: 11px 12px; gap: 10px;
+        background: transparent; border: none; color: #f1f5f9;
+        font-size: 13.5px; font-weight: 500; cursor: pointer; text-align: left;
+      }
+      .aig-drawer-ctrl-row + .aig-drawer-ctrl-row {
+        border-top: 1px solid rgba(148, 163, 184, 0.12);
+      }
+      .aig-drawer-ctrl-row:active { background: rgba(148, 163, 184, 0.1); }
+      .aig-drawer-ctrl-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .aig-drawer-ctrl-ico { font-size: 16px; width: 22px; text-align: center; flex-shrink: 0; }
+      .aig-drawer-ctrl-state {
+        font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px;
+        background: rgba(148, 163, 184, 0.16); color: #cbd5e1; flex-shrink: 0;
+      }
+      .aig-drawer-ctrl-state.on {
+        background: rgba(34, 197, 94, 0.2); color: #86efac;
+        border: 1px solid rgba(34, 197, 94, 0.35);
+      }
+      .aig-drawer-footer {
+        padding: 10px 12px calc(12px + env(safe-area-inset-bottom, 0px));
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+        display: flex; align-items: center; justify-content: flex-end; gap: 8px;
+      }
+      .aig-drawer-chat-pill {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 10px 18px; border-radius: 999px;
+        background: #3b82f6; border: none; color: #fff;
+        font-size: 13.5px; font-weight: 600; cursor: pointer;
+        box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35);
+      }
+      .aig-drawer-chat-pill:active { transform: scale(0.97); }
       .aig-svg-card {
         margin: 8px 0 6px 0;
         padding: 10px;
@@ -1074,6 +1147,7 @@
     if (!drawer || !bd) return;
     var shouldOpen = typeof forceOpen === "boolean" ? forceOpen : !drawer.classList.contains("open");
     if (shouldOpen) {
+      syncAiGuruBatchUi();
       renderHistoryDrawer();
       drawer.classList.add("open");
       bd.classList.add("open");
@@ -1222,6 +1296,11 @@
     if (vBtn) {
       vBtn.textContent = autoSpeak ? "🔊" : "🔇";
       vBtn.setAttribute("title", autoSpeak ? "Voice ON (बोलकर सुनाएँ)" : "Voice OFF (म्यूट)");
+    }
+    var vBadge = document.getElementById("aigVoiceStateBadge");
+    if (vBadge) {
+      vBadge.textContent = autoSpeak ? "ON" : "OFF";
+      vBadge.className = "aig-drawer-ctrl-state" + (autoSpeak ? " on" : "");
     }
   };
 
@@ -1398,29 +1477,29 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "8") return;
-    sc.dataset.proReady = "8";
+    if (!sc || sc.dataset.proReady === "9") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "9";
 
     sc.innerHTML =
       '<div class="aig-header">' +
       '  <div class="aig-brand">' +
-      '    <button type="button" class="aig-icon-btn" onclick="closeAiGuruFull()" aria-label="Back">' +
-      '      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"></polyline></svg>' +
+      '    <button type="button" class="aig-menu-btn" onclick="toggleAiHistoryDrawer(true)" aria-label="Menu & History" title="चैट हिस्ट्री और आवाज़">' +
+      '      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line></svg>' +
       '    </button>' +
-      '    <button type="button" class="aig-icon-btn" onclick="toggleAiHistoryDrawer(true)" aria-label="Chat History" title="चैट हिस्ट्री">' +
-      '      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 15"></polyline></svg>' +
-      '    </button>' +
-      '    <div class="aig-avatar-wrap">' + avatarSvg() + '</div>' +
-      '    <div style="min-width:0;">' +
-      '      <h2 class="aig-title">AI Guru</h2>' +
-      '      <div class="aig-status"><span class="aig-dot"></span><span>Online • Class 12 Arts</span></div>' +
+      '    <div class="aig-title-col">' +
+      '      <div class="aig-title-row">' +
+      '        <h2 class="aig-title-clean">AI Guru</h2>' +
+      '        <span class="aig-dot" style="width:6px;height:6px;"></span>' +
+      '      </div>' +
+      '      <div class="aig-class-sub"><span id="aigClassSubText">' + getActiveClassBadgeText() + '</span></div>' +
       '    </div>' +
       '  </div>' +
       '  <div class="aig-header-right">' +
-      '    <button type="button" class="aig-icon-btn" onclick="toggleAiVoicePicker(true)" title="आवाज़ बदलें" aria-label="Choose Voice">🎙️</button>' +
-      '    <button type="button" id="aigVoiceToggleBtn" class="aig-icon-btn" onclick="toggleAiAutoSpeak()" title="' + (autoSpeak ? "Voice ON" : "Voice OFF") + '" aria-label="Voice Toggle">' + (autoSpeak ? "🔊" : "🔇") + '</button>' +
-      '    <button type="button" class="aig-new-btn" onclick="startNewAiGuruChat()" title="नई चैट">' +
-      '      <span>+ New</span>' +
+      '    <button type="button" class="aig-new-circle-btn" onclick="startNewAiGuruChat()" title="नई चैट" aria-label="New Chat">' +
+      '      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>' +
+      '    </button>' +
+      '    <button type="button" class="aig-icon-btn" onclick="closeAiGuruFull()" aria-label="Close" title="बंद करें">' +
+      '      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>' +
       '    </button>' +
       '  </div>' +
       '</div>' +
@@ -1475,13 +1554,39 @@
       '  </div>' +
       '</div>' +
       '<div id="aigDrawerBackdrop" class="aig-drawer-backdrop" onclick="toggleAiHistoryDrawer(false)"></div>' +
-      '<aside id="aigHistoryDrawer" class="aig-drawer">' +
+      '<aside id="aigHistoryDrawer" class="aig-drawer aig-drawer-clean">' +
       '  <div class="aig-drawer-head">' +
-      '    <h3>🕒 चैट हिस्ट्री</h3>' +
+      '    <div class="aig-drawer-brand">' +
+      '      <h3>AI Guru</h3>' +
+      '      <span id="aigDrawerClassPill" class="aig-drawer-class-pill">' + getActiveClassBadgeText() + ' • Bihar Board</span>' +
+      '    </div>' +
       '    <button type="button" class="aig-icon-btn" onclick="toggleAiHistoryDrawer(false)" aria-label="Close">×</button>' +
       '  </div>' +
-      '  <button type="button" class="aig-drawer-new" onclick="startNewAiGuruChat()">+ नई चैट शुरू करें</button>' +
+      '  <div class="aig-drawer-sec-label">आवाज़ और सेटिंग्स</div>' +
+      '  <div class="aig-drawer-controls">' +
+      '    <button type="button" class="aig-drawer-ctrl-row" onclick="toggleAiAutoSpeak()">' +
+      '      <span class="aig-drawer-ctrl-left">' +
+      '        <span id="aigVoiceToggleBtn" class="aig-drawer-ctrl-ico">' + (autoSpeak ? "🔊" : "🔇") + '</span>' +
+      '        <span>बोलकर सुनाएँ (Speaker)</span>' +
+      '      </span>' +
+      '      <span id="aigVoiceStateBadge" class="aig-drawer-ctrl-state' + (autoSpeak ? " on" : "") + '">' + (autoSpeak ? "ON" : "OFF") + '</span>' +
+      '    </button>' +
+      '    <button type="button" class="aig-drawer-ctrl-row" onclick="toggleAiHistoryDrawer(false); toggleAiVoicePicker(true);">' +
+      '      <span class="aig-drawer-ctrl-left">' +
+      '        <span class="aig-drawer-ctrl-ico">🎙️</span>' +
+      '        <span>आवाज़ और रफ़्तार चुनें (Voice)</span>' +
+      '      </span>' +
+      '      <span style="color:#64748b;font-size:15px;">›</span>' +
+      '    </button>' +
+      '  </div>' +
+      '  <div class="aig-drawer-sec-label">चैट हिस्ट्री</div>' +
       '  <div id="aigDrawerList" class="aig-drawer-list"></div>' +
+      '  <div class="aig-drawer-footer">' +
+      '    <button type="button" class="aig-drawer-chat-pill" onclick="startNewAiGuruChat()">' +
+      '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>' +
+      '      <span>Chat</span>' +
+      '    </button>' +
+      '  </div>' +
       '</aside>' +
       '<div id="aigVoiceBackdrop" class="aig-voice-backdrop" onclick="if(event.target===this) toggleAiVoicePicker(false)">' +
       '  <div class="aig-voice-sheet">' +
@@ -1634,9 +1739,34 @@
       var saved = JSON.parse(localStorage.getItem("studentProfile") || "{}");
       var raw = String((saved && saved.cls) || "").toLowerCase();
       if (raw.indexOf("10") !== -1 || raw.indexOf("matric") !== -1) return "10th";
+      if (raw.indexOf("12") !== -1 || raw.indexOf("inter") !== -1 || raw.indexOf("arts") !== -1) return "12th Arts";
+    } catch (e) {}
+    try {
+      var sel = String(localStorage.getItem("fb_selected_class") || window.fbSelectedClass || "").toLowerCase();
+      if (sel.indexOf("10") !== -1 || sel.indexOf("matric") !== -1) return "10th";
     } catch (e) {}
     return "12th Arts";
   }
+
+  function getActiveClassBadgeText() {
+    return getActiveStudentClass() === "10th" ? "Class 10th" : "Class 12th";
+  }
+
+  function syncAiGuruBatchUi() {
+    var badgeText = getActiveClassBadgeText();
+    var subEl = document.getElementById("aigClassSubText");
+    if (subEl) subEl.textContent = badgeText;
+    var drSub = document.getElementById("aigDrawerClassPill");
+    if (drSub) drSub.textContent = badgeText + " • Bihar Board";
+    var vBtn = document.getElementById("aigVoiceToggleBtn");
+    if (vBtn) vBtn.textContent = autoSpeak ? "🔊" : "🔇";
+    var vBadge = document.getElementById("aigVoiceStateBadge");
+    if (vBadge) {
+      vBadge.textContent = autoSpeak ? "ON" : "OFF";
+      vBadge.className = "aig-drawer-ctrl-state" + (autoSpeak ? " on" : "");
+    }
+  }
+  window.fbSyncAiGuruClass = syncAiGuruBatchUi;
 
   function buildClassModeDirective() {
     var cls = getActiveStudentClass();
@@ -2262,6 +2392,7 @@
     var isOpen = !!(aiSc && !aiSc.classList.contains("hidden"));
     if (isOpen) {
       upgradeAiGuruScreen();
+      syncAiGuruBatchUi();
       document.body.classList.add("ai-full-open");
       if (btn) btn.classList.add("hidden-on-ai");
     } else {
@@ -2291,6 +2422,11 @@
     btn.style.left = (saved ? clamp(saved.left, margin, maxX) : maxX) + "px";
     btn.style.top = (saved ? clamp(saved.top, 70, maxY) : maxY - 12) + "px";
 
+    window.addEventListener("storage", function (ev) {
+      if (!ev || !ev.key || ev.key === "studentProfile" || ev.key === "fb_selected_class") {
+        syncAiGuruBatchUi();
+      }
+    });
     window.addEventListener("resize", function () {
       var curLeft = parseFloat(btn.style.left) || window.innerWidth - size - margin;
       var curTop = parseFloat(btn.style.top) || window.innerHeight - size - bottomGuard;
