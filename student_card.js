@@ -1,4 +1,4 @@
-/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v5)
+/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v6)
  * 1) Verify Student ID (?verify=FB-...)
  * 2) 1v1 Friend Quiz Challenge (via FB-ID + Subject + WhatsApp share)
  * 3) Live QR Code on ID Card & downloadable PNG Certificate
@@ -14,6 +14,7 @@
   var STREAK_KEY = "fb_study_streak_v1";
   var INVITE_USED_KEY = "fb_invite_used_v1";
   var PERM_ID_KEY = "fb_permanent_id_v1";
+  var ACCT_FBID_KEY = "fb_account_fbid_v1";
   var MY_BADGE_KEY = "fb_my_badge_v1";
   var MISSION_KEY = "fb_daily_mission_v1";
   var GOAL_KEY = "fb_board_goal_v1";
@@ -120,7 +121,11 @@
       var fallbackSeed = hashCode((uid || name) + "|" + clsCode);
       numPart = String((fallbackSeed % 900000) + 100000);
     }
-    var fbId = "FB-" + clsCode + "-" + numPart.slice(0, 3) + "-" + numPart.slice(3);
+    var acctFbId = "";
+    try { acctFbId = normId(localStorage.getItem(ACCT_FBID_KEY) || ""); } catch (e) {}
+    var fbId = acctFbId && acctFbId.indexOf("FB-") === 0
+      ? acctFbId
+      : ("FB-" + clsCode + "-" + numPart.slice(0, 3) + "-" + numPart.slice(3));
 
     return {
       name: name,
@@ -169,6 +174,28 @@
   async function syncMyIdCard() {
     var d = getStudentData();
     try {
+      // 1 Account = 1 Permanent FB ID synced across all devices
+      if (d.uid && String(d.uid).indexOf("u_") === 0) {
+        var uRes = await fetch(DB_URL + "/users/" + encodeURIComponent(d.uid) + "/fbId.json").catch(function () { return null; });
+        var remoteFbId = uRes && uRes.ok ? await uRes.json().catch(function () { return null; }) : null;
+        if (remoteFbId && typeof remoteFbId === "string" && normId(remoteFbId).indexOf("FB-") === 0) {
+          d.fbId = normId(remoteFbId);
+          try {
+            localStorage.setItem(ACCT_FBID_KEY, d.fbId);
+            var digs = d.fbId.replace(/[^0-9]/g, "");
+            if (digs.length >= 6) localStorage.setItem(PERM_ID_KEY, digs.slice(-6));
+          } catch (e) {}
+        } else {
+          try {
+            localStorage.setItem(ACCT_FBID_KEY, d.fbId);
+            await fetch(DB_URL + "/users/" + encodeURIComponent(d.uid) + "/fbId.json", {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(d.fbId)
+            });
+          } catch (e) {}
+        }
+      }
       var existing = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(d.fbId) + ".json")
         .then(function (r) { return r.json(); }).catch(function () { return null; });
       if (existing && typeof existing === "object") {
@@ -484,8 +511,13 @@
     }
     box.innerHTML = '<div class="fb-idm-card">जाँच हो रही है...</div>';
     try {
-      var data = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(id) + ".json")
-        .then(function (r) { return r.json(); });
+      var resp = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(id) + ".json");
+      var data = await resp.json().catch(function () { return null; });
+      if (!resp.ok || (data && data.error)) {
+        var errTxt = (data && data.error) ? String(data.error) : ("HTTP " + resp.status);
+        box.innerHTML = '<div class="fb-idm-card" style="color:#fde047;">⚠️ Firebase Rules से डेटा ब्लॉक है (' + esc(errTxt) + ')। Firebase Console → Realtime Database → Rules में <strong>student_ids</strong> पर read/write चालू करें।</div>';
+        return;
+      }
       renderVerifiedResult(box, data);
     } catch (e) {
       box.innerHTML = '<div class="fb-idm-card" style="color:#fca5a5;">इंटरनेट कनेक्शन जाँचें।</div>';
