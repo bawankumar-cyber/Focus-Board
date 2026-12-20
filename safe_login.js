@@ -1,4 +1,4 @@
-/* Focus Board — Privacy-First Login (safe_login.js v7)
+/* Focus Board — Privacy-First Login (safe_login.js v8)
  * - ONE-TIME forced reset (fb_safe_reset_v3) on every student's phone:
  *   wipes old ph_/em_ accounts, old XP, old stats & old profile, and opens the fresh Login screen at 0 XP
  * - ZERO Mobile Number, ZERO Gmail required or saved
@@ -292,6 +292,38 @@
     modal.classList.remove("hidden");
   };
 
+
+  async function resolveBestXp(userKey, fbId, userXp) {
+    var best = Math.max(0, parseInt(userXp, 10) || 0);
+    if (typeof dbURL === "undefined") return best;
+    var tasks = [];
+    if (fbId) {
+      tasks.push(
+        _origFetch(dbURL + "/student_ids/" + encodeURIComponent(fbId) + "/xp.json")
+          .then(function (r) { return r && r.ok ? r.json() : 0; })
+          .catch(function () { return 0; })
+      );
+    } else {
+      tasks.push(Promise.resolve(0));
+    }
+    if (userKey) {
+      tasks.push(
+        _origFetch(dbURL + "/xp_leaderboard/" + encodeURIComponent(userKey) + "/xp.json")
+          .then(function (r) { return r && r.ok ? r.json() : 0; })
+          .catch(function () { return 0; })
+      );
+    } else {
+      tasks.push(Promise.resolve(0));
+    }
+    try {
+      var res = await Promise.all(tasks);
+      var fbXp = Math.max(0, parseInt(res[0], 10) || 0);
+      var lbXp = Math.max(0, parseInt(res[1], 10) || 0);
+      best = Math.max(best, fbXp, lbXp);
+    } catch (e) {}
+    return best;
+  }
+
   window.submitSafeLogin = async function () {
     var uInp = document.getElementById("safeLoginUserInput");
     var pInp = document.getElementById("safeLoginPassInput");
@@ -340,7 +372,9 @@
         return;
       }
 
-      var restoredXP = Math.max(0, parseInt(remote.xp, 10) || 0);
+      var clsVal = remote.cls || (cSel ? cSel.value : "12th Arts");
+      var acctFbId = remote.fbId ? String(remote.fbId).trim().toUpperCase() : makeUniqueFbId(clsVal);
+      var restoredXP = await resolveBestXp(userKey, acctFbId, remote.xp);
       var stats = remote.stats || { correct: 0, wrong: 0, skipped: 0 };
       try {
         localStorage.setItem("focusBoardUserKey", userKey);
@@ -350,9 +384,6 @@
         localStorage.setItem("studentXP", String(restoredXP));
         if (typeof saveStats === "function") saveStats(stats);
       } catch (e) {}
-
-      var clsVal = remote.cls || (cSel ? cSel.value : "12th Arts");
-      var acctFbId = remote.fbId ? String(remote.fbId).trim().toUpperCase() : makeUniqueFbId(clsVal);
       persistAccountFbId(acctFbId);
       if (remote.badge) {
         try { localStorage.setItem("fb_my_badge_v1", String(remote.badge)); } catch (e) {}
@@ -599,8 +630,8 @@
         })
       });
 
-      // Auto-login with restored profile
-      var restoredXP = Math.max(0, parseInt(remote.xp, 10) || 0);
+      // Auto-login with restored profile — preserve HIGHEST XP across User ID, Permanent FB ID & Leaderboard
+      var restoredXP = await resolveBestXp(userKey, savedFb, remote.xp);
       var stats = remote.stats || { correct: 0, wrong: 0, skipped: 0 };
       var clsVal = remote.cls || "12th Arts";
       try {
@@ -615,6 +646,19 @@
 
       persistAccountFbId(savedFb);
       applySafeProfile(remote.name, clsVal, rawLogin);
+      await saveSafeUserRecord(userKey, {
+        id: userKey,
+        fbId: savedFb,
+        loginName: rawLogin.toLowerCase(),
+        passHash: newHash,
+        name: remote.name,
+        cls: String(clsVal).indexOf("10") !== -1 ? "10th" : "12th Arts",
+        xp: restoredXP,
+        level: getLevelLabel(restoredXP),
+        stats: stats,
+        badge: remote.badge || "",
+        updatedAt: Date.now()
+      });
 
       if (msg) {
         msg.style.color = "#4ade80";
