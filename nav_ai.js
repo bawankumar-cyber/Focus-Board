@@ -998,6 +998,8 @@
       var myRank = myIdx !== -1 ? myIdx + 1 : 1;
       var seasonNum = parseInt(season.number, 10) || 1;
       var myLevel = (seasonNum <= 1) ? 1 : Math.max(1, parseInt(season.levels && season.levels[uid], 10) || 1);
+      window.fbLeaderboardLevel = myLevel;
+      try { localStorage.setItem("fb_leaderboard_level_v1", String(myLevel)); } catch (e) {}
 
       /* Render Podium Level Carousel */
       var shieldsHtml = "";
