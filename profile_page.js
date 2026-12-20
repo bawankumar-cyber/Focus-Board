@@ -177,6 +177,12 @@
       '#sideDrawer .card:has(#drawerStudentName), #sideDrawer .card:has(button[onclick*="saveProfileFromDrawer"]) { display: none !important; }',
       /* Top-right Profile Icon in Row 1 (opposite Focus Board) */
       ".fb-hdr-top { display:flex !important; align-items:center !important; justify-content:space-between !important; }",
+      ".fb-hdr-right-actions { display:inline-flex !important; align-items:center !important; gap:8px !important; flex-shrink:0 !important; margin-left:auto !important; }",
+      ".fb-hdr-refresh-btn { width:34px; height:34px; border-radius:50%; display:inline-flex; align-items:center; justify-content:center; background:rgba(30,41,59,0.78); border:1px solid rgba(148,163,184,0.28); color:#e2e8f0; cursor:pointer; padding:0; flex-shrink:0; transition:transform 0.45s ease, background 0.2s ease, border-color 0.2s ease; }",
+      ".fb-hdr-refresh-btn:active { transform:scale(0.92); background:rgba(59,130,246,0.28); border-color:rgba(96,165,250,0.6); }",
+      ".fb-hdr-refresh-btn.spinning svg { animation:fbHdrRefreshSpin 0.65s linear infinite; }",
+      "@keyframes fbHdrRefreshSpin { from { transform:rotate(0deg); } to { transform:rotate(360deg); } }",
+      ".fb-refresh-toast { position:fixed; top:18px; left:50%; transform:translateX(-50%); z-index:100050; background:rgba(15,23,42,0.96); color:#f8fafc; border:1px solid rgba(96,165,250,0.45); border-radius:999px; padding:8px 16px; font-size:12.5px; font-weight:600; box-shadow:0 8px 24px rgba(0,0,0,0.45); pointer-events:none; }",
       ".fb-hdr-prof-btn { margin-left:auto !important; width:38px; height:38px; min-width:38px; border-radius:50%; padding:0; border:2px solid rgba(129,140,248,0.85); background:#1e293b; cursor:pointer; overflow:hidden; display:inline-flex; align-items:center; justify-content:center; box-shadow:0 2px 10px rgba(79,70,229,0.35); flex-shrink:0; }",
       ".fb-hdr-prof-btn svg { width:100%; height:100%; display:block; }",
       ".fb-hdr-prof-btn:active { transform:scale(0.93); }",
@@ -257,13 +263,84 @@
     document.head.appendChild(st);
   }
 
+  function fbTriggerAppRefresh(refBtn) {
+    if (refBtn && refBtn.dataset.busy === "1") return;
+    if (refBtn) {
+      refBtn.dataset.busy = "1";
+      refBtn.classList.add("spinning");
+    }
+    var oldT = document.getElementById("fbRefreshToast");
+    if (oldT && oldT.parentNode) oldT.parentNode.removeChild(oldT);
+    var t = document.createElement("div");
+    t.id = "fbRefreshToast";
+    t.className = "fb-refresh-toast";
+    t.textContent = "↻ ऐप रीफ़्रेश हो रहा है...";
+    document.body.appendChild(t);
+
+    var doReload = function () {
+      try {
+        window.location.reload();
+      } catch (e) {
+        window.location.href = window.location.href;
+      }
+    };
+
+    try {
+      if ("serviceWorker" in navigator && typeof navigator.serviceWorker.getRegistrations === "function") {
+        Promise.race([
+          navigator.serviceWorker.getRegistrations().then(function (regs) {
+            return Promise.all((regs || []).map(function (r) {
+              return r && typeof r.update === "function" ? r.update().catch(function () {}) : null;
+            }));
+          }),
+          new Promise(function (res) { setTimeout(res, 900); })
+        ]).then(function () {
+          setTimeout(doReload, 180);
+        }).catch(function () {
+          setTimeout(doReload, 180);
+        });
+        return;
+      }
+    } catch (e) {}
+    setTimeout(doReload, 320);
+  }
+  window.fbRefreshAppNow = function () {
+    fbTriggerAppRefresh(document.getElementById("fbHdrRefreshBtn"));
+  };
+
   function injectHeaderProfileButton() {
     var topRow = document.getElementById("fbHdrTopRow") || document.querySelector(".app-header .header-flex");
     if (!topRow) return;
+
+    var rightWrap = document.getElementById("fbHdrRightActions");
+    if (!rightWrap) {
+      rightWrap = document.createElement("div");
+      rightWrap.id = "fbHdrRightActions";
+      rightWrap.className = "fb-hdr-right-actions";
+      topRow.appendChild(rightWrap);
+    }
+
+    var refBtn = document.getElementById("fbHdrRefreshBtn");
+    if (!refBtn) {
+      refBtn = document.createElement("button");
+      refBtn.id = "fbHdrRefreshBtn";
+      refBtn.type = "button";
+      refBtn.className = "fb-hdr-refresh-btn";
+      refBtn.setAttribute("aria-label", "Refresh App");
+      refBtn.setAttribute("title", "ऐप रीफ़्रेश करें");
+      refBtn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>';
+      refBtn.onclick = function (e) {
+        if (e && e.stopPropagation) e.stopPropagation();
+        fbTriggerAppRefresh(refBtn);
+      };
+      rightWrap.appendChild(refBtn);
+    }
+
     var existing = document.getElementById("fbHdrProfileBtn");
     var av = findAvatar(getSavedAvatarId());
     if (existing) {
       existing.innerHTML = av.svg;
+      if (existing.parentNode !== rightWrap) rightWrap.appendChild(existing);
       return;
     }
 
@@ -274,7 +351,7 @@
     btn.setAttribute("aria-label", "My Profile");
     btn.innerHTML = av.svg;
     btn.onclick = function () { openProfilePage(); };
-    topRow.appendChild(btn);
+    rightWrap.appendChild(btn);
   }
 
   function hideSideMenuProfileCard() {
