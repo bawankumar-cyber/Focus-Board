@@ -990,18 +990,29 @@
   }
 
   function scrollFeedToBottom(smooth) {
-    var feed = document.getElementById("aiChatFeed");
-    if (!feed) return;
     var doScroll = function () {
+      var feed = document.getElementById("aiChatFeed");
+      if (!feed) return;
+      var sc = document.getElementById("aiGuruScreen");
+      if (sc && sc.classList.contains("hidden")) return;
+      var prevBehavior = feed.style.scrollBehavior;
+      if (!smooth) feed.style.scrollBehavior = "auto";
       try {
+        var targetTop = feed.scrollHeight + 99999;
         if (smooth && typeof feed.scrollTo === "function") {
-          feed.scrollTo({ top: feed.scrollHeight, behavior: "smooth" });
+          feed.scrollTo({ top: targetTop, behavior: "smooth" });
         } else {
-          feed.scrollTop = feed.scrollHeight;
+          feed.scrollTop = targetTop;
+        }
+        var lastEl = feed.lastElementChild;
+        if (!smooth && lastEl && typeof lastEl.scrollIntoView === "function") {
+          lastEl.scrollIntoView({ block: "end", behavior: "auto" });
+          feed.scrollTop = feed.scrollHeight + 99999;
         }
       } catch (e) {
-        feed.scrollTop = feed.scrollHeight;
+        feed.scrollTop = feed.scrollHeight + 99999;
       }
+      if (!smooth) feed.style.scrollBehavior = prevBehavior || "";
     };
     doScroll();
     if (typeof requestAnimationFrame === "function") {
@@ -1010,9 +1021,11 @@
         requestAnimationFrame(doScroll);
       });
     }
-    setTimeout(doScroll, 80);
-    setTimeout(doScroll, 220);
+    setTimeout(doScroll, 60);
+    setTimeout(doScroll, 180);
+    setTimeout(doScroll, 380);
   }
+  window.fbScrollAiToBottom = scrollFeedToBottom;
 
   function getActiveSession() {
     if (!activeSessionId) return null;
@@ -1248,9 +1261,10 @@
       var item = document.createElement("div");
       item.className = "aig-hist-item" + (s.id === activeSessionId ? " active" : "");
       item.onclick = function () {
-        setActiveSessionId(s.id);
+        setActiveSessionId(s.id, loadedClassKey);
         renderAllHistory();
         window.toggleAiHistoryDrawer(false);
+        scrollFeedToBottom(false);
       };
 
       var main = document.createElement("div");
@@ -2685,6 +2699,7 @@
         if (typeof window.switchBottomTab === "function") window.switchBottomTab("ai");
         upgradeAiGuruScreen();
         updateVisibility();
+        scrollFeedToBottom(false);
         return;
       }
       var curLeft = parseFloat(btn.style.left) || 0;
@@ -2734,15 +2749,39 @@
           window.fbStopAiSpeech();
         }
         prevSwitch(tab);
-        setTimeout(updateVisibility, 10);
+        setTimeout(function () {
+          updateVisibility();
+          if (tab === "ai") scrollFeedToBottom(false);
+        }, 10);
       };
     }
     document.addEventListener("visibilitychange", function () {
-      if (document.hidden) window.fbStopAiSpeech();
+      if (document.hidden) {
+        window.fbStopAiSpeech();
+      } else {
+        var aiSc = document.getElementById("aiGuruScreen");
+        if (aiSc && !aiSc.classList.contains("hidden")) {
+          scrollFeedToBottom(false);
+        }
+      }
     });
     window.addEventListener("pagehide", function () {
       window.fbStopAiSpeech();
     });
+    var aiScObs = document.getElementById("aiGuruScreen");
+    if (aiScObs && typeof MutationObserver !== "undefined" && !aiScObs.dataset.scrollObs) {
+      aiScObs.dataset.scrollObs = "1";
+      var lastHidden = aiScObs.classList.contains("hidden");
+      var mo = new MutationObserver(function () {
+        var nowHidden = aiScObs.classList.contains("hidden");
+        if (lastHidden && !nowHidden) {
+          syncAiGuruBatchUi();
+          scrollFeedToBottom(false);
+        }
+        lastHidden = nowHidden;
+      });
+      mo.observe(aiScObs, { attributes: true, attributeFilter: ["class", "style"] });
+    }
     updateVisibility();
   }
 
