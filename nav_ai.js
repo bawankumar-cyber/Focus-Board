@@ -496,7 +496,7 @@
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openXpLeaderboard();"><span>🏆 XP Leaderboard</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openPerformance();"><span>📊 My Performance</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openDoubts();"><span>💬 Ask a Doubt</span><span>→</span></button>' +
-      '<button class="drawer-menu-item" onclick="closeSideMenu(); shareApp();"><span>📤 Share App</span><span>→</span></button>' +
+      '<button class="drawer-menu-item" onclick="closeSideMenu(); if(window.fbOpenReferModal){window.fbOpenReferModal();}else if(window.shareApp){shareApp();}"><span style="display:inline-flex;align-items:center;gap:10px;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/><path d="M15 3l6 6-6 6"/><path d="M21 9H11a4 4 0 0 0-4 4v2"/></svg><span>Refer &amp; Earn</span></span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); triggerInstallApp();"><span>📲 Install App</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); forceUpdateApp(String(Date.now()).slice(-4));"><span>🔄 Check & Update App (v9)</span><span>→</span></button>' +
       '<button class="drawer-menu-item" onclick="closeSideMenu(); openAppLockModal();"><span>🔒 App Lock (Password)</span><span>→</span></button>' +
