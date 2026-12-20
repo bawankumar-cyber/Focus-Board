@@ -1,8 +1,8 @@
-/* Focus Board — 3D Flip Student ID Pass & 5-in-1 Smart ID Hub (student_card.js v2)
+/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v4)
  * 1) Verify Student ID (?verify=FB-...)
  * 2) 1v1 Friend Quiz Challenge (via FB-ID + Subject + WhatsApp share)
  * 3) Live QR Code on ID Card & downloadable PNG Certificate
- * 4) Friend Invite Bonus (+10 XP once using friend's FB-ID)
+ * 4) Daily Mystery Mission (10-20 Qs) + Board Target & Exam Countdown
  * 5) Admin Special Badge (Topper of the Week / Star Member / Champion / Streak Master)
  * Zero changes to any existing app feature or data.
  */
@@ -13,6 +13,11 @@
   var APP_URL = "https://bawankumar-cyber.github.io/Focus-Board/";
   var STREAK_KEY = "fb_study_streak_v1";
   var INVITE_USED_KEY = "fb_invite_used_v1";
+  var PERM_ID_KEY = "fb_permanent_id_v1";
+  var MY_BADGE_KEY = "fb_my_badge_v1";
+  var MISSION_KEY = "fb_daily_mission_v1";
+  var GOAL_KEY = "fb_board_goal_v1";
+  var lastRenderSig = "";
   var CARD_ID = "fbStudentFlipWrap";
   var MODAL_ID = "fbIdCardModal";
   var autoTimer = null;
@@ -93,8 +98,28 @@
     } catch (e) {}
 
     var clsCode = cls.indexOf("10") !== -1 ? "10" : "12A";
-    var seed = hashCode((uid || name) + "|" + clsCode);
-    var numPart = String((seed % 900000) + 100000);
+    var numPart = "";
+    try {
+      var savedCode = localStorage.getItem(PERM_ID_KEY) || "";
+      if (/^\d{6}$/.test(savedCode)) {
+        numPart = savedCode;
+      } else {
+        var randVal = 0;
+        if (window.crypto && window.crypto.getRandomValues) {
+          var arr = new Uint32Array(1);
+          window.crypto.getRandomValues(arr);
+          randVal = arr[0];
+        } else {
+          randVal = Math.floor(Math.random() * 4294967295) ^ Date.now();
+        }
+        var mixed = (randVal ^ hashCode((uid || "") + "|" + Date.now() + "|" + Math.random())) >>> 0;
+        numPart = String((mixed % 900000) + 100000);
+        localStorage.setItem(PERM_ID_KEY, numPart);
+      }
+    } catch (e) {
+      var fallbackSeed = hashCode((uid || name) + "|" + clsCode);
+      numPart = String((fallbackSeed % 900000) + 100000);
+    }
     var fbId = "FB-" + clsCode + "-" + numPart.slice(0, 3) + "-" + numPart.slice(3);
 
     return {
@@ -106,7 +131,7 @@
       solved: solved,
       fbId: fbId,
       uid: uid,
-      badge: cachedBadge,
+      badge: cachedBadge || (localStorage.getItem(MY_BADGE_KEY) || ''),
       invites: cachedInvites
     };
   }
@@ -122,7 +147,7 @@
       var existing = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(d.fbId) + ".json")
         .then(function (r) { return r.json(); }).catch(function () { return null; });
       if (existing && typeof existing === "object") {
-        cachedBadge = existing.badge || "";
+        cachedBadge = existing.badge || (localStorage.getItem(MY_BADGE_KEY) || "");
         cachedInvites = parseInt(existing.invites || 0, 10) || 0;
         if ((existing.xp || 0) > d.xp && existing.inviteBonusApplied) {
           d.xp = existing.xp;
@@ -160,12 +185,15 @@
       "  padding:14px 18px;display:flex;flex-direction:column;justify-content:space-between;",
       "  background:radial-gradient(120% 95% at 15% 10%, rgba(251,191,36,0.22) 0%, rgba(120,76,12,0.20) 32%, rgba(15,23,42,0.97) 75%);",
       "  border:1.8px solid rgba(250,204,21,0.72);box-shadow:0 10px 26px rgba(0,0,0,0.42), inset 0 0 0 1px rgba(253,224,71,0.16);}",
-      ".fb-sc-back{transform:rotateY(180deg);}",
+      ".fb-sc-front{transform:rotateY(0deg) translateZ(1px);pointer-events:auto;z-index:2;}",
+      ".fb-sc-back{transform:rotateY(180deg) translateZ(1px);pointer-events:none;z-index:1;}",
+      ".fb-sc-inner.is-flipped .fb-sc-front{pointer-events:none;z-index:1;}",
+      ".fb-sc-inner.is-flipped .fb-sc-back{pointer-events:auto;z-index:2;}",
       ".fb-sc-face::after{content:'';position:absolute;top:-20%;left:-60%;width:44%;height:140%;pointer-events:none;",
       "  background:linear-gradient(110deg,transparent 0%,rgba(254,240,138,0.16) 48%,rgba(255,255,255,0.22) 52%,transparent 100%);",
       "  transform:skewX(-18deg);animation:fbScShimmer 3.6s ease-in-out infinite;}",
       "@keyframes fbScShimmer{0%{left:-65%;}60%,100%{left:145%;}}",
-      ".fb-sc-notch-l,.fb-sc-notch-r{position:absolute;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#070b14;border:1.8px solid rgba(250,204,21,0.72);z-index:3;}",
+      ".fb-sc-notch-l,.fb-sc-notch-r{position:absolute;top:50%;width:18px;height:18px;margin-top:-9px;border-radius:50%;background:#070b14;border:1.8px solid rgba(250,204,21,0.72);z-index:3;pointer-events:none;}",
       ".fb-sc-notch-l{left:-11px;}.fb-sc-notch-r{right:-11px;}",
       "body.light-mode .fb-sc-notch-l,body.light-mode .fb-sc-notch-r{background:#f1f5f9;}",
       "body.light-mode .fb-sc-face{background:radial-gradient(120% 95% at 15% 10%, #fef3c7 0%, #fde68a 34%, #1e293b 100%);border-color:#d97706;}",
@@ -186,10 +214,10 @@
       ".fb-sc-chip::before{content:'';position:absolute;inset:4px 5px;border:1px solid rgba(113,63,18,0.55);border-radius:2px;}",
       ".fb-sc-chip::after{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(113,63,18,0.45);}",
       ".fb-sc-id{font-size:11px;font-weight:700;color:#fef3c7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
-      ".fb-sc-flip-btn{width:32px;height:32px;border-radius:50%;flex-shrink:0;border:1px solid rgba(250,204,21,0.65);background:rgba(15,23,42,0.58);color:#fde047;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;}",
+      ".fb-sc-flip-btn{position:relative;z-index:10;width:32px;height:32px;border-radius:50%;flex-shrink:0;border:1px solid rgba(250,204,21,0.65);background:rgba(15,23,42,0.58);color:#fde047;font-size:15px;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;}",
       ".fb-sc-pills{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:relative;z-index:2;}",
       ".fb-sc-pill{background:rgba(15,23,42,0.66);border:1px solid rgba(250,204,21,0.38);border-radius:999px;padding:5px 4px;text-align:center;font-size:10.5px;font-weight:800;color:#fef9c3;white-space:nowrap;}",
-      ".fb-sc-cta{position:relative;z-index:2;width:100%;border:none;border-radius:12px;padding:10px 12px;cursor:pointer;font-size:12.5px;font-weight:900;color:#451a03;",
+      ".fb-sc-cta{position:relative;z-index:10;width:100%;border:none;border-radius:12px;padding:10px 12px;cursor:pointer;font-size:12.5px;font-weight:900;color:#451a03;touch-action:manipulation;-webkit-tap-highlight-color:transparent;",
       "  background:linear-gradient(90deg,#f59e0b,#facc15,#eab308);box-shadow:0 4px 14px rgba(234,179,8,0.38);}",
       /* Modal Smart ID Hub */
       "#" + MODAL_ID + "{position:fixed;inset:0;z-index:99950;background:rgba(2,6,23,0.86);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;}",
@@ -230,6 +258,8 @@
     if (autoTimer) clearInterval(autoTimer);
     autoTimer = setInterval(function () {
       if (pausedByUser || document.hidden) return;
+      var md = document.getElementById(MODAL_ID);
+      if (md && md.classList.contains("open")) return;
       var home = document.getElementById("homeScreen");
       if (!home || home.classList.contains("hidden")) return;
       flipCard();
@@ -459,6 +489,125 @@
     }
   }
 
+  var DAILY_MISSIONS = [
+    { q: 10, type: "solved", reward: 15, title: "🎯 आज 10 Quiz सवाल हल करें" },
+    { q: 12, type: "correct", reward: 20, title: "🔥 आज 12 सही जवाब दें" },
+    { q: 15, type: "solved", reward: 20, title: "⚡ आज 15 Quiz सवाल हल करें" },
+    { q: 18, type: "solved", reward: 25, title: "🚀 आज 18 Quiz सवाल हल करें" },
+    { q: 20, type: "solved", reward: 30, title: "👑 महा मिशन: आज 20 सवाल हल करें" }
+  ];
+
+  function getTodayKey() {
+    var dt = new Date();
+    var m = String(dt.getMonth() + 1).padStart(2, "0");
+    var d = String(dt.getDate()).padStart(2, "0");
+    return dt.getFullYear() + "-" + m + "-" + d;
+  }
+
+  function getTodayStatsSnapshot() {
+    var solved = 0, correct = 0;
+    try {
+      var st = JSON.parse(localStorage.getItem("studentStats") || "null");
+      if (st) {
+        correct = parseInt(st.correct || 0, 10) || 0;
+        solved = correct + (parseInt(st.wrong || 0, 10) || 0);
+      }
+    } catch (e) {}
+    return { solved: solved, correct: correct };
+  }
+
+  function getDailyMissionState(fbId) {
+    var today = getTodayKey();
+    var snap = getTodayStatsSnapshot();
+    var state = null;
+    try { state = JSON.parse(localStorage.getItem(MISSION_KEY) || "null"); } catch (e) {}
+    if (!state || state.date !== today) {
+      var idx = hashCode(today + "|" + fbId) % DAILY_MISSIONS.length;
+      state = {
+        date: today,
+        missionIdx: idx,
+        startSolved: snap.solved,
+        startCorrect: snap.correct,
+        claimed: false
+      };
+      try { localStorage.setItem(MISSION_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+    var m = DAILY_MISSIONS[state.missionIdx] || DAILY_MISSIONS[0];
+    var doneCount = m.type === "correct"
+      ? Math.max(0, snap.correct - (state.startCorrect || 0))
+      : Math.max(0, snap.solved - (state.startSolved || 0));
+    var pct = Math.min(100, Math.round((doneCount / m.q) * 100));
+    return { state: state, mission: m, done: doneCount, pct: pct, completed: doneCount >= m.q };
+  }
+
+  function getBoardGoal(cls) {
+    var defDate = String(cls || "").indexOf("10") !== -1 ? "2027-02-17" : "2027-02-01";
+    var g = null;
+    try { g = JSON.parse(localStorage.getItem(GOAL_KEY) || "null"); } catch (e) {}
+    if (!g || !g.examDate) g = { examDate: defDate, targetPct: 90 };
+    return g;
+  }
+
+  function calcDaysLeft(dateStr) {
+    try {
+      var now = new Date();
+      var todayMid = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      var parts = String(dateStr || "").split("-");
+      if (parts.length !== 3) return null;
+      var target = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
+      var diff = Math.ceil((target.getTime() - todayMid.getTime()) / 86400000);
+      return diff;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderMissionAndGoalPane() {
+    var d = getStudentData();
+    var ms = getDailyMissionState(d.fbId);
+    var mTitle = document.getElementById("fbMsTitle");
+    var mProgTxt = document.getElementById("fbMsProgTxt");
+    var mBar = document.getElementById("fbMsBar");
+    var mBtn = document.getElementById("fbMsClaimBtn");
+    var mMsg = document.getElementById("fbMsMsg");
+    if (mTitle) mTitle.textContent = ms.mission.title;
+    if (mProgTxt) mProgTxt.textContent = Math.min(ms.done, ms.mission.q) + " / " + ms.mission.q + " सवाल (" + ms.pct + "%)";
+    if (mBar) mBar.style.width = ms.pct + "%";
+    if (mBtn) {
+      if (ms.state.claimed) {
+        mBtn.disabled = true;
+        mBtn.textContent = "✅ आज का Mission पूरा हुआ (+" + ms.mission.reward + " XP)";
+        mBtn.style.opacity = "0.7";
+      } else if (ms.completed) {
+        mBtn.disabled = false;
+        mBtn.textContent = "🎁 Claim +" + ms.mission.reward + " Bonus XP";
+        mBtn.style.opacity = "1";
+      } else {
+        mBtn.disabled = true;
+        mBtn.textContent = "🎯 " + (ms.mission.q - ms.done) + " सवाल और हल करें (+" + ms.mission.reward + " XP)";
+        mBtn.style.opacity = "0.65";
+      }
+    }
+    if (mMsg) mMsg.textContent = ms.state.claimed ? "🏅 शानदार! कल नया Mystery Mission खुलेगा।" : "";
+
+    var g = getBoardGoal(d.cls);
+    var days = calcDaysLeft(g.examDate);
+    var gDays = document.getElementById("fbGoalDaysVal");
+    var gMarks = document.getElementById("fbGoalMarksTxt");
+    var gDateInp = document.getElementById("fbGoalDateInp");
+    var gPctSel = document.getElementById("fbGoalPctSel");
+    var targetMarks = Math.round((g.targetPct / 100) * 500);
+    if (gDays) {
+      if (days === null) gDays.textContent = "तारीख चुनें";
+      else if (days > 0) gDays.textContent = "⏳ " + days + " दिन बाकी";
+      else if (days === 0) gDays.textContent = "🔥 आज Exam है — All The Best!";
+      else gDays.textContent = "🎉 Exam पूरा हुआ!";
+    }
+    if (gMarks) gMarks.textContent = "लक्ष्य: " + targetMarks + " / 500 (" + g.targetPct + "%)";
+    if (gDateInp && gDateInp.value !== g.examDate) gDateInp.value = g.examDate;
+    if (gPctSel && String(gPctSel.value) !== String(g.targetPct)) gPctSel.value = String(g.targetPct);
+  }
+
   function switchModalTab(tabName) {
     var modal = document.getElementById(MODAL_ID);
     if (!modal) return;
@@ -470,6 +619,8 @@
     });
     if (tabName === "challenge") {
       loadIncomingChallenges(getStudentData().fbId, document.getElementById("fbChIncoming"));
+    } else if (tabName === "mission") {
+      renderMissionAndGoalPane();
     }
   }
 
@@ -506,7 +657,7 @@
             '<button type="button" class="fb-idm-tab active" data-tab="card">🪪 Card</button>' +
             '<button type="button" class="fb-idm-tab" data-tab="verify">🔍 Verify</button>' +
             '<button type="button" class="fb-idm-tab" data-tab="challenge">⚔️ 1v1</button>' +
-            '<button type="button" class="fb-idm-tab" data-tab="invite">🎁 Invite</button>' +
+            '<button type="button" class="fb-idm-tab" data-tab="mission">🎯 Mission</button>' +
           '</div>' +
           /* TAB 1: ID CARD + QR + DOWNLOAD */
           '<div class="fb-idm-pane active" data-pane="card">' +
@@ -549,18 +700,41 @@
             '<div style="font-size:12px;font-weight:800;color:#fef08a;margin-top:10px;">मेरे लिए आए Challenges:</div>' +
             '<div id="fbChIncoming"></div>' +
           '</div>' +
-          /* TAB 4: INVITE BONUS (+10 XP) */
-          '<div class="fb-idm-pane" data-pane="invite">' +
+          /* TAB 4: DAILY MYSTERY MISSION (10-20 Qs) + BOARD TARGET & COUNTDOWN */
+          '<div class="fb-idm-pane" data-pane="mission">' +
             '<div class="fb-idm-card" style="margin-top:0;">' +
-              '<strong>🎁 Friend Invite Bonus (+10 XP)</strong>' +
-              '<p style="margin:6px 0;color:#cbd5e1;font-size:12px;">अपना ID दोस्त को भेजें या नीचे दोस्त का ID डालें — दोनों को <strong>+10 Bonus XP</strong> मिलेगा (1 बार):</p>' +
-              '<div style="color:#fde047;font-family:monospace;font-weight:900;font-size:14px;" id="fbInvMyId"></div>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                '<strong style="color:#fef08a;">🎯 Daily Mystery Mission</strong>' +
+                '<span style="font-size:10.5px;color:#86efac;font-weight:800;">10-20 Qs</span>' +
+              '</div>' +
+              '<div id="fbMsTitle" style="margin-top:6px;font-size:13.5px;font-weight:900;color:#fff;">🎯 आज 10 Quiz सवाल हल करें</div>' +
+              '<div id="fbMsProgTxt" style="margin-top:4px;font-size:11.5px;color:#cbd5e1;">0 / 10 सवाल (0%)</div>' +
+              '<div style="height:8px;background:rgba(148,163,184,0.22);border-radius:99px;overflow:hidden;margin:8px 0 10px;">' +
+                '<div id="fbMsBar" style="height:100%;width:0%;background:linear-gradient(90deg,#f59e0b,#4ade80);transition:width 0.35s;"></div>' +
+              '</div>' +
+              '<button type="button" id="fbMsClaimBtn" class="fb-idm-btn" style="width:100%;">🎯 Mission चालू करें</button>' +
+              '<div id="fbMsMsg" class="fb-idm-msg" style="color:#86efac;"></div>' +
             '</div>' +
-            '<div style="margin-top:10px;">' +
-              '<input id="fbInvCode" class="fb-idm-input" placeholder="दोस्त का ID डालें (FB-...)" />' +
-              '<button type="button" id="fbInvClaimBtn" class="fb-idm-btn" style="width:100%;">🎁 Claim +10 XP</button>' +
-              '<div id="fbInvMsg" class="fb-idm-msg"></div>' +
+            '<div class="fb-idm-card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">' +
+                '<strong style="color:#fef08a;">⏳ Board Target &amp; Countdown</strong>' +
+                '<span id="fbGoalMarksTxt" style="font-size:11px;font-weight:800;color:#38bdf8;">लक्ष्य: 450 / 500 (90%)</span>' +
+              '</div>' +
+              '<div id="fbGoalDaysVal" style="margin:6px 0 8px;font-size:18px;font-weight:900;color:#fde047;">⏳ -- दिन बाकी</div>' +
+              '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+                '<input id="fbGoalDateInp" type="date" class="fb-idm-input" style="margin-bottom:0;font-size:12px;" />' +
+                '<select id="fbGoalPctSel" class="fb-idm-input" style="margin-bottom:0;font-size:12px;">' +
+                  '<option value="75">Target: 75% (375)</option>' +
+                  '<option value="80">Target: 80% (400)</option>' +
+                  '<option value="85">Target: 85% (425)</option>' +
+                  '<option value="90">Target: 90% (450)</option>' +
+                  '<option value="95">Target: 95% (475)</option>' +
+                '</select>' +
+              '</div>' +
+              '<button type="button" id="fbGoalSaveBtn" class="fb-idm-btn2" style="width:100%;margin-top:8px;">💾 Target Save करें</button>' +
+              '<div id="fbGoalMsg" class="fb-idm-msg" style="color:#86efac;"></div>' +
             '</div>' +
+            '<div style="margin-top:8px;font-size:11px;color:#94a3b8;text-align:center;">🎁 नया दोस्त पहली बार Login पर आपका FB ID डाले → दोनों को +10 XP व 🔥 Monster Badge!</div>' +
           '</div>' +
         '</div>';
       document.body.appendChild(modal);
@@ -636,48 +810,37 @@
         }
       };
 
-      document.getElementById("fbInvClaimBtn").onclick = async function () {
+      document.getElementById("fbMsClaimBtn").onclick = async function () {
         var cur = getStudentData();
-        var friendId = normId(document.getElementById("fbInvCode").value);
-        var msg = document.getElementById("fbInvMsg");
-        if (localStorage.getItem(INVITE_USED_KEY) === "1") {
-          msg.style.color = "#fde047";
-          msg.textContent = "आप Invite Bonus (+10 XP) पहले ही ले चुके हैं।";
-          return;
-        }
-        if (!friendId || friendId === cur.fbId) {
-          msg.style.color = "#fca5a5";
-          msg.textContent = "कृपया किसी दूसरे दोस्त का सही FB-ID डालें।";
-          return;
-        }
-        msg.style.color = "#fde047";
-        msg.textContent = "ID जाँचा जा रहा है...";
+        var ms = getDailyMissionState(cur.fbId);
+        if (ms.state.claimed || !ms.completed) return;
+        ms.state.claimed = true;
         try {
-          var fData = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(friendId) + ".json").then(function (r) { return r.json(); });
-          if (!fData || !fData.fbId) {
-            msg.style.color = "#fca5a5";
-            msg.textContent = "यह दोस्त ID नहीं मिला। पहले उन्हें ऐप खोलने दें।";
-            return;
-          }
-          var myNewXp = cur.xp + 10;
-          localStorage.setItem("studentXP", String(myNewXp));
-          localStorage.setItem(INVITE_USED_KEY, "1");
-          await fetch(DB_URL + "/student_ids/" + encodeURIComponent(friendId) + ".json", {
-            method: "PATCH",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              xp: (parseInt(fData.xp || 0, 10) || 0) + 10,
-              invites: (parseInt(fData.invites || 0, 10) || 0) + 1,
-              inviteBonusApplied: true
-            })
-          });
-          await syncMyIdCard();
-          renderCard();
-          msg.style.color = "#86efac";
-          msg.textContent = "🎉 बधाई हो! आपको और " + (fData.name || "दोस्त") + " दोनों को +10 Bonus XP मिला!";
-        } catch (e) {
-          msg.style.color = "#fca5a5";
-          msg.textContent = "कनेक्शन समस्या — दोबारा कोशिश करें।";
+          localStorage.setItem(MISSION_KEY, JSON.stringify(ms.state));
+          var newXp = cur.xp + ms.mission.reward;
+          localStorage.setItem("studentXP", String(newXp));
+          var xpBadge = document.getElementById("homeXpBadge");
+          if (xpBadge) xpBadge.textContent = "⚡ " + newXp + " XP 🏆";
+        } catch (e) {}
+        await syncMyIdCard();
+        lastRenderSig = "";
+        renderCard();
+        renderMissionAndGoalPane();
+      };
+
+      document.getElementById("fbGoalSaveBtn").onclick = function () {
+        var dateInp = document.getElementById("fbGoalDateInp");
+        var pctSel = document.getElementById("fbGoalPctSel");
+        var gMsg = document.getElementById("fbGoalMsg");
+        var exDate = dateInp && dateInp.value ? dateInp.value : "2027-02-01";
+        var tPct = pctSel ? (parseInt(pctSel.value, 10) || 90) : 90;
+        try {
+          localStorage.setItem(GOAL_KEY, JSON.stringify({ examDate: exDate, targetPct: tPct }));
+        } catch (e) {}
+        renderMissionAndGoalPane();
+        if (gMsg) {
+          gMsg.textContent = "✅ लक्ष्य सेव हो गया: " + Math.round((tPct / 100) * 500) + "/500 (" + tPct + "%)";
+          setTimeout(function () { if (gMsg) gMsg.textContent = ""; }, 2500);
         }
       };
 
@@ -707,8 +870,6 @@
 
     var idTxt = document.getElementById("fbIdmMyIdTxt");
     if (idTxt) idTxt.textContent = d.fbId;
-    var invTxt = document.getElementById("fbInvMyId");
-    if (invTxt) invTxt.textContent = "आपका ID: " + d.fbId;
     var qrEl = document.getElementById("fbIdmQrImg");
     if (qrEl) qrEl.src = qrUrl(d.fbId);
     var canvas = document.getElementById("fbIdmCanvas");
@@ -729,15 +890,38 @@
     if (!home) return;
     var d = getStudentData();
 
+    var sig = [d.name, d.cls, d.fbId, d.xp, d.streak, d.acc, d.badge].join("|");
     var wrap = document.getElementById(CARD_ID);
     if (!wrap) {
       wrap = document.createElement("div");
       wrap.id = CARD_ID;
       wrap.className = "fb-sc-wrap";
+      wrap.addEventListener("click", function (e) {
+        var flipEl = e.target && e.target.closest ? e.target.closest("[data-flip]") : null;
+        if (flipEl) {
+          e.preventDefault();
+          e.stopPropagation();
+          pausedByUser = true;
+          flipCard();
+          setTimeout(function () { pausedByUser = false; }, 6000);
+          return;
+        }
+        var openEl = e.target && e.target.closest ? e.target.closest("#fbScOpenCertBtn, .fb-sc-cta") : null;
+        if (openEl) {
+          e.preventDefault();
+          e.stopPropagation();
+          window.fbOpenStudentIdModal("card");
+          return;
+        }
+      });
       var profBar = home.querySelector(".profile-bar");
       if (profBar && profBar.nextSibling) home.insertBefore(wrap, profBar.nextSibling);
       else home.insertBefore(wrap, home.firstChild);
+      lastRenderSig = "";
+    } else if (sig === lastRenderSig) {
+      return;
     }
+    lastRenderSig = sig;
 
     wrap.innerHTML =
       '<div class="fb-sc-inner' + (isFlipped ? " is-flipped" : "") + '">' +
@@ -772,7 +956,7 @@
               '<div class="fb-sc-medal">🎓</div>' +
               '<div style="min-width:0;">' +
                 '<div class="fb-sc-title">Focus Board Smart ID</div>' +
-                '<div class="fb-sc-sub">Verify • 1v1 • QR • Invite (+10 XP)</div>' +
+                '<div class="fb-sc-sub">Verify • 1v1 • Mission • Target</div>' +
               '</div>' +
             '</div>' +
             '<button type="button" class="fb-sc-flip-btn" data-flip="1" aria-label="Flip Card">↻</button>' +
@@ -786,23 +970,13 @@
         '</div>' +
       '</div>';
 
-    wrap.querySelectorAll("[data-flip]").forEach(function (btn) {
-      btn.onclick = function (e) {
-        e.stopPropagation();
-        pausedByUser = true;
-        flipCard();
-        setTimeout(function () { pausedByUser = false; }, 6000);
-      };
-    });
 
-    var openBtn = document.getElementById("fbScOpenCertBtn");
-    if (openBtn) {
-      openBtn.onclick = function (e) {
-        e.stopPropagation();
-        window.fbOpenStudentIdModal("card");
-      };
-    }
   }
+
+  window.fbSyncStudentCard = function () {
+    lastRenderSig = '';
+    return syncMyIdCard().then(renderCard);
+  };
 
   function checkVerifyDeepLink() {
     try {
