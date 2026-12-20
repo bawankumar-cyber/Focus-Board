@@ -173,11 +173,15 @@
         </clipPath>
       </defs>
 
+      <!-- 3) Outer Yellow-Green-Teal Gradient Circle -->
       <circle class="fb-sp-ring-stroke" cx="256" cy="256" r="228" fill="none" stroke="url(#fbRingGrad)" stroke-width="11" stroke-linecap="round" />
 
+      <!-- 1) FB Metallic Letters — Zoom Out into Exact Position -->
       <g class="fb-sp-letters" clip-path="url(#fbWaveCutLetters)">
+        <!-- Bold F -->
         <path fill="url(#fbMetalF)" stroke="#111214" stroke-width="2"
           d="M104,126 H236 V176 H160 V198 H231 V244 H160 V336 H104 Z" />
+        <!-- Bold B -->
         <path fill="url(#fbMetalB)" stroke="#0d0e10" stroke-width="2"
           d="M246,126 H344 C394,126 420,148 420,182 C420,206 406,222 384,230 C412,238 428,256 428,284 C428,318 398,342 346,342 H246 Z
              M304,174 V208 H344 C359,208 366,200 366,191 C366,181 359,174 344,174 Z
@@ -185,11 +189,13 @@
           fill-rule="evenodd" />
       </g>
 
+      <!-- 2a) Yellow/Orange Wave Swoosh — Draws Left to Right -->
       <g clip-path="url(#fbClipYellow)">
         <path fill="url(#fbWaveYellow)"
           d="M84,376 Q142,292 246,326 Q356,368 450,334 Q388,412 248,370 Q154,340 84,376 Z" />
       </g>
 
+      <!-- 2b) Black Wave Swoosh — Draws Left to Right Right After Yellow -->
       <g clip-path="url(#fbClipBlack)">
         <path fill="#0a0a0a"
           d="M90,384 Q158,344 252,374 Q344,404 410,398 Q336,442 238,402 Q162,372 90,384 Z" />
@@ -240,6 +246,7 @@
     </div>
   </header>
 
+  <!-- HOME SCREEN -->
   <div id="homeScreen">
     <div class="profile-bar">
       <div>
@@ -283,6 +290,7 @@
     <button class="perf-main-btn" onclick="openPerformance()">📊 My Performance</button>
   </div>
 
+  <!-- STUDY SCREEN (BOTTOM TAB) -->
   <div id="studyScreen" class="hidden">
     <h2 style="margin-bottom:10px;">📚 Study &amp; Notes</h2>
     <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Kisi bhi subject ko chun kar chapters, quizzes aur PDF notes padhein:</p>
@@ -330,6 +338,7 @@
     </div>
   </div>
 
+  <!-- AI GURU SCREEN (BOTTOM TAB) -->
   <div id="aiGuruScreen" class="hidden">
     <div class="ai-header-box">
       <h2>🤖 AI Guru</h2>
@@ -350,12 +359,14 @@
     </div>
   </div>
 
+  <!-- CHAPTER SCREEN -->
   <div id="chapterScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2 id="chapterTitle">Chapters</h2>
     <div id="chapterList"></div>
   </div>
 
+  <!-- QUIZ SCREEN (PW-STYLE EXAM UI) -->
   <div id="quizScreen" class="hidden">
     <div class="exam-top-bar">
       <div>
@@ -364,24 +375,31 @@
       </div>
       <button class="exam-submit-btn" onclick="submitExamTest(false)">Submit Test</button>
     </div>
+
     <div id="examPalette" class="exam-palette"></div>
+
     <div class="exam-q-meta">
       <span id="examQBadge" class="exam-q-badge">1</span>
       <span class="exam-pill">Marks: <b>+1</b> 0</span>
       <span class="exam-pill">Type: Single</span>
     </div>
+
     <div id="examQText" class="exam-q-text"></div>
+
     <label class="mark-review-row">
       <input type="checkbox" id="markReviewCb" onchange="toggleMarkReview()" />
       <span>Mark for Review</span>
     </label>
+
     <div id="examOptions"></div>
+
     <div class="exam-nav-row">
       <button id="examPrevBtn" class="exam-prev-btn" onclick="prevExamQuestion()">Previous</button>
       <button id="examSaveNextBtn" class="exam-next-btn" onclick="saveAndNextQuestion()">Save &amp; Next</button>
     </div>
   </div>
 
+  <!-- RESULT SUMMARY SCREEN (PW-STYLE RESULT, LEADERBOARD & SOLUTIONS) -->
   <div id="resultSummaryScreen" class="hidden">
     <div class="res-header-card">
       <h2 id="resTestTitle" class="res-title">Test Result</h2>
@@ -391,11 +409,13 @@
         <button class="res-btn-primary" onclick="restartQuiz()">🔄 Reattempt</button>
       </div>
     </div>
+
     <div class="res-tabs">
       <button id="resTabSummary" class="res-tab active" onclick="switchResultTab('summary')">Summary</button>
       <button id="resTabLeaderboard" class="res-tab" onclick="switchResultTab('leaderboard')">Leaderboard</button>
       <button id="resTabSolutions" class="res-tab" onclick="switchResultTab('solutions')">Solutions</button>
     </div>
+
     <div id="resSummaryPane">
       <div class="res-top-grid">
         <div class="res-stat-box">
@@ -407,6 +427,7 @@
           <span id="resRankVal" class="res-stat-num">#1</span>
         </div>
       </div>
+
       <div class="prog-card">
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
           <span>Correct <b id="progCorrectSub" style="color:#4ade80;">+0 Marks</b></span>
@@ -415,6 +436,7 @@
         <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
           <div id="progCorrectBar" style="height:100%;width:0%;background:#22c55e;"></div>
         </div>
+
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
           <span>Incorrect</span>
           <strong id="progWrongVal">0/0</strong>
@@ -422,6 +444,7 @@
         <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
           <div id="progWrongBar" style="height:100%;width:0%;background:#ef4444;"></div>
         </div>
+
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
           <span>Skipped</span>
           <strong id="progSkipVal">0/0</strong>
@@ -429,6 +452,7 @@
         <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
           <div id="progSkipBar" style="height:100%;width:0%;background:#eab308;"></div>
         </div>
+
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
           <span>Accuracy</span>
           <strong id="progAccVal">0%</strong>
@@ -436,6 +460,7 @@
         <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
           <div id="progAccBar" style="height:100%;width:0%;background:#38bdf8;"></div>
         </div>
+
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
           <span>Completed</span>
           <strong id="progCompVal">0%</strong>
@@ -443,11 +468,13 @@
         <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
           <div id="progCompBar" style="height:100%;width:0%;background:#a855f7;"></div>
         </div>
+
         <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:8px;">
           <span>Time Taken</span>
           <strong id="progTimeVal">00:00</strong>
         </div>
       </div>
+
       <div class="card" style="margin-top:12px;">
         <h3 style="margin:0 0 8px 0;font-size:14px;">📊 Comparison</h3>
         <table style="width:100%;font-size:12px;border-collapse:collapse;text-align:center;">
@@ -469,16 +496,24 @@
         </table>
       </div>
     </div>
-    <div id="resLeaderboardPane" class="hidden"><div id="resLeaderboardList"></div></div>
-    <div id="resSolutionsPane" class="hidden"><div id="resSolutionsList"></div></div>
+
+    <div id="resLeaderboardPane" class="hidden">
+      <div id="resLeaderboardList"></div>
+    </div>
+
+    <div id="resSolutionsPane" class="hidden">
+      <div id="resSolutionsList"></div>
+    </div>
   </div>
 
+  <!-- NOTES SCREEN -->
   <div id="notesScreen" class="hidden">
     <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
     <h2 id="notesTitle">Notes</h2>
     <div id="notesFeed"></div>
   </div>
 
+  <!-- DOUBT SCREEN -->
   <div id="doubtScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>💬 Ask a Doubt</h2>
@@ -495,14 +530,27 @@
     <div id="doubtFeed"></div>
   </div>
 
+  <!-- PERFORMANCE SCREEN -->
   <div id="performanceScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>📊 My Performance</h2>
     <div class="perf-grid">
-      <div class="perf-card total"><span class="perf-num" id="perfSolved">0</span><span class="perf-label">Total Solved</span></div>
-      <div class="perf-card right"><span class="perf-num" id="perfCorrect">0</span><span class="perf-label">Sahi Jawab</span></div>
-      <div class="perf-card wrong"><span class="perf-num" id="perfWrong">0</span><span class="perf-label">Galat Jawab</span></div>
-      <div class="perf-card skip"><span class="perf-num" id="perfSkipped">0</span><span class="perf-label">Skip Kiye</span></div>
+      <div class="perf-card total">
+        <span class="perf-num" id="perfSolved">0</span>
+        <span class="perf-label">Total Solved</span>
+      </div>
+      <div class="perf-card right">
+        <span class="perf-num" id="perfCorrect">0</span>
+        <span class="perf-label">Sahi Jawab</span>
+      </div>
+      <div class="perf-card wrong">
+        <span class="perf-num" id="perfWrong">0</span>
+        <span class="perf-label">Galat Jawab</span>
+      </div>
+      <div class="perf-card skip">
+        <span class="perf-num" id="perfSkipped">0</span>
+        <span class="perf-label">Skip Kiye</span>
+      </div>
     </div>
     <div class="card" style="text-align:center;">
       <p style="color:#94a3b8;font-size:13px;">Overall Accuracy</p>
@@ -511,15 +559,18 @@
     <button class="danger-btn" onclick="resetPerformance()">🗑️ Reset Performance</button>
   </div>
 
+  <!-- NOTIFICATIONS SCREEN -->
   <div id="notifScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>🔔 Live Notifications</h2>
     <div id="notifFeed"></div>
   </div>
 
+  <!-- ADMIN SCREEN -->
   <div id="adminScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>🔐 Admin Panel</h2>
+
     <div class="card">
       <h3>Add New Quiz Question</h3>
       <select id="adminSubject" onchange="updateChapterDropdown('adminSubject', 'adminChapter')">
@@ -543,6 +594,7 @@
       <button class="primary-btn" onclick="addQuestionToFirebase()">Save Question</button>
       <p id="adminMsg"></p>
     </div>
+
     <div class="card">
       <h3>Add Study Note</h3>
       <select id="noteAdminSubject" onchange="updateChapterDropdown('noteAdminSubject', 'noteChapter')">
@@ -567,6 +619,7 @@
   </div>
 </div>
 
+<!-- 1-LINE 4-TAB BOTTOM NAV -->
 <nav id="bottomNav" class="bottom-nav">
   <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
     <span class="bnav-ico">🏠</span>
@@ -620,12 +673,12 @@
 <script src="battle_1v1.js?v=2"></script>
 <script src="student_card.js?v=10"></script>
 <script src="refer_coins.js?v=5"></script>
-<script src="power_hub.js?v=6"></script>
+<script src="power_hub.js?v=7"></script>
 <script src="ui_polish.js?v=1"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=110").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=111").catch(function () {});
     });
   }
 </script>
