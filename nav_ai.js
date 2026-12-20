@@ -519,6 +519,14 @@
     if (msg) msg.textContent = "";
     if (card) {
       var contactLine = prof.contact ? " • " + escapeHtml(prof.contact) : "";
+      var loginUid = "";
+      try {
+        loginUid = localStorage.getItem("focusBoardLoginName") || localStorage.getItem("focusBoardStudentId") || "";
+      } catch (e) {}
+      var uidChip = loginUid
+        ? '<br><span onclick="var t=' + JSON.stringify(String(loginUid)).replace(/"/g, "&quot;") + ';if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t);}this.style.borderColor=\'#4ade80\';var sp=this.querySelector(\'.fb-cp-ico\');if(sp)sp.textContent=\'✅\';setTimeout(function(){if(sp)sp.textContent=\'📋\';},1500);" title="Login ID कॉपी करें" style="margin-top:6px;display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(15,23,42,0.75);border:1px solid rgba(56,189,248,0.42);font-size:11.5px;font-weight:700;color:#7dd3fc;cursor:pointer;">' +
+          '🆔 ID: <span style="color:#f8fafc;">' + escapeHtml(loginUid) + '</span> <span class="fb-cp-ico" style="font-size:11px;">📋</span></span>'
+        : "";
       card.innerHTML =
         '<div><strong style="font-size:15px;color:#f8fafc;">' +
         escapeHtml(prof.name || "Guest Student") +
@@ -527,7 +535,9 @@
         contactLine +
         "<br>" +
         getLevelInfo(xp) +
-        '</span></div><div class="xp-my-rank-num" style="font-size:18px;">⚡ ' +
+        "</span>" +
+        uidChip +
+        '</div><div class="xp-my-rank-num" style="font-size:18px;">⚡ ' +
         xp +
         " XP</div>";
     }
