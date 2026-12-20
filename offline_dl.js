@@ -1,4 +1,4 @@
-/* Focus Board - Chapter Offline Question Downloader & Downloads Tab */
+/* Focus Board - Chapter Offline Question Downloader & Downloads Tab (offline_dl.js v4) */
 (function () {
   var STORE_KEY = "focusBoardOfflineChapters";
 
@@ -516,4 +516,70 @@
     observeChapterCards();
   }
   window.addEventListener("load", observeChapterCards);
+})();
+
+/* ---------- OFFLINE-ONLY DOWNLOADS MODE (Auto-Center ⬇️ Downloads) ---------- */
+(function () {
+  "use strict";
+
+  function injectOfflineOnlyCss() {
+    if (document.getElementById("fbOfflineOnlyCss")) return;
+    var st = document.createElement("style");
+    st.id = "fbOfflineOnlyCss";
+    st.textContent = [
+      "body.fb-offline-mode #bottomNav{justify-content:center!important;}",
+      "body.fb-offline-mode #navBtnHome,body.fb-offline-mode #navBtnStudy,body.fb-offline-mode #navBtnXp{display:none!important;}",
+      "body.fb-offline-mode #navBtnDl{display:flex!important;flex:0 0 auto!important;min-width:160px!important;padding-left:20px!important;padding-right:20px!important;justify-content:center!important;align-items:center!important;}",
+      "body.fb-offline-mode #aiGuruFab,body.fb-offline-mode .aig-fab,body.fb-offline-mode #fbAiBubble,body.fb-offline-mode #fbLoginModal{display:none!important;}"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+
+  function isInOfflineQuizOrResult() {
+    var q = document.getElementById("quizScreen");
+    var r = document.getElementById("resultSummaryScreen");
+    return (q && !q.classList.contains("hidden")) || (r && !r.classList.contains("hidden"));
+  }
+
+  function applyOfflineModeUI(forceOpenDownloads) {
+    injectOfflineOnlyCss();
+    var isOffline = !navigator.onLine;
+    document.body.classList.toggle("fb-offline-mode", isOffline);
+
+    if (isOffline) {
+      if (forceOpenDownloads && !isInOfflineQuizOrResult() && typeof window.openDownloads === "function") {
+        window.openDownloads();
+      }
+      var dlBtn = document.getElementById("navBtnDl");
+      if (dlBtn) dlBtn.classList.add("active");
+    } else {
+      var dlScreen = document.getElementById("downloadsScreen");
+      if (dlScreen && !dlScreen.classList.contains("hidden") && typeof window.openDownloads === "function") {
+        window.openDownloads();
+      }
+    }
+  }
+
+  window.addEventListener("offline", function () {
+    applyOfflineModeUI(true);
+  });
+  window.addEventListener("online", function () {
+    applyOfflineModeUI(false);
+  });
+
+  function initOfflineGuard() {
+    injectOfflineOnlyCss();
+    if (!navigator.onLine) {
+      applyOfflineModeUI(true);
+      setTimeout(function () {
+        if (!navigator.onLine && !isInOfflineQuizOrResult()) applyOfflineModeUI(true);
+      }, 650);
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initOfflineGuard);
+  } else {
+    initOfflineGuard();
+  }
 })();
