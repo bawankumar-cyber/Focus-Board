@@ -1,13 +1,13 @@
 /* Focus Board — Quiz-Only Daily Study Streak (streak.js v1)
  * Rule: Counts ONLY active seconds spent inside #quizScreen (foreground tab).
  * Merely opening the app or sitting on Home/Notes/AI Guru adds 0 seconds.
- * Goal: 5 minutes (300s) of quiz play per calendar day.
+ * Goal: 15 minutes (900s) of quiz play per calendar day.
  */
 (function () {
   "use strict";
 
   var STORAGE_KEY = "fb_study_streak_v1";
-  var GOAL_SECONDS = 300; // 5 minutes of active quiz play
+  var GOAL_SECONDS = 900; // 15 minutes of active quiz play
   var IDLE_LIMIT_MS = 90000; // Stop counting if student doesn't touch screen for 90s inside quiz
   var lastInteractionTs = Date.now();
   var modalOpen = false;
@@ -114,7 +114,7 @@
     var t = document.createElement("div");
     t.id = "fbStreakToast";
     t.className = "fb-st-toast";
-    t.innerHTML = '🔥 <strong>शाबाश!</strong> आज की 5 मिनट क्विज़ स्ट्रीक पूरी हुई! <span>(स्ट्रीक: ' + state.streak + ')</span>';
+    t.innerHTML = '🔥 <strong>शाबाश!</strong> आज की 15 मिनट क्विज़ स्ट्रीक पूरी हुई! <span>(स्ट्रीक: ' + state.streak + ')</span>';
     document.body.appendChild(t);
     setTimeout(function () { t.classList.add("show"); }, 30);
     setTimeout(function () {
@@ -256,14 +256,14 @@
       : (state.streak > 0 ? "अपनी स्ट्रीक बनाए रखें!" : "अपनी स्ट्रीक फिर से शुरू करें!");
 
     var sub = done
-      ? "शाबाश! आपने आज 5 मिनट क्विज़ खेल लिया है। कल फिर खेलकर स्ट्रीक आगे बढ़ाएँ!"
-      : "आज की स्ट्रीक के लिए <strong>लगातार 5 मिनट क्विज़</strong> खेलना ज़रूरी है।<br/>सिर्फ़ ऐप खोलने से टाइम नहीं जुड़ेगा! 🔥";
+      ? "शाबाश! आपने आज 15 मिनट क्विज़ खेल लिया है। कल फिर खेलकर स्ट्रीक आगे बढ़ाएँ!"
+      : "आज की स्ट्रीक के लिए <strong>लगातार 15 मिनट क्विज़</strong> खेलना ज़रूरी है।<br/>सिर्फ़ ऐप खोलने से टाइम नहीं जुड़ेगा! 🔥";
 
     var strokeColor = done ? "#ea580c" : "#f59e0b";
     var trackColor = done ? "#fed7aa" : "#fef3c7";
 
     var infoHtml = showInfo
-      ? '<div class="fb-st-info"><strong>Streak कैसे काम करती है?</strong><br/>• जब आप <strong>क्विज़ स्क्रीन</strong> पर सक्रिय होकर सवाल हल करेंगे, तभी समय जुड़ेगा।<br/>• होम स्क्रीन, नोट्स या ऐप खोलकर छोड़ देने पर टाइमर रुक जाएगा।<br/>• हर दिन <strong>5 मिनट क्विज़</strong> पूरा करने पर आपकी स्ट्रीक +1 बढ़ जाएगी।</div>'
+      ? '<div class="fb-st-info"><strong>Streak कैसे काम करती है?</strong><br/>• जब आप <strong>क्विज़ स्क्रीन</strong> पर सक्रिय होकर सवाल हल करेंगे, तभी समय जुड़ेगा।<br/>• होम स्क्रीन, नोट्स या ऐप खोलकर छोड़ देने पर टाइमर रुक जाएगा।<br/>• हर दिन <strong>15 मिनट क्विज़</strong> पूरा करने पर आपकी स्ट्रीक +1 बढ़ जाएगी।</div>'
       : "";
 
     sheet.innerHTML =
@@ -275,7 +275,7 @@
         '</svg>' +
         '<div class="fb-st-ring-center">' +
           '<div class="fb-st-ring-num">' + formatMMSS(sec) + '</div>' +
-          '<div class="fb-st-ring-lbl">/ 5:00 मिनट क्विज़</div>' +
+          '<div class="fb-st-ring-lbl">/ 15:00 मिनट क्विज़</div>' +
         '</div>' +
       '</div>' +
       '<h3 class="fb-st-title">' + title + '</h3>' +
