@@ -1,4 +1,4 @@
-/* Focus Board — Refer & Earn + Header Gold Coin Badge (refer_coins.js v2)
+/* Focus Board — Refer & Earn + Header Gold Coin Badge (refer_coins.js v3)
  * - PW-style Gold Coin pill placed right to the LEFT of the Notification Bell (.bell-btn).
  * - Rule: When a referred friend plays quizzes continuously for 10 minutes (600s) inside #quizScreen,
  *   the referrer earns +10 Gold Coins (one reward per unique friend device/account).
@@ -17,8 +17,8 @@
   var PENDING_REF_KEY = "fb_pending_ref_v1";
   var REWARD_SENT_KEY = "fb_ref_reward_sent_v1";
   var REF_SESSION_KEY = "fb_ref_quiz_session_v1";
-  var ACCT_FBID_KEY = "fb_acct_fbid_v1";
-  var PERM_ID_KEY = "fb_perm_id_v1";
+  var ACCT_FBID_KEY = "fb_account_fbid_v1";
+  var PERM_ID_KEY = "fb_permanent_id_v1";
 
   var lastActiveMs = Date.now();
   var timerHandle = null;
