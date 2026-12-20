@@ -1,4 +1,4 @@
-/* Focus Board - Chapter Offline Question Downloader & Downloads Tab (offline_dl.js v5) */
+/* Focus Board - Chapter Offline Question Downloader & Downloads Tab (offline_dl.js v6) */
 (function () {
   var STORE_KEY = "focusBoardOfflineChapters";
 
@@ -518,7 +518,7 @@
   window.addEventListener("load", observeChapterCards);
 })();
 
-/* ---------- STRICT OFFLINE DOWNLOADS-ONLY MODE (offline_dl.js v5) ---------- */
+/* ---------- STRICT OFFLINE DOWNLOADS-ONLY MODE (offline_dl.js v6) ---------- */
 (function () {
   "use strict";
 
@@ -531,7 +531,8 @@
     }
     st.textContent = [
       /* Hide all non-offline bottom nav buttons & center Downloads */
-      "body.fb-offline-mode #bottomNav{justify-content:center!important;}",
+      "body.fb-offline-mode #bottomNav{display:flex!important;justify-content:center!important;-webkit-mask-image:none!important;mask-image:none!important;border-top-left-radius:0!important;border-top-right-radius:0!important;}",
+      "body.fb-offline-mode #fbPowerFloatBtn,body.fb-offline-mode #fbPowerSweepBar,body.fb-offline-mode #fbPowerSpacer,body.fb-offline-mode #fbPowerOverlay,body.fb-offline-mode #fbGoldCoinBtn,body.fb-offline-mode #fbReferOverlay{display:none!important;}",
       "body.fb-offline-mode #navBtnHome,body.fb-offline-mode #navBtnStudy,body.fb-offline-mode #navBtnXp{display:none!important;}",
       "body.fb-offline-mode #navBtnDl{display:flex!important;flex:0 0 auto!important;min-width:168px!important;padding-left:22px!important;padding-right:22px!important;justify-content:center!important;align-items:center!important;}",
       /* Hide ALL online-only header controls, menu, profile, bell, theme, streak, ID card, AI Guru */
