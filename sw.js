@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v111";
+const CACHE_NAME = "focus-board-v116";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -21,11 +21,21 @@ const APP_SHELL = [
   "./class_switcher.js?v=4",
   "./safe_login.js?v=8",
   "./qbank_12_eng_hsc.js?v=1",
-  "./qbank_12_hist_ch2.js?v=1",
-  "./qbank_12_hist_ch3.js?v=1",
-  "./qbank_12_hist_ch4.js?v=1",
-  "./qbank_12_hist_ch5.js?v=1",
-  "./qbank_12_hist_ch6.js?v=1",
+  "./qbank_12_hist_ch1.js?v=1",
+  "./qbank_12_hist_ch2.js?v=2",
+  "./qbank_12_hist_ch3.js?v=2",
+  "./qbank_12_hist_ch4.js?v=2",
+  "./qbank_12_hist_ch5.js?v=2",
+  "./qbank_12_hist_ch6.js?v=2",
+  "./qbank_12_hist_ch7.js?v=2",
+  "./qbank_12_hist_ch8.js?v=2",
+  "./qbank_12_hist_ch9.js?v=2",
+  "./qbank_12_hist_ch10.js?v=2",
+  "./qbank_12_hist_ch11.js?v=1",
+  "./qbank_12_hist_ch12.js?v=1",
+  "./qbank_12_hist_ch13.js?v=1",
+  "./qbank_12_hist_ch14.js?v=1",
+  "./qbank_12_hist_ch15.js?v=1",
   "./mindmaps_12_history.js?v=1",
   "./mindmaps_12_geo.js?v=1",
   "./mindmaps_12_pol.js?v=1",
@@ -41,7 +51,7 @@ const APP_SHELL = [
   "./battle_1v1.js?v=2",
   "./student_card.js?v=10",
   "./refer_coins.js?v=5",
-  "./power_hub.js?v=6",
+  "./power_hub.js?v=7",
   "./ui_polish.js?v=1"
 ];
 
