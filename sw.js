@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v109";
+const CACHE_NAME = "focus-board-v110";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -11,7 +11,7 @@ const APP_SHELL = [
   "./result.js?v=15",
   "./nav_ai.js?v=19",
   "./offline_dl.js?v=6",
-  "./ai_bubble.js?v=22",
+  "./ai_bubble.js?v=24",
   "./admin_manage.js?v=2",
   "./admin_auth.js?v=3",
   "./theme_toggle.js?v=2",
@@ -36,12 +36,13 @@ const APP_SHELL = [
   "./logo_anim.js?v=5",
   "./streak.js?v=3",
   "./header_fix.js?v=4",
-  "./profile_page.js?v=2",
+  "./profile_page.js?v=3",
   "./back_resume.js?v=3",
   "./battle_1v1.js?v=2",
   "./student_card.js?v=10",
   "./refer_coins.js?v=5",
-  "./power_hub.js?v=4"
+  "./power_hub.js?v=6",
+  "./ui_polish.js?v=1"
 ];
 
 self.addEventListener("install", (event) => {
