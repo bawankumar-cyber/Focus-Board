@@ -1,4 +1,4 @@
-/* Focus Board — Privacy-First Login (safe_login.js v4)
+/* Focus Board — Privacy-First Login (safe_login.js v5)
  * - ONE-TIME forced reset (fb_safe_reset_v3) on every student's phone:
  *   wipes old ph_/em_ accounts, old XP, old stats & old profile, and opens the fresh Login screen at 0 XP
  * - ZERO Mobile Number, ZERO Gmail required or saved
@@ -27,7 +27,9 @@
       "focusBoardStudentId",
       "focusBoardPass",
       "focusBoardPassHash",
-      "focusBoardLoginName"
+      "focusBoardLoginName",
+      "fb_account_fbid_v1",
+      "fb_permanent_id_v1"
     ];
     for (var i = 0; i < keysToWipe.length; i++) {
       try { localStorage.removeItem(keysToWipe[i]); } catch (e) {}
@@ -99,6 +101,42 @@
     if (xp >= 100) return "📖 Learner";
     return "🌱 Beginner";
   }
+  function makeUniqueFbId(clsVal) {
+    var clsCode = String(clsVal || "").indexOf("10") !== -1 ? "10" : "12A";
+    var numPart = "";
+    try {
+      var savedCode = localStorage.getItem("fb_permanent_id_v1") || "";
+      if (/^\d{6}$/.test(savedCode)) {
+        numPart = savedCode;
+      } else {
+        var randVal = 0;
+        if (window.crypto && window.crypto.getRandomValues) {
+          var arr = new Uint32Array(1);
+          window.crypto.getRandomValues(arr);
+          randVal = arr[0];
+        } else {
+          randVal = Math.floor(Math.random() * 4294967295) ^ Date.now();
+        }
+        var mixed = (randVal ^ Date.now() ^ Math.floor(Math.random() * 999999)) >>> 0;
+        numPart = String((mixed % 900000) + 100000);
+      }
+    } catch (e) {
+      numPart = String((Math.floor(Math.random() * 900000)) + 100000);
+    }
+    return "FB-" + clsCode + "-" + numPart.slice(0, 3) + "-" + numPart.slice(3);
+  }
+
+  function persistAccountFbId(fbId) {
+    if (!fbId) return;
+    try {
+      localStorage.setItem("fb_account_fbid_v1", fbId);
+      var digits = String(fbId).replace(/[^0-9]/g, "");
+      if (digits.length >= 6) {
+        localStorage.setItem("fb_permanent_id_v1", digits.slice(-6));
+      }
+    } catch (e) {}
+  }
+
 
   /* ---------- PRIVACY & RESET GUARD ---------- */
   var _origFetch = window.fetch;
@@ -129,6 +167,9 @@
             delete body.password;
             var savedHash = getSavedPassHash();
             if (savedHash && !body.passHash) body.passHash = savedHash;
+            var savedFbId = "";
+            try { savedFbId = localStorage.getItem("fb_account_fbid_v1") || ""; } catch (e) {}
+            if (savedFbId && !body.fbId) body.fbId = savedFbId;
             init = Object.assign({}, init, { body: JSON.stringify(body) });
           }
         }
@@ -294,10 +335,16 @@
       } catch (e) {}
 
       var clsVal = remote.cls || (cSel ? cSel.value : "12th Arts");
+      var acctFbId = remote.fbId ? String(remote.fbId).trim().toUpperCase() : makeUniqueFbId(clsVal);
+      persistAccountFbId(acctFbId);
+      if (remote.badge) {
+        try { localStorage.setItem("fb_my_badge_v1", String(remote.badge)); } catch (e) {}
+      }
       applySafeProfile(remote.name, clsVal, rawLogin);
 
       await saveSafeUserRecord(userKey, {
         id: userKey,
+        fbId: acctFbId,
         loginName: rawLogin.toLowerCase(),
         passHash: passHash,
         name: remote.name,
@@ -305,8 +352,12 @@
         xp: restoredXP,
         level: getLevelLabel(restoredXP),
         stats: stats,
+        badge: remote.badge || "",
         updatedAt: Date.now()
       });
+      if (typeof window.fbSyncStudentCard === "function") {
+        try { window.fbSyncStudentCard(); } catch (e) {}
+      }
 
       if (btn) btn.disabled = false;
       var m1 = document.getElementById("fbLoginModal");
@@ -367,9 +418,12 @@
       if (typeof saveStats === "function") saveStats(myStats);
     } catch (e) {}
 
+    var newAcctFbId = makeUniqueFbId(chosenCls);
+    persistAccountFbId(newAcctFbId);
     applySafeProfile(displayName, chosenCls, rawLogin);
     await saveSafeUserRecord(userKey, {
       id: userKey,
+      fbId: newAcctFbId,
       loginName: rawLogin.toLowerCase(),
       passHash: passHash,
       name: displayName,
