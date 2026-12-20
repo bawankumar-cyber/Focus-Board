@@ -1,9 +1,9 @@
-/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v4)
+/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v5)
  * 1) Verify Student ID (?verify=FB-...)
  * 2) 1v1 Friend Quiz Challenge (via FB-ID + Subject + WhatsApp share)
  * 3) Live QR Code on ID Card & downloadable PNG Certificate
  * 4) Daily Mystery Mission (10-20 Qs) + Board Target & Exam Countdown
- * 5) Admin Special Badge (Topper of the Week / Star Member / Champion / Streak Master)
+ * 5) Auto Special Badge (Rank / Streak / XP / Accuracy) + Live Home Countdown Bar
  * Zero changes to any existing app feature or data.
  */
 (function () {
@@ -141,18 +141,51 @@
     return "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=" + encodeURIComponent(verifyLink);
   }
 
+  async function fetchMyXpRank(myUid) {
+    if (!myUid) return 0;
+    try {
+      var all = await fetch(DB_URL + "/xp_leaderboard.json").then(function (r) { return r.json(); });
+      if (!all || typeof all !== "object") return 0;
+      var arr = Object.keys(all).map(function (k) {
+        var row = all[k] || {};
+        return { id: row.id || k, xp: parseInt(row.xp || 0, 10) || 0 };
+      }).sort(function (a, b) { return b.xp - a.xp; });
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i].id === myUid) return i + 1;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
+  function computeAutoBadge(d, rank, savedLocalBadge) {
+    if (rank === 1 && d.xp > 0) return "👑 Topper of the Week";
+    if (rank >= 2 && rank <= 3 && d.xp > 0) return "🏆 Quiz Champion";
+    if (d.streak >= 7) return "🔥 Streak Master";
+    if ((d.acc >= 85 && d.solved >= 20) || d.xp >= 300) return "⭐ Star Member";
+    if (savedLocalBadge) return savedLocalBadge;
+    return "";
+  }
+
   async function syncMyIdCard() {
     var d = getStudentData();
     try {
       var existing = await fetch(DB_URL + "/student_ids/" + encodeURIComponent(d.fbId) + ".json")
         .then(function (r) { return r.json(); }).catch(function () { return null; });
       if (existing && typeof existing === "object") {
-        cachedBadge = existing.badge || (localStorage.getItem(MY_BADGE_KEY) || "");
         cachedInvites = parseInt(existing.invites || 0, 10) || 0;
         if ((existing.xp || 0) > d.xp && existing.inviteBonusApplied) {
           d.xp = existing.xp;
           try { localStorage.setItem("studentXP", String(d.xp)); } catch (e) {}
         }
+      }
+      var existingBadge = (existing && existing.badge) ? existing.badge : "";
+      var localBadge = "";
+      try { localBadge = localStorage.getItem(MY_BADGE_KEY) || ""; } catch (e) {}
+      var myRank = await fetchMyXpRank(d.uid);
+      var autoBadge = computeAutoBadge(d, myRank, existingBadge || localBadge);
+      cachedBadge = autoBadge;
+      if (autoBadge) {
+        try { localStorage.setItem(MY_BADGE_KEY, autoBadge); } catch (e) {}
       }
       var payload = {
         fbId: d.fbId,
@@ -239,7 +272,14 @@
       ".fb-idm-msg{font-size:12px;font-weight:700;margin:6px 0;min-height:16px;}",
       ".fb-idm-admin{margin-top:12px;padding-top:10px;border-top:1px dashed rgba(250,204,21,0.35);}",
       ".fb-qr-row{display:flex;align-items:center;gap:10px;background:#111c32;border:1px solid rgba(250,204,21,0.3);border-radius:12px;padding:9px;margin-top:10px;}",
-      ".fb-qr-img{width:72px;height:72px;border-radius:8px;background:#fff;flex-shrink:0;}"
+      ".fb-qr-img{width:72px;height:72px;border-radius:8px;background:#fff;flex-shrink:0;}",
+      ".fb-home-cd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px 0 12px;padding:9px 12px;border-radius:14px;cursor:pointer;",
+      "  background:linear-gradient(90deg,rgba(15,23,42,0.96),rgba(30,41,59,0.92));border:1.4px solid rgba(250,204,21,0.52);box-shadow:0 6px 16px rgba(0,0,0,0.32);}",
+      "body.light-mode .fb-home-cd{background:linear-gradient(90deg,#fffbeb,#fef3c7);border-color:#d97706;}",
+      ".fb-home-cd-l{font-size:11.5px;font-weight:800;color:#fef08a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      "body.light-mode .fb-home-cd-l{color:#92400e;}",
+      ".fb-home-cd-r{font-size:11.5px;font-weight:900;font-family:monospace;color:#38bdf8;white-space:nowrap;background:rgba(56,189,248,0.12);border:1px solid rgba(56,189,248,0.35);padding:4px 8px;border-radius:999px;flex-shrink:0;}",
+      "body.light-mode .fb-home-cd-r{color:#0369a1;background:rgba(3,105,161,0.10);border-color:rgba(3,105,161,0.35);}"
     ].join("\n");
     var st = document.createElement("style");
     st.id = "fbStudentCardCss";
@@ -631,21 +671,16 @@
     if (!modal) {
       modal = document.createElement("div");
       modal.id = MODAL_ID;
-      var adminHtml = isAdmin()
-        ? '<div class="fb-idm-admin">' +
-            '<div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:6px;">👑 Admin: Special Badge दें</div>' +
-            '<input id="fbAdmBadgeId" class="fb-idm-input" placeholder="Student ID (FB-12A-XXXXXX)" />' +
-            '<select id="fbAdmBadgeVal" class="fb-idm-input">' +
-              '<option value="👑 Topper of the Week">👑 Topper of the Week</option>' +
-              '<option value="⭐ Star Member">⭐ Star Member</option>' +
-              '<option value="🏆 Quiz Champion">🏆 Quiz Champion</option>' +
-              '<option value="🔥 Streak Master">🔥 Streak Master</option>' +
-              '<option value="">❌ Badge हटाएँ</option>' +
-            '</select>' +
-            '<button type="button" id="fbAdmBadgeBtn" class="fb-idm-btn" style="width:100%;">Save Badge</button>' +
-            '<div id="fbAdmBadgeMsg" class="fb-idm-msg"></div>' +
-          '</div>'
-        : "";
+      var adminHtml =
+        '<div class="fb-idm-admin">' +
+          '<div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:4px;">🤖 Automatic Special Badges</div>' +
+          '<div style="font-size:11.5px;color:#cbd5e1;line-height:1.5;">' +
+            '👑 <strong>Topper of the Week:</strong> XP Rank #1<br/>' +
+            '🏆 <strong>Quiz Champion:</strong> XP Rank #2–#3<br/>' +
+            '🔥 <strong>Streak Master:</strong> 7+ दिन लगातार पढ़ाई<br/>' +
+            '⭐ <strong>Star Member:</strong> 300+ XP या 85%+ Acc (20+ सवाल)' +
+          '</div>' +
+        '</div>';
 
       modal.innerHTML =
         '<div class="fb-idm-box">' +
@@ -826,6 +861,7 @@
         lastRenderSig = "";
         renderCard();
         renderMissionAndGoalPane();
+        renderHomeCountdownBar();
       };
 
       document.getElementById("fbGoalSaveBtn").onclick = function () {
@@ -844,28 +880,7 @@
         }
       };
 
-      var admBtn = document.getElementById("fbAdmBadgeBtn");
-      if (admBtn) {
-        admBtn.onclick = async function () {
-          var tid = normId(document.getElementById("fbAdmBadgeId").value);
-          var badgeVal = document.getElementById("fbAdmBadgeVal").value;
-          var msg = document.getElementById("fbAdmBadgeMsg");
-          if (!tid) { msg.style.color = "#fca5a5"; msg.textContent = "Student ID डालें।"; return; }
-          try {
-            await fetch(DB_URL + "/student_ids/" + encodeURIComponent(tid) + "/badge.json", {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify(badgeVal)
-            });
-            msg.style.color = "#86efac";
-            msg.textContent = badgeVal ? ("✅ Badge दिया गया: " + badgeVal) : "✅ Badge हटा दिया गया।";
-            if (tid === getStudentData().fbId) { cachedBadge = badgeVal; renderCard(); }
-          } catch (e) {
-            msg.style.color = "#fca5a5";
-            msg.textContent = "Badge सेव नहीं हो पाया।";
-          }
-        };
-      }
+
     }
 
     var idTxt = document.getElementById("fbIdmMyIdTxt");
@@ -975,7 +990,7 @@
 
   window.fbSyncStudentCard = function () {
     lastRenderSig = '';
-    return syncMyIdCard().then(renderCard);
+    return syncMyIdCard().then(function () { lastRenderSig = ''; renderCard(); renderHomeCountdownBar(); });
   };
 
   function checkVerifyDeepLink() {
@@ -990,8 +1005,67 @@
     } catch (e) {}
   }
 
+  var homeCdTimer = null;
+
+  function formatCountdownParts(dateStr) {
+    try {
+      var parts = String(dateStr || "").split("-");
+      if (parts.length !== 3) return null;
+      var target = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10), 9, 0, 0);
+      var diff = target.getTime() - Date.now();
+      if (diff <= 0) return { done: true, text: "🔥 Exam Day!" };
+      var totalSec = Math.floor(diff / 1000);
+      var days = Math.floor(totalSec / 86400);
+      var hrs = Math.floor((totalSec % 86400) / 3600);
+      var mins = Math.floor((totalSec % 3600) / 60);
+      var secs = totalSec % 60;
+      return {
+        done: false,
+        text: days + "d : " + String(hrs).padStart(2, "0") + "h : " + String(mins).padStart(2, "0") + "m : " + String(secs).padStart(2, "0") + "s"
+      };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function renderHomeCountdownBar() {
+    var home = document.getElementById("homeScreen");
+    var wrap = document.getElementById(CARD_ID);
+    if (!home || !wrap) return;
+    var bar = document.getElementById("fbHomeCountdownBar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "fbHomeCountdownBar";
+      bar.className = "fb-home-cd";
+      bar.innerHTML = '<div class="fb-home-cd-l" id="fbHomeCdLabel"></div><div class="fb-home-cd-r" id="fbHomeCdClock"></div>';
+      bar.onclick = function () { window.fbOpenStudentIdModal("mission"); };
+      if (wrap.nextSibling) home.insertBefore(bar, wrap.nextSibling);
+      else home.appendChild(bar);
+    }
+    var d = getStudentData();
+    var g = getBoardGoal(d.cls);
+    var marks = Math.round((g.targetPct / 100) * 500);
+    var lbl = document.getElementById("fbHomeCdLabel");
+    var clk = document.getElementById("fbHomeCdClock");
+    if (lbl) lbl.textContent = "🎯 लक्ष्य: " + marks + "/500 (" + g.targetPct + "%)";
+    var cd = formatCountdownParts(g.examDate);
+    if (clk) clk.textContent = cd ? ("⏳ " + cd.text) : "⏳ सेट करें";
+  }
+
+  function startHomeCountdownTick() {
+    if (homeCdTimer) clearInterval(homeCdTimer);
+    homeCdTimer = setInterval(function () {
+      if (document.hidden) return;
+      var home = document.getElementById("homeScreen");
+      if (!home || home.classList.contains("hidden")) return;
+      renderHomeCountdownBar();
+    }, 1000);
+  }
+
   function init() {
     renderCard();
+    renderHomeCountdownBar();
+    startHomeCountdownTick();
     startAutoFlip();
     syncMyIdCard().then(renderCard);
     checkVerifyDeepLink();
