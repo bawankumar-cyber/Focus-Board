@@ -4,6 +4,28 @@
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
   var SESSIONS_KEY = "focusBoardAiGuruSessions_v2";
   var ACTIVE_SESSION_KEY = "focusBoardAiGuruActiveSession_v2";
+
+  function getCurrentClassKey() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      var raw = String((saved && saved.cls) || "").toLowerCase();
+      if (raw.indexOf("10") !== -1 || raw.indexOf("matric") !== -1) return "10";
+      if (raw.indexOf("12") !== -1 || raw.indexOf("inter") !== -1 || raw.indexOf("arts") !== -1) return "12";
+    } catch (e) {}
+    try {
+      var sel = String(localStorage.getItem("fb_selected_class") || window.fbSelectedClass || "").toLowerCase();
+      if (sel.indexOf("10") !== -1 || sel.indexOf("matric") !== -1) return "10";
+    } catch (e) {}
+    return "12";
+  }
+
+  function getSessionsKey(cls) {
+    return SESSIONS_KEY + "_" + (cls || getCurrentClassKey());
+  }
+
+  function getActiveSessionKey(cls) {
+    return ACTIVE_SESSION_KEY + "_" + (cls || getCurrentClassKey());
+  }
   var WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
   var MAX_SESSIONS = 30;
   var MAX_MSGS_PER_SESSION = 60;
@@ -888,43 +910,23 @@
     return (hasImg ? "" : "") + (t || "नई चैट");
   }
 
-  /* ---------- MULTI-SESSION CHAT HISTORY ---------- */
-  function loadSessions() {
+  /* ---------- MULTI-SESSION CHAT HISTORY (CLASS-ISOLATED) ---------- */
+  function loadSessions(cls) {
+    var key = getSessionsKey(cls);
     var list = [];
     try {
-      var raw = localStorage.getItem(SESSIONS_KEY);
+      var raw = localStorage.getItem(key);
       if (raw) {
         var parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) list = parsed;
       }
     } catch (e) {}
-
-    // One-time migration from v7 single-thread history
-    if (!list.length) {
-      try {
-        var oldRaw = localStorage.getItem(OLD_HIST_KEY);
-        if (oldRaw) {
-          var oldArr = JSON.parse(oldRaw);
-          if (Array.isArray(oldArr) && oldArr.length) {
-            var firstUser = oldArr.find(function (m) { return m && m.role === "user" && m.text; });
-            list.push({
-              id: makeSessionId(),
-              title: autoTitle(firstUser ? firstUser.text : "पुरानी चैट", false),
-              createdAt: Date.now(),
-              updatedAt: Date.now(),
-              messages: oldArr.slice(-MAX_MSGS_PER_SESSION)
-            });
-            saveSessions(list);
-          }
-        }
-      } catch (e) {}
-    }
-
     return list;
   }
 
-  function saveSessions(list) {
-    var trimmed = list.slice(0, MAX_SESSIONS).map(function (s) {
+  function saveSessions(list, cls) {
+    var key = getSessionsKey(cls || loadedClassKey);
+    var trimmed = (Array.isArray(list) ? list : []).slice(0, MAX_SESSIONS).map(function (s) {
       return {
         id: s.id,
         title: s.title,
@@ -934,7 +936,7 @@
       };
     });
     try {
-      localStorage.setItem(SESSIONS_KEY, JSON.stringify(trimmed));
+      localStorage.setItem(key, JSON.stringify(trimmed));
     } catch (e) {
       // If localStorage quota is tight because of thumbnails, drop oldest thumbnails and retry
       try {
@@ -945,26 +947,71 @@
             });
           }
         });
-        localStorage.setItem(SESSIONS_KEY, JSON.stringify(trimmed));
+        localStorage.setItem(key, JSON.stringify(trimmed));
       } catch (e2) {}
     }
   }
 
-  var sessions = loadSessions();
-  var activeSessionId = (function () {
+  function loadActiveSessionId(cls, list) {
     try {
-      var savedId = localStorage.getItem(ACTIVE_SESSION_KEY);
-      if (savedId && sessions.some(function (s) { return s.id === savedId; })) return savedId;
+      var savedId = localStorage.getItem(getActiveSessionKey(cls));
+      if (savedId && list.some(function (s) { return s.id === savedId; })) return savedId;
     } catch (e) {}
-    return sessions.length ? sessions[0].id : null;
-  })();
+    return list.length ? list[0].id : null;
+  }
 
-  function setActiveSessionId(id) {
-    activeSessionId = id;
+  var loadedClassKey = getCurrentClassKey();
+  var sessions = loadSessions(loadedClassKey);
+  var activeSessionId = loadActiveSessionId(loadedClassKey, sessions);
+
+  function setActiveSessionId(id, cls) {
+    var targetCls = cls || loadedClassKey || getCurrentClassKey();
+    if (targetCls === loadedClassKey) activeSessionId = id;
     try {
-      if (id) localStorage.setItem(ACTIVE_SESSION_KEY, id);
-      else localStorage.removeItem(ACTIVE_SESSION_KEY);
+      if (id) localStorage.setItem(getActiveSessionKey(targetCls), id);
+      else localStorage.removeItem(getActiveSessionKey(targetCls));
     } catch (e) {}
+  }
+
+  function ensureClassSessionsSynced() {
+    var curCls = getCurrentClassKey();
+    if (curCls === loadedClassKey) return false;
+    stopAiSpeech();
+    if (typeof window.clearPendingAiImage === "function") window.clearPendingAiImage();
+    loadedClassKey = curCls;
+    sessions = loadSessions(curCls);
+    activeSessionId = loadActiveSessionId(curCls, sessions);
+    renderAllHistory();
+    var drawer = document.getElementById("aigHistoryDrawer");
+    if (drawer && drawer.classList.contains("open")) {
+      renderHistoryDrawer();
+    }
+    return true;
+  }
+
+  function scrollFeedToBottom(smooth) {
+    var feed = document.getElementById("aiChatFeed");
+    if (!feed) return;
+    var doScroll = function () {
+      try {
+        if (smooth && typeof feed.scrollTo === "function") {
+          feed.scrollTo({ top: feed.scrollHeight, behavior: "smooth" });
+        } else {
+          feed.scrollTop = feed.scrollHeight;
+        }
+      } catch (e) {
+        feed.scrollTop = feed.scrollHeight;
+      }
+    };
+    doScroll();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(function () {
+        doScroll();
+        requestAnimationFrame(doScroll);
+      });
+    }
+    setTimeout(doScroll, 80);
+    setTimeout(doScroll, 220);
   }
 
   function getActiveSession() {
@@ -1221,9 +1268,9 @@
         e.stopPropagation();
         if (!window.confirm("क्या यह चैट हिस्ट्री से हटाएँ?")) return;
         sessions = sessions.filter(function (x) { return x.id !== s.id; });
-        saveSessions(sessions);
+        saveSessions(sessions, loadedClassKey);
         if (activeSessionId === s.id) {
-          setActiveSessionId(sessions.length ? sessions[0].id : null);
+          setActiveSessionId(sessions.length ? sessions[0].id : null, loadedClassKey);
           renderAllHistory();
         }
         renderHistoryDrawer();
@@ -1237,9 +1284,10 @@
 
   window.startNewAiGuruChat = function () {
     if (isBusy) return;
+    ensureClassSessionsSynced();
     stopAiSpeech();
     window.clearPendingAiImage();
-    setActiveSessionId(null);
+    setActiveSessionId(null, loadedClassKey);
     renderAllHistory();
     window.toggleAiHistoryDrawer(false);
     var box = document.getElementById("aiGuruInput");
@@ -1699,6 +1747,11 @@
       im.src = imgThumb;
       im.className = "aig-msg-img";
       im.alt = "Uploaded photo";
+      im.onload = function () {
+        if (feed && feed.scrollHeight - feed.scrollTop - feed.clientHeight < 220) {
+          feed.scrollTop = feed.scrollHeight;
+        }
+      };
       im.onclick = function () { window.openAiImageModal(imgThumb); };
       bubble.appendChild(im);
     } else if (fileName) {
@@ -1762,10 +1815,14 @@
     var msgs = active && Array.isArray(active.messages) ? active.messages : [];
 
     if (!msgs.length) {
+      var is10 = getCurrentClassKey() === "10";
+      var subjHint = is10
+        ? "Science, Math, Social Science और Hindi के सवाल पूछें"
+        : "History, Geography, Political Science और Hindi के सवाल पूछें";
       feed.innerHTML =
         '<div class="aig-welcome">' +
-        '  <p class="aig-welcome-title">AI Guru में आपका स्वागत है</p>' +
-        '  <p class="aig-welcome-sub">History, Geography, Political Science और Hindi के सवाल पूछें या <b>+</b> बटन से फोटो भेजकर हल/व्याख्या पाएँ। आपकी सारी पुरानी चैट ऊपर <b>🕒 हिस्ट्री</b> बटन में हमेशा सेव रहेगी।</p>' +
+        '  <p class="aig-welcome-title">AI Guru (' + (is10 ? "Class 10th" : "Class 12th") + ') में आपका स्वागत है</p>' +
+        '  <p class="aig-welcome-sub">' + subjHint + ' या <b>+</b> बटन से फोटो भेजकर हल/व्याख्या पाएँ। आपकी सारी पुरानी चैट ऊपर <b>=</b> मेनू में हमेशा अलग-अलग सेव रहेगी।</p>' +
         '</div>';
       return;
     }
@@ -1774,6 +1831,7 @@
       if (!item || (!item.text && !item.imgThumb)) return;
       appendMessageRow(item.role === "user" ? "user" : "bot", item.text || "", item.time || "", false, item.imgThumb || "", item.fileName || "");
     });
+    scrollFeedToBottom(false);
   }
 
   /* ---------- ONLINE AI GURU CALL (AUTO-WAIT & RETRY) ---------- */
@@ -1817,6 +1875,7 @@
   }
 
   function syncAiGuruBatchUi() {
+    ensureClassSessionsSynced();
     var badgeText = getActiveClassBadgeText();
     var subEl = document.getElementById("aigClassSubText");
     if (subEl) subEl.textContent = badgeText;
@@ -1898,10 +1957,11 @@
     syncAiSettingsUi();
   };
   window.clearAllAiGuruHistory = function () {
-    if (!window.confirm("क्या आप AI Guru की सभी सेव की गई चैट हिस्ट्री मिटाना चाहते हैं?")) return;
+    var clsLabel = getActiveClassBadgeText();
+    if (!window.confirm("क्या आप " + clsLabel + " की सभी सेव की गई चैट हिस्ट्री मिटाना चाहते हैं?")) return;
     sessions = [];
-    saveSessions(sessions);
-    setActiveSessionId(null);
+    saveSessions(sessions, loadedClassKey);
+    setActiveSessionId(null, loadedClassKey);
     renderAllHistory();
     renderHistoryDrawer();
     window.toggleAiSettingsPanel(false);
@@ -2314,7 +2374,7 @@
     feed.scrollTop = feed.scrollHeight;
   }
 
-  function requestGeneratedImage(promptText, session, typingRow) {
+  function requestGeneratedImage(promptText, session, typingRow, targetSessions, targetClassKey) {
     var txtEl = typingRow ? typingRow.querySelector(".aig-thinking-txt, span") : null;
     if (txtEl && txtEl.textContent) txtEl.textContent = "🎨 AI Guru फ़ोटो बना रहा है";
     fetch(WORKER_URL + "/generate-image", {
@@ -2329,14 +2389,14 @@
         if (out.ok && out.data && out.data.ok && out.data.image) {
           session.messages.push({ role: "model", text: "🎨 फ़ोटो तैयार है: " + promptText, time: tBot });
           session.updatedAt = Date.now();
-          saveSessions(sessions);
-          appendGeneratedImageRow(out.data.image, promptText, tBot);
+          saveSessions(targetSessions || sessions, targetClassKey || loadedClassKey);
+          if (loadedClassKey === (targetClassKey || loadedClassKey)) appendGeneratedImageRow(out.data.image, promptText, tBot);
         } else {
           var errMsg = "माफ़ कीजिए, अभी फ़ोटो नहीं बन पाई। कृपया थोड़ा अलग शब्दों में दोबारा कोशिश करें।";
           session.messages.push({ role: "model", text: errMsg, time: tBot });
           session.updatedAt = Date.now();
-          saveSessions(sessions);
-          appendMessageRow("bot", errMsg, tBot, false, "");
+          saveSessions(targetSessions || sessions, targetClassKey || loadedClassKey);
+          if (loadedClassKey === (targetClassKey || loadedClassKey)) appendMessageRow("bot", errMsg, tBot, false, "");
         }
         isBusy = false;
         setSendDisabled(false);
@@ -2375,6 +2435,9 @@
     window.clearPendingAiImage();
     window.toggleAiAttachMenu(false);
 
+    ensureClassSessionsSynced();
+    var reqClassKey = loadedClassKey;
+    var reqSessions = sessions;
     var tUser = nowTime();
     var session = ensureActiveSession(q, !!(imgObj && imgObj.kind === "image"));
     var savedFileName = (imgObj && imgObj.kind !== "image") ? imgObj.fileName : "";
@@ -2385,7 +2448,7 @@
       imgThumb: imgObj ? (imgObj.thumb || "") : "",
       fileName: savedFileName
     });
-    saveSessions(sessions);
+    saveSessions(reqSessions, reqClassKey);
     appendMessageRow("user", q, tUser, false, imgObj ? (imgObj.thumb || "") : "", savedFileName);
 
     isBusy = true;
@@ -2405,8 +2468,8 @@
         var tBot = nowTime();
         session.messages.push({ role: "model", text: reply, time: tBot });
         session.updatedAt = Date.now();
-        saveSessions(sessions);
-        appendMessageRow("bot", reply, tBot, false, "");
+        saveSessions(reqSessions, reqClassKey);
+        if (loadedClassKey === reqClassKey) appendMessageRow("bot", reply, tBot, false, "");
         if (autoSpeak) {
           var feedEl = document.getElementById("aiChatFeed");
           var lastRow = feedEl ? feedEl.lastElementChild : null;
@@ -2428,8 +2491,8 @@
         var mapNote = "🗺️ " + matchedMap.title + "\n" + matchedMap.summary + "\n" + matchedMap.imgUrl;
         session.messages.push({ role: "model", text: mapNote, time: tBot });
         session.updatedAt = Date.now();
-        saveSessions(sessions);
-        appendVerifiedMapRow(matchedMap, tBot);
+        saveSessions(reqSessions, reqClassKey);
+        if (loadedClassKey === reqClassKey) appendVerifiedMapRow(matchedMap, tBot);
         isBusy = false;
         setSendDisabled(false);
         var box = document.getElementById("aiGuruInput");
@@ -2441,7 +2504,7 @@
     if (!imgObj && (aiImageMode || isPhotoGenRequest(q))) {
       var wasImgMode = aiImageMode;
       if (wasImgMode) window.toggleAiImageMode(false);
-      requestGeneratedImage(q, session, typingRow);
+      requestGeneratedImage(q, session, typingRow, reqSessions, reqClassKey);
       return;
     }
 
@@ -2455,9 +2518,9 @@
         var tBot = nowTime();
         session.messages.push({ role: "model", text: reply, time: tBot });
         session.updatedAt = Date.now();
-        saveSessions(sessions);
-        appendMessageRow("bot", reply, tBot, false, "");
-        if (autoSpeak) {
+        saveSessions(reqSessions, reqClassKey);
+        if (loadedClassKey === reqClassKey) appendMessageRow("bot", reply, tBot, false, "");
+        if (autoSpeak && loadedClassKey === reqClassKey) {
           var feedEl = document.getElementById("aiChatFeed");
           var lastRow = feedEl ? feedEl.lastElementChild : null;
           speakAiText(reply, lastRow && lastRow._speakBtn ? lastRow._speakBtn : null);
@@ -2541,6 +2604,7 @@
     setTimeout(updateVisibility, 15);
   };
 
+  var wasAiOpen = false;
   function updateVisibility() {
     var btn = document.getElementById("aiGuruFloat");
     var aiSc = ensureAiGuruOnBody();
@@ -2550,7 +2614,12 @@
       syncAiGuruBatchUi();
       document.body.classList.add("ai-full-open");
       if (btn) btn.classList.add("hidden-on-ai");
+      if (!wasAiOpen) {
+        scrollFeedToBottom(false);
+      }
+      wasAiOpen = true;
     } else {
+      wasAiOpen = false;
       document.body.classList.remove("ai-full-open");
       if (btn) btn.classList.remove("hidden-on-ai");
       window.fbStopAiSpeech();
