@@ -63,7 +63,7 @@
   function getQuestionPool() {
     var cls = getActiveClassNum();
     var preferred = cls === 10 ? CLASSES_10 : CLASSES_12;
-    var allQ = window.allQuestions || {};
+    var allQ = (typeof allQuestions !== "undefined" && allQuestions) ? allQuestions : (window.allQuestions || {});
     var pool = [];
     var seen = {};
 
