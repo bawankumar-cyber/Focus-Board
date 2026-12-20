@@ -1,4 +1,4 @@
-/* Focus Board — Privacy-First Login (safe_login.js v5)
+/* Focus Board — Privacy-First Login (safe_login.js v6)
  * - ONE-TIME forced reset (fb_safe_reset_v3) on every student's phone:
  *   wipes old ph_/em_ accounts, old XP, old stats & old profile, and opens the fresh Login screen at 0 XP
  * - ZERO Mobile Number, ZERO Gmail required or saved
@@ -218,7 +218,8 @@
       '<option value="12th Arts"' + (savedCls === "12th Arts" ? " selected" : "") + '>Class 12th Arts (Bihar Board)</option>' +
       '<option value="10th"' + (savedCls === "10th" ? " selected" : "") + '>Class 10th (Bihar Board)</option>' +
       "</select>" +
-      '<input type="text" id="safeLoginInviteId" placeholder="दोस्त का FB ID (Optional — दोनों को +10 XP व 🔥 Monster Badge)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px dashed rgba(250,204,21,0.55);background:rgba(15,23,42,0.85);color:#fef08a;font-size:12.5px;font-weight:700;margin-bottom:10px;box-sizing:border-box;" />' +
+      '<input type="text" id="safeLoginInviteId" placeholder="दोस्त का FB ID (Optional — दोनों को +10 XP व 🔥 Monster Badge)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px dashed rgba(250,204,21,0.55);background:rgba(15,23,42,0.85);color:#fef08a;font-size:12.5px;font-weight:700;margin-bottom:8px;box-sizing:border-box;" />' +
+      '<input type="text" id="safeLoginRefCode" value="' + (function(){try{var p=new URLSearchParams(window.location.search||"").get("ref")||localStorage.getItem("fb_pending_ref_v1")||"";return String(p).replace(/"/g,"&quot;");}catch(e){return "";}})() + '" placeholder="Referral Code (Optional — 10 मिनट क्विज़ पर +10 Gold Coins)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px dashed rgba(245,158,11,0.65);background:rgba(15,23,42,0.85);color:#fde68a;font-size:12.5px;font-weight:700;margin-bottom:10px;box-sizing:border-box;" />' +
       '<button id="safeLoginSubmitBtn" class="primary-btn" onclick="submitSafeLogin()">Login / शुरू करें →</button>' +
       '<p id="safeLoginMsg" class="fb-login-msg"></p>' +
       '<p style="font-size:11px;color:#94a3b8;margin-top:8px;line-height:1.35;">🔒 आपका पासवर्ड SHA-256 से सुरक्षित (hashed) सेव होता है — कोई भी मोबाइल नंबर या ईमेल स्टोर नहीं किया जाता।</p>' +
@@ -420,6 +421,15 @@
 
     var newAcctFbId = makeUniqueFbId(chosenCls);
     persistAccountFbId(newAcctFbId);
+    try {
+      var refEl = document.getElementById("safeLoginRefCode");
+      var rawRef = refEl ? String(refEl.value || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "") : "";
+      if (/^\d{4,10}$/.test(rawRef)) rawRef = "FB-" + rawRef;
+      else if (/^FB\d{4,10}$/.test(rawRef)) rawRef = "FB-" + rawRef.slice(2);
+      if (rawRef && rawRef.length >= 5 && rawRef !== String(newAcctFbId).toUpperCase() && localStorage.getItem("fb_ref_reward_sent_v1") !== "1") {
+        localStorage.setItem("fb_pending_ref_v1", rawRef);
+      }
+    } catch (e) {}
     applySafeProfile(displayName, chosenCls, rawLogin);
     await saveSafeUserRecord(userKey, {
       id: userKey,
