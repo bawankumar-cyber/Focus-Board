@@ -1,4 +1,4 @@
-/* Focus Board — Privacy-First Login (safe_login.js v6)
+/* Focus Board — Privacy-First Login (safe_login.js v7)
  * - ONE-TIME forced reset (fb_safe_reset_v3) on every student's phone:
  *   wipes old ph_/em_ accounts, old XP, old stats & old profile, and opens the fresh Login screen at 0 XP
  * - ZERO Mobile Number, ZERO Gmail required or saved
@@ -221,7 +221,23 @@
       '<input type="text" id="safeLoginInviteId" placeholder="दोस्त का FB ID (Optional — दोनों को +10 XP व 🔥 Monster Badge)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px dashed rgba(250,204,21,0.55);background:rgba(15,23,42,0.85);color:#fef08a;font-size:12.5px;font-weight:700;margin-bottom:8px;box-sizing:border-box;" />' +
       '<input type="text" id="safeLoginRefCode" value="' + (function(){try{var p=new URLSearchParams(window.location.search||"").get("ref")||localStorage.getItem("fb_pending_ref_v1")||"";return String(p).replace(/"/g,"&quot;");}catch(e){return "";}})() + '" placeholder="Referral Code (Optional — 10 मिनट क्विज़ पर +10 Gold Coins)" style="width:100%;padding:10px 12px;border-radius:10px;border:1px dashed rgba(245,158,11,0.65);background:rgba(15,23,42,0.85);color:#fde68a;font-size:12.5px;font-weight:700;margin-bottom:10px;box-sizing:border-box;" />' +
       '<button id="safeLoginSubmitBtn" class="primary-btn" onclick="submitSafeLogin()">Login / शुरू करें →</button>' +
+      '<button type="button" onclick="toggleSafeForgot(true)" style="width:100%;margin-top:8px;padding:8px 10px;border-radius:10px;border:1px solid rgba(56,189,248,0.35);background:rgba(15,23,42,0.55);color:#7dd3fc;font-size:12.5px;font-weight:700;cursor:pointer;">❓ Password भूल गए? नया Password बनाएँ</button>' +
       '<p id="safeLoginMsg" class="fb-login-msg"></p>' +
+      '<div id="safeForgotBox" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed rgba(148,163,184,0.35);">' +
+      '<div style="font-size:14px;font-weight:800;color:#fde68a;margin-bottom:6px;">🔐 Password Reset करें</div>' +
+      '<p style="font-size:11.5px;color:#cbd5e1;margin:0 0 8px 0;line-height:1.35;">अपना <strong>Login User ID</strong> और <strong>स्थायी FB ID</strong> (Student ID Card पर लिखा कोड) डालें। सही मिलने पर तुरंत नया Password बन जाएगा।</p>' +
+      '<input type="text" id="safeForgotUser" placeholder="Login User ID (उदा: focusboard12)" autocomplete="username" />' +
+      '<input type="text" id="safeForgotFbId" placeholder="स्थायी FB ID (उदा: FB-123456 या 123456)" />' +
+      '<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;">' +
+      '<input type="password" id="safeForgotNewPass" placeholder="नया Password (कम से कम 3 अक्षर)" style="margin:0;flex:1;" autocomplete="new-password" />' +
+      '<button type="button" onclick="if(window.togglePassVis)togglePassVis(\'safeForgotNewPass\')" style="background:rgba(30,41,59,0.9);border:1px solid rgba(148,163,184,0.3);color:#f8fafc;height:42px;padding:0 12px;border-radius:10px;cursor:pointer;">👁️</button>' +
+      '</div>' +
+      '<input type="password" id="safeForgotConfirmPass" placeholder="नया Password दोबारा लिखें" autocomplete="new-password" />' +
+      '<button id="safeForgotSubmitBtn" class="primary-btn" style="background:linear-gradient(135deg,#f59e0b,#d97706);" onclick="submitSafeForgotReset()">Password बदलें व Login करें →</button>' +
+      '<button type="button" onclick="toggleSafeForgot(false)" style="width:100%;margin-top:8px;padding:7px;border-radius:10px;border:none;background:transparent;color:#94a3b8;font-size:12px;font-weight:700;cursor:pointer;">← वापस Login पर जाएँ</button>' +
+      '<p id="safeForgotMsg" class="fb-login-msg"></p>' +
+      '<p style="font-size:10.5px;color:#94a3b8;margin-top:4px;line-height:1.3;">💡 अगर FB ID भी याद न हो, तो Admin से संपर्क करें।</p>' +
+      '</div>' +
       '<p style="font-size:11px;color:#94a3b8;margin-top:8px;line-height:1.35;">🔒 आपका पासवर्ड SHA-256 से सुरक्षित (hashed) सेव होता है — कोई भी मोबाइल नंबर या ईमेल स्टोर नहीं किया जाता।</p>' +
       "</div>";
 
@@ -483,4 +499,139 @@
     enforceFreshLoginUI();
   }
   window.addEventListener("load", enforceFreshLoginUI);
+
+  function normFbIdForCheck(raw) {
+    var s = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
+    if (!s) return "";
+    if (/^\d{4,10}$/.test(s)) return "FB-" + s;
+    if (/^FB\d{4,10}$/.test(s)) return "FB-" + s.slice(2);
+    return s;
+  }
+
+  window.toggleSafeForgot = function (show) {
+    var box = document.getElementById("safeForgotBox");
+    var loginBtn = document.getElementById("safeLoginSubmitBtn");
+    var msg = document.getElementById("safeForgotMsg");
+    if (!box) return;
+    if (show) {
+      box.style.display = "block";
+      var curU = document.getElementById("safeLoginUserInput");
+      var fU = document.getElementById("safeForgotUser");
+      if (fU && curU && curU.value.trim() && !fU.value.trim()) {
+        fU.value = curU.value.trim();
+      }
+      if (loginBtn) loginBtn.style.opacity = "0.55";
+      if (msg) msg.textContent = "";
+    } else {
+      box.style.display = "none";
+      if (loginBtn) loginBtn.style.opacity = "1";
+    }
+  };
+
+  window.submitSafeForgotReset = async function () {
+    var uInp = document.getElementById("safeForgotUser");
+    var idInp = document.getElementById("safeForgotFbId");
+    var p1Inp = document.getElementById("safeForgotNewPass");
+    var p2Inp = document.getElementById("safeForgotConfirmPass");
+    var msg = document.getElementById("safeForgotMsg");
+    var btn = document.getElementById("safeForgotSubmitBtn");
+
+    var rawLogin = uInp ? uInp.value.trim() : "";
+    var rawFbId = idInp ? idInp.value.trim() : "";
+    var p1 = p1Inp ? p1Inp.value : "";
+    var p2 = p2Inp ? p2Inp.value : "";
+    var userKey = makeLoginKey(rawLogin);
+
+    if (!userKey) {
+      if (msg) { msg.style.color = "#f87171"; msg.textContent = "कृपया सही Login User ID डालें।"; }
+      return;
+    }
+    var enteredFb = normFbIdForCheck(rawFbId);
+    if (!enteredFb || enteredFb.length < 5) {
+      if (msg) { msg.style.color = "#f87171"; msg.textContent = "सुरक्षा के लिए अपना स्थायी FB ID डालें (जैसे FB-123456)।"; }
+      return;
+    }
+    if (!p1 || p1.length < 3) {
+      if (msg) { msg.style.color = "#f87171"; msg.textContent = "नया Password कम से कम 3 अक्षर का रखें।"; }
+      return;
+    }
+    if (p1 !== p2) {
+      if (msg) { msg.style.color = "#f87171"; msg.textContent = "दोनों Password एक जैसे नहीं हैं।"; }
+      return;
+    }
+
+    if (btn) btn.disabled = true;
+    if (msg) { msg.style.color = "#38bdf8"; msg.textContent = "⏳ पहचान की जाँच हो रही है..."; }
+
+    try {
+      var res = await _origFetch(dbURL + "/users/" + encodeURIComponent(userKey) + ".json");
+      var remote = await res.json();
+      if (!remote || !remote.name) {
+        if (btn) btn.disabled = false;
+        if (msg) { msg.style.color = "#f87171"; msg.textContent = "❌ यह Login User ID (" + rawLogin + ") नहीं मिला।"; }
+        return;
+      }
+
+      var savedFb = normFbIdForCheck(remote.fbId || "");
+      var savedDigits = savedFb.replace(/[^0-9]/g, "");
+      var enteredDigits = enteredFb.replace(/[^0-9]/g, "");
+      var fbMatched = savedFb && (enteredFb === savedFb || (savedDigits.length >= 4 && enteredDigits === savedDigits));
+
+      if (!fbMatched) {
+        if (btn) btn.disabled = false;
+        if (msg) {
+          msg.style.color = "#f87171";
+          msg.textContent = savedFb
+            ? "❌ स्थायी FB ID इस अकाउंट से मैच नहीं हुआ।"
+            : "⚠️ इस पुराने अकाउंट पर FB ID सेव नहीं है। कृपया Admin से संपर्क करें।";
+        }
+        return;
+      }
+
+      var newHash = await sha256Hex(p1);
+      await _origFetch(dbURL + "/users/" + encodeURIComponent(userKey) + ".json", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          passHash: newHash,
+          password: null,
+          updatedAt: Date.now()
+        })
+      });
+
+      // Auto-login with restored profile
+      var restoredXP = Math.max(0, parseInt(remote.xp, 10) || 0);
+      var stats = remote.stats || { correct: 0, wrong: 0, skipped: 0 };
+      var clsVal = remote.cls || "12th Arts";
+      try {
+        localStorage.setItem("focusBoardUserKey", userKey);
+        localStorage.setItem("focusBoardStudentId", userKey);
+        localStorage.setItem("focusBoardPassHash", newHash);
+        localStorage.removeItem("focusBoardPass");
+        localStorage.setItem("studentXP", String(restoredXP));
+        if (typeof saveStats === "function") saveStats(stats);
+        if (remote.badge) localStorage.setItem("fb_my_badge_v1", String(remote.badge));
+      } catch (e) {}
+
+      persistAccountFbId(savedFb);
+      applySafeProfile(remote.name, clsVal, rawLogin);
+
+      if (msg) {
+        msg.style.color = "#4ade80";
+        msg.textContent = "✅ Password बदल गया! आपका अकाउंट (" + remote.name + " • " + restoredXP + " XP) वापस आ गया।";
+      }
+      if (typeof window.fbSyncStudentCard === "function") {
+        try { window.fbSyncStudentCard(); } catch (e) {}
+      }
+      setTimeout(function () {
+        var m = document.getElementById("loginModal");
+        if (m) m.classList.add("hidden");
+        toggleSafeForgot(false);
+        if (btn) btn.disabled = false;
+      }, 1200);
+    } catch (e) {
+      if (btn) btn.disabled = false;
+      if (msg) { msg.style.color = "#f87171"; msg.textContent = "⚠️ नेटवर्क समस्या! इंटरनेट चेक करके दोबारा प्रयास करें।"; }
+    }
+  };
 })();
