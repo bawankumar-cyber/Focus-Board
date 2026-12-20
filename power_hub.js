@@ -1,4 +1,4 @@
-/* Focus Board - Floating Gold Power Button + Power Hub (power_hub.js v5)
+/* Focus Board - Floating Gold Power Button + Power Hub (power_hub.js v6)
  * - Adds a gleaming center floating gold "Power" button inside #bottomNav with a left-to-right shine sweep.
  * - Opens Focus Power Hub (auto-works for BOTH Class 10th & Class 12th):
  *   1) Daily Scratch Card (HTML5 Canvas finger scratch-off, variable reward every 24h)
@@ -198,35 +198,32 @@
       "  height: 100% !important;",
       "  pointer-events: none !important;",
       "}",
-      /* GUARANTEED visible sweeping gold-white beam on top edge of bottomNav (zero mask-image!) */
+      /* EXACT U-SHAPED CURVED SVG CONTOUR BEAM hugging the notch under the gold Power button */
       "#fbPowerSweepBar {",
       "  position: fixed !important;",
       "  left: 0 !important;",
       "  right: 0 !important;",
       "  width: 100% !important;",
-      "  height: 3px !important;",
+      "  height: 48px !important;",
       "  pointer-events: none !important;",
       "  overflow: visible !important;",
-      "  background: rgba(148, 163, 184, 0.22) !important;",
+      "  background: transparent !important;",
       "  z-index: 958 !important;",
       "}",
-      "#fbPowerSweepBeam {",
-      "  position: absolute !important;",
-      "  top: -0.5px !important;",
-      "  left: 0 !important;",
+      "#fbPowerSweepSvg {",
       "  display: block !important;",
-      "  width: 34vw !important;",
-      "  height: 4px !important;",
-      "  border-radius: 99px !important;",
-      "  background: linear-gradient(90deg, rgba(245,158,11,0) 0%, #f59e0b 28%, #ffffff 50%, #fde047 72%, rgba(245,158,11,0) 100%) !important;",
-      "  box-shadow: 0 0 14px 2px rgba(251, 191, 36, 0.95), 0 0 6px rgba(255, 255, 255, 0.9) !important;",
-      "  will-change: transform !important;",
-      "  pointer-events: none !important;",
-      "  animation: fbPowerBeamMove 3s linear infinite !important;",
+      "  width: 100% !important;",
+      "  height: 48px !important;",
+      "  overflow: visible !important;",
       "}",
-      "@keyframes fbPowerBeamMove {",
-      "  0% { transform: translateX(-36vw); }",
-      "  100% { transform: translateX(102vw); }",
+      "#fbPowerSweepArcGlow {",
+      "  stroke-dasharray: 220 1220;",
+      "  stroke-dashoffset: 220;",
+      "  animation: fbPowerContourSweep 3s linear infinite;",
+      "}",
+      "@keyframes fbPowerContourSweep {",
+      "  0% { stroke-dashoffset: 220; }",
+      "  100% { stroke-dashoffset: -1000; }",
       "}",
       /* Independent floating gold orb mounted directly on body: 60% above / 40% below */
       "#fbPowerFloatBtn {",
@@ -353,6 +350,41 @@
     else dot.classList.remove("hidden");
   }
 
+  var lastSvgWidth = 0;
+  function updateCurvedSvgPath() {
+    var bar = document.getElementById("fbPowerSweepBar");
+    if (!bar) return;
+    var w = Math.max(280, Math.round(window.innerWidth || document.documentElement.clientWidth || 360));
+    if (lastSvgWidth === w && document.getElementById("fbPowerSweepSvg")) return;
+    lastSvgWidth = w;
+    var cx = w / 2;
+    var yTop = 8;        /* exact top edge of #bottomNav */
+    var r = 37.5;        /* exact match to mask-image notch radius */
+    var dy = 6;          /* circle center is 6px above top edge (y=2) */
+    var dx = Math.sqrt(r * r - dy * dy);
+    var x1 = (cx - dx).toFixed(2);
+    var x2 = (cx + dx).toFixed(2);
+    var d = "M 0 " + yTop + " L " + x1 + " " + yTop + " A " + r + " " + r + " 0 0 0 " + x2 + " " + yTop + " L " + w + " " + yTop;
+    bar.innerHTML =
+      '<svg id="fbPowerSweepSvg" viewBox="0 0 ' + w + ' 48" width="' + w + '" height="48" xmlns="http://www.w3.org/2000/svg">' +
+        '<defs>' +
+          '<linearGradient id="fbPwBeamGrad" x1="0%" y1="0%" x2="100%" y2="0%">' +
+            '<stop offset="0%" stop-color="#f59e0b" stop-opacity="0.15"/>' +
+            '<stop offset="35%" stop-color="#f59e0b" stop-opacity="0.95"/>' +
+            '<stop offset="55%" stop-color="#ffffff" stop-opacity="1"/>' +
+            '<stop offset="78%" stop-color="#fde047" stop-opacity="0.95"/>' +
+            '<stop offset="100%" stop-color="#f59e0b" stop-opacity="0.15"/>' +
+          '</linearGradient>' +
+          '<filter id="fbPwGlow" x="-10%" y="-80%" width="120%" height="260%">' +
+            '<feGaussianBlur stdDeviation="2.2" result="blur"/>' +
+            '<feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>' +
+          '</filter>' +
+        '</defs>' +
+        '<path d="' + d + '" fill="none" stroke="rgba(148,163,184,0.22)" stroke-width="1.3"/>' +
+        '<path id="fbPowerSweepArcGlow" d="' + d + '" pathLength="1000" fill="none" stroke="url(#fbPwBeamGrad)" stroke-width="3" stroke-linecap="round" filter="url(#fbPwGlow)"/>' +
+      '</svg>';
+  }
+
   function syncPowerPositions() {
     var nav = document.getElementById("bottomNav") || document.querySelector(".bottom-nav");
     if (!nav) return;
@@ -372,8 +404,10 @@
       orb.style.display = hideNav ? "none" : "flex";
     }
     if (bar) {
-      bar.style.bottom = (navH - 1.5) + "px";
+      /* SVG height = 48px, top edge line is at y=8 inside SVG -> bottom = navH - 40px */
+      bar.style.bottom = (navH - 40) + "px";
       bar.style.display = hideNav ? "none" : "block";
+      updateCurvedSvgPath();
     }
   }
 
@@ -406,12 +440,7 @@
       bar.setAttribute("aria-hidden", "true");
       document.body.appendChild(bar);
     }
-    if (!document.getElementById("fbPowerSweepBeam")) {
-      var beam = document.createElement("span");
-      beam.id = "fbPowerSweepBeam";
-      beam.setAttribute("aria-hidden", "true");
-      bar.appendChild(beam);
-    }
+    updateCurvedSvgPath();
 
     /* 4) Separate floating 60x60 gold Power button on document.body (60% up / 40% down) */
     if (!document.getElementById("fbPowerFloatBtn")) {
