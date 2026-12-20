@@ -1,4 +1,4 @@
-/* Focus Board - Chapter Offline Question Downloader & Downloads Tab (offline_dl.js v4) */
+/* Focus Board - Chapter Offline Question Downloader & Downloads Tab (offline_dl.js v5) */
 (function () {
   var STORE_KEY = "focusBoardOfflineChapters";
 
@@ -518,21 +518,33 @@
   window.addEventListener("load", observeChapterCards);
 })();
 
-/* ---------- OFFLINE-ONLY DOWNLOADS MODE (Auto-Center ⬇️ Downloads) ---------- */
+/* ---------- STRICT OFFLINE DOWNLOADS-ONLY MODE (offline_dl.js v5) ---------- */
 (function () {
   "use strict";
 
   function injectOfflineOnlyCss() {
-    if (document.getElementById("fbOfflineOnlyCss")) return;
-    var st = document.createElement("style");
-    st.id = "fbOfflineOnlyCss";
+    var st = document.getElementById("fbOfflineOnlyCss");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "fbOfflineOnlyCss";
+      document.head.appendChild(st);
+    }
     st.textContent = [
+      /* Hide all non-offline bottom nav buttons & center Downloads */
       "body.fb-offline-mode #bottomNav{justify-content:center!important;}",
       "body.fb-offline-mode #navBtnHome,body.fb-offline-mode #navBtnStudy,body.fb-offline-mode #navBtnXp{display:none!important;}",
-      "body.fb-offline-mode #navBtnDl{display:flex!important;flex:0 0 auto!important;min-width:160px!important;padding-left:20px!important;padding-right:20px!important;justify-content:center!important;align-items:center!important;}",
-      "body.fb-offline-mode #aiGuruFab,body.fb-offline-mode .aig-fab,body.fb-offline-mode #fbAiBubble,body.fb-offline-mode #fbLoginModal{display:none!important;}"
+      "body.fb-offline-mode #navBtnDl{display:flex!important;flex:0 0 auto!important;min-width:168px!important;padding-left:22px!important;padding-right:22px!important;justify-content:center!important;align-items:center!important;}",
+      /* Hide ALL online-only header controls, menu, profile, bell, theme, streak, ID card, AI Guru */
+      "body.fb-offline-mode .pw-menu-btn,body.fb-offline-mode .header-actions,body.fb-offline-mode .share-btn,body.fb-offline-mode .bell-btn,body.fb-offline-mode #fbHeaderRow2,body.fb-offline-mode .fb-header-row2,body.fb-offline-mode #themeToggleBtn,body.fb-offline-mode #fbStreakBtn,body.fb-offline-mode #fbProfileAvatarBtn,body.fb-offline-mode #fbAvatarBtn,body.fb-offline-mode .fb-profile-avatar-btn,body.fb-offline-mode #fbUploadBtn{display:none!important;}",
+      "body.fb-offline-mode #fbStudentFlipWrap,body.fb-offline-mode #fbHomeCountdownBar,body.fb-offline-mode #sideDrawer,body.fb-offline-mode #fbLoginModal{display:none!important;}",
+      "body.fb-offline-mode #aiGuruFab,body.fb-offline-mode .aig-fab,body.fb-offline-mode #fbAiBubble,body.fb-offline-mode #aiGuruScreen{display:none!important;}",
+      /* Hide ALL online screens while offline — ONLY Downloads + Offline Quiz/Result allowed */
+      "body.fb-offline-mode #homeScreen,body.fb-offline-mode #studyScreen,body.fb-offline-mode #chapterScreen,body.fb-offline-mode #notesScreen,body.fb-offline-mode #doubtScreen,body.fb-offline-mode #performanceScreen,body.fb-offline-mode #notifScreen,body.fb-offline-mode #adminScreen,body.fb-offline-mode #xpScreen,body.fb-offline-mode #profileScreen{display:none!important;}",
+      /* Hide online-only tabs/buttons inside Result screen during offline quiz */
+      "body.fb-offline-mode #resTabLeaderboard,body.fb-offline-mode #resLeaderboardPane,body.fb-offline-mode .guru-sol-btn,body.fb-offline-mode .res-guru-btn{display:none!important;}",
+      /* Show clean Offline badge next to brand title */
+      "body.fb-offline-mode .brand-text .subtitle::after{content:' • 📵 Offline Only';color:#f59e0b;font-weight:700;}"
     ].join("\n");
-    document.head.appendChild(st);
   }
 
   function isInOfflineQuizOrResult() {
@@ -541,7 +553,7 @@
     return (q && !q.classList.contains("hidden")) || (r && !r.classList.contains("hidden"));
   }
 
-  function applyOfflineModeUI(forceOpenDownloads) {
+  function enforceOfflineDownloadsView(forceOpenDownloads) {
     injectOfflineOnlyCss();
     var isOffline = !navigator.onLine;
     document.body.classList.toggle("fb-offline-mode", isOffline);
@@ -560,26 +572,36 @@
     }
   }
 
+  // While offline, "← Chapters" button on Result screen sends student straight back to Downloads
+  var _origBackToChapters = window.backToChapters;
+  window.backToChapters = function () {
+    if (!navigator.onLine && typeof window.openDownloads === "function") {
+      window.openDownloads();
+      return;
+    }
+    if (typeof _origBackToChapters === "function") return _origBackToChapters();
+  };
+
   window.addEventListener("offline", function () {
-    applyOfflineModeUI(true);
+    enforceOfflineDownloadsView(true);
   });
   window.addEventListener("online", function () {
-    applyOfflineModeUI(false);
+    enforceOfflineDownloadsView(false);
   });
 
-  function initOfflineGuard() {
+  function initStrictOffline() {
     injectOfflineOnlyCss();
     if (!navigator.onLine) {
-      applyOfflineModeUI(true);
+      enforceOfflineDownloadsView(true);
       setTimeout(function () {
-        if (!navigator.onLine && !isInOfflineQuizOrResult()) applyOfflineModeUI(true);
-      }, 650);
+        if (!navigator.onLine && !isInOfflineQuizOrResult()) enforceOfflineDownloadsView(true);
+      }, 600);
     }
   }
 
   if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", initOfflineGuard);
+    document.addEventListener("DOMContentLoaded", initStrictOffline);
   } else {
-    initOfflineGuard();
+    initStrictOffline();
   }
 })();
