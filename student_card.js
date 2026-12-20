@@ -77,7 +77,7 @@
     var streak = 0;
     try {
       var sr = JSON.parse(localStorage.getItem(STREAK_KEY) || "null");
-      if (sr && sr.count) streak = Math.max(0, parseInt(sr.count, 10) || 0);
+      if (sr && (sr.streak != null || sr.count != null)) streak = Math.max(0, parseInt(sr.streak != null ? sr.streak : sr.count, 10) || 0);
     } catch (e) {}
 
     var acc = 0, solved = 0;
@@ -1146,7 +1146,7 @@
           '</div>' +
           '<div class="fb-sc-pills">' +
             '<div class="fb-sc-pill">⚡ ' + d.xp + ' XP</div>' +
-            '<div class="fb-sc-pill">🔥 ' + d.streak + ' Day</div>' +
+            '<div class="fb-sc-pill">🔥 ' + d.streak + (d.streak === 1 ? ' Day' : ' Days') + '</div>' +
             '<div class="fb-sc-pill">🎯 ' + d.acc + '% Acc</div>' +
           '</div>' +
           '<button type="button" class="fb-sc-cta" id="fbScOpenCertBtn">🪪 Open Smart ID Hub →</button>' +
