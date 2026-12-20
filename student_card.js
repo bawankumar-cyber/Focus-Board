@@ -524,38 +524,156 @@
     }
   }
 
+  function isBattleClass10() {
+    try {
+      var prof = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      return String(prof.cls || prof.studentClass || "").toLowerCase().indexOf("10") !== -1;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function getBattleSubjectsForActiveClass() {
+    if (isBattleClass10()) {
+      return [
+        { value: "10_Science", label: "Science (विज्ञान)" },
+        { value: "10_SocialScience", label: "Social Science (सामाजिक विज्ञान)" },
+        { value: "10_Maths", label: "Maths (गणित)" },
+        { value: "10_Hindi", label: "Hindi (हिंदी)" },
+        { value: "10_English", label: "English (अंग्रेजी)" },
+        { value: "10_Sanskrit", label: "Sanskrit (संस्कृत)" }
+      ];
+    }
+    return [
+      { value: "History", label: "History" },
+      { value: "Geography", label: "Geography" },
+      { value: "Political Science", label: "Political Science" },
+      { value: "Hindi", label: "Hindi" },
+      { value: "English", label: "English" },
+      { value: "Home Science", label: "Home Science" }
+    ];
+  }
+
+  function populateBattleSubjects() {
+    var subSel = document.getElementById("fbChSub");
+    if (!subSel) return;
+    var list = getBattleSubjectsForActiveClass();
+    var prev = subSel.value;
+    subSel.innerHTML = list.map(function (s) {
+      return '<option value="' + esc(s.value) + '">' + esc(s.label) + '</option>';
+    }).join("");
+    if (list.some(function (s) { return s.value === prev; })) {
+      subSel.value = prev;
+    }
+    var lbl = document.getElementById("fbChClassTag");
+    if (lbl) {
+      lbl.textContent = isBattleClass10() ? "Class 10th" : "Class 12th Arts";
+    }
+    populateBattleChapters();
+  }
+
+  function populateBattleChapters() {
+    var subSel = document.getElementById("fbChSub");
+    var chSel = document.getElementById("fbChChapter");
+    if (!subSel || !chSel) return;
+    var sub = subSel.value || (isBattleClass10() ? "10_Science" : "History");
+    var list = (typeof window.fbBattleLoadChapters === "function") ? window.fbBattleLoadChapters(sub) : [];
+    if (!list.length) {
+      chSel.innerHTML = '<option value="">(इस Subject में Chapter नहीं मिला)</option>';
+      return;
+    }
+    chSel.innerHTML = list.map(function (c) {
+      return '<option value="' + esc(c.name) + '">' + esc(c.name) + ' (' + c.count + ' Qs)</option>';
+    }).join("");
+  }
+
+  function battleStatusBtnLabel(ch, role) {
+    var ps = ch.players || {};
+    var meP = ps[role];
+    var oppP = ps[role === "from" ? "to" : "from"];
+    if (meP && meP.status === "finished" && oppP && oppP.status === "finished") return "📊 Result";
+    if (meP && meP.status === "finished") return "⏳ Waiting";
+    return role === "to" ? "⚔️ Accept" : "⚔️ Battle";
+  }
+
   async function loadIncomingChallenges(myId, box) {
+    if (!box) return;
+    populateBattleSubjects();
     box.innerHTML = '<div style="font-size:12px;color:#94a3b8;">Challenges लोड हो रहे हैं...</div>';
     try {
       var all = await fetch(DB_URL + "/id_challenges.json").then(function (r) { return r.json(); });
-      var list = [];
+      var incoming = [], sent = [];
       if (all && typeof all === "object") {
         Object.keys(all).forEach(function (k) {
           var ch = all[k];
-          if (ch && ch.toId === myId) list.push(ch);
+          if (!ch || typeof ch !== "object") return;
+          var copy = Object.assign({ _key: k }, ch);
+          if (ch.toId === myId) incoming.push(copy);
+          else if (ch.fromId === myId) sent.push(copy);
         });
       }
-      list.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
-      if (!list.length) {
-        box.innerHTML = '<div class="fb-idm-card" style="color:#94a3b8;">अभी आपके लिए कोई Quiz Challenge नहीं है। ऊपर दोस्त का ID डालकर पहला Challenge भेजें!</div>';
-        return;
-      }
-      box.innerHTML = "";
-      list.slice(0, 5).forEach(function (ch) {
-        var row = document.createElement("div");
-        row.className = "fb-idm-card";
-        row.innerHTML =
-          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
-            '<div><strong>⚔️ ' + esc(ch.fromName || "Friend") + '</strong><div style="font-size:11px;color:#cbd5e1;">Subject: ' + esc(ch.subject || "History") + '</div></div>' +
-            '<button type="button" class="fb-idm-btn" style="flex:0 0 auto;padding:7px 12px;">Play →</button>' +
+      incoming.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+      sent.sort(function (a, b) { return (b.createdAt || 0) - (a.createdAt || 0); });
+
+      function renderList(items, role) {
+        if (!items.length) {
+          return '<div class="fb-idm-card" style="color:#94a3b8;font-size:11.5px;">' +
+            (role === "to" ? "अभी आपके लिए कोई Battle Challenge नहीं है।" : "आपने अभी कोई Challenge नहीं भेजा है।") +
           '</div>';
-        row.querySelector("button").onclick = function () {
-          var modal = document.getElementById(MODAL_ID);
-          if (modal) modal.classList.remove("open");
-          if (typeof window.openChapters === "function") window.openChapters(ch.subject || "History");
-        };
-        box.appendChild(row);
-      });
+        }
+        return "";
+      }
+
+      function appendRows(items, role, parent) {
+        items.slice(0, 6).forEach(function (ch) {
+          var row = document.createElement("div");
+          row.className = "fb-idm-card";
+          var oppLabel = role === "to" ? (ch.fromName || "Friend") : (ch.toName || ch.toId || "Friend");
+          var qMeta = ch.totalQuestions ? (" • " + ch.totalQuestions + " Qs") : "";
+          var chMeta = ch.chapter ? (" → " + ch.chapter) : "";
+          var btnTxt = battleStatusBtnLabel(ch, role);
+          row.innerHTML =
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+              '<div style="min-width:0;">' +
+                '<strong style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⚔️ ' + esc(oppLabel) + '</strong>' +
+                '<div style="font-size:10.5px;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">' + esc((String(ch.subject || "History").replace(/^10_/, "").replace("SocialScience", "Social Science")) + chMeta + qMeta) + '</div>' +
+              '</div>' +
+              '<button type="button" class="fb-idm-btn" style="flex:0 0 auto;padding:7px 11px;font-size:11.5px;">' + btnTxt + '</button>' +
+            '</div>';
+          row.querySelector("button").onclick = function () {
+            if (typeof window.fbBattleOpen === "function") {
+              window.fbBattleOpen(ch._key);
+            } else {
+              var modal = document.getElementById(MODAL_ID);
+              if (modal) modal.classList.remove("open");
+              if (typeof window.openChapters === "function") window.openChapters(ch.subject || "History");
+            }
+          };
+          parent.appendChild(row);
+        });
+      }
+
+      box.innerHTML = "";
+      if (!incoming.length) {
+        var emptyIn = document.createElement("div");
+        emptyIn.innerHTML = renderList(incoming, "to");
+        box.appendChild(emptyIn.firstChild);
+      } else {
+        appendRows(incoming, "to", box);
+      }
+
+      var sentHdr = document.createElement("div");
+      sentHdr.style.cssText = "font-size:12px;font-weight:800;color:#93c5fd;margin-top:10px;";
+      sentHdr.textContent = "मेरे भेजे 1v1 Battles:";
+      box.appendChild(sentHdr);
+
+      if (!sent.length) {
+        var emptyOut = document.createElement("div");
+        emptyOut.innerHTML = renderList(sent, "from");
+        box.appendChild(emptyOut.firstChild);
+      } else {
+        appendRows(sent, "from", box);
+      }
     } catch (e) {
       box.innerHTML = '<div class="fb-idm-card" style="color:#fca5a5;">Challenge लोड नहीं हो पाए।</div>';
     }
@@ -752,7 +870,10 @@
           '</div>' +
           /* TAB 3: 1v1 QUIZ CHALLENGE */
           '<div class="fb-idm-pane" data-pane="challenge">' +
-            '<div style="font-size:12px;color:#cbd5e1;margin-bottom:6px;">दोस्त का ID डालकर Live Quiz Challenge भेजें:</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
+              '<span style="font-size:12px;color:#cbd5e1;">दोस्त का ID डालकर Live Battle भेजें:</span>' +
+              '<span id="fbChClassTag" style="font-size:10px;font-weight:900;color:#fef08a;background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.35);padding:2px 7px;border-radius:99px;">Class 12th Arts</span>' +
+            '</div>' +
             '<input id="fbChToId" class="fb-idm-input" placeholder="दोस्त का ID (FB-12A-XXXXXX)" />' +
             '<select id="fbChSub" class="fb-idm-input">' +
               '<option value="History">History</option>' +
@@ -762,7 +883,8 @@
               '<option value="English">English</option>' +
               '<option value="Home Science">Home Science</option>' +
             '</select>' +
-            '<button type="button" id="fbChSendBtn" class="fb-idm-btn" style="width:100%;">⚔️ Send Challenge</button>' +
+            '<select id="fbChChapter" class="fb-idm-input"></select>' +
+            '<button type="button" id="fbChSendBtn" class="fb-idm-btn" style="width:100%;">⚔️ Create &amp; Enter 1v1 Battle</button>' +
             '<div id="fbChMsg" class="fb-idm-msg"></div>' +
             '<div style="font-size:12px;font-weight:800;color:#fef08a;margin-top:10px;">मेरे लिए आए Challenges:</div>' +
             '<div id="fbChIncoming"></div>' +
@@ -848,10 +970,18 @@
         lookupStudentById(document.getElementById("fbVerifyInput").value, document.getElementById("fbVerifyResult"));
       };
 
+      var chSubEl = document.getElementById("fbChSub");
+      if (chSubEl) {
+        chSubEl.onchange = populateBattleChapters;
+        populateBattleSubjects();
+      }
+
       document.getElementById("fbChSendBtn").onclick = async function () {
         var cur = getStudentData();
         var toId = normId(document.getElementById("fbChToId").value);
         var sub = document.getElementById("fbChSub").value;
+        var chSel = document.getElementById("fbChChapter");
+        var chapter = chSel ? chSel.value : "";
         var msg = document.getElementById("fbChMsg");
         if (!toId || toId === cur.fbId) {
           msg.style.color = "#fca5a5";
@@ -859,21 +989,27 @@
           return;
         }
         msg.style.color = "#fde047";
-        msg.textContent = "Challenge भेजा जा रहा है...";
+        msg.textContent = "Chapter के सवाल लोड कर Battle Room बन रहा है...";
         try {
-          var chObj = { fromId: cur.fbId, fromName: cur.name, toId: toId, subject: sub, createdAt: Date.now() };
-          await fetch(DB_URL + "/id_challenges.json", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(chObj)
-          });
-          msg.style.color = "#86efac";
-          msg.textContent = "✅ Challenge भेज दिया गया! WhatsApp पर भी बता दें।";
-          var txt = "⚔️ " + cur.name + " ने आपको Focus Board पर " + sub + " Quiz Challenge दिया है!\nअपना ID Card → 1v1 में जाकर खेलें: " + APP_URL;
-          window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+          if (typeof window.fbBattleCreate === "function") {
+            var created = await window.fbBattleCreate({
+              toId: toId,
+              subject: sub,
+              chapter: chapter
+            });
+            msg.style.color = "#86efac";
+            msg.textContent = "✅ Battle Ready (" + created.totalQuestions + " Qs)! अब Battleground खुल रहा है...";
+            var txt = "⚔️ " + cur.name + " ने आपको Focus Board पर 1v1 Live Battle दिया है!\n" + sub + (chapter ? (" → " + chapter) : "") + " (" + created.totalQuestions + " सवाल)\nID Card → 1v1 में Accept करें: " + APP_URL;
+            try { window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank"); } catch (we) {}
+            setTimeout(function () {
+              if (typeof window.fbBattleOpen === "function") window.fbBattleOpen(created.battleId);
+            }, 350);
+          } else {
+            throw new Error("Battleground मॉड्यूल लोड नहीं हुआ।");
+          }
         } catch (e) {
           msg.style.color = "#fca5a5";
-          msg.textContent = "Challenge नहीं भेजा जा सका।";
+          msg.textContent = (e && e.message) ? e.message : "Challenge नहीं भेजा जा सका।";
         }
       };
 
