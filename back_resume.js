@@ -1,10 +1,10 @@
-/* Focus Board — Smart Back Button & Quiz Auto-Resume (back_resume.js v3)
- * - Uses REAL user-gesture (click/touchstart) history entries so Android Chrome
- *   NEVER skips them via History Manipulation Intervention
- * - Keeps 1-step back working reliably even after 3, 5, or 20 consecutive Back presses
- * - Closes open popups/modals first, confirms before leaving an active quiz
+/* Focus Board — Smart Back Button, True Screen History Stack & Quiz Auto-Resume (back_resume.js v6)
+ * - Records REAL previous screen/overlay onto navStack before EVERY navigation button click
+ * - Accidental tap on Downloads, Study, XP Rank, Power Hub, Reels, Profile, Home, etc.
+ *   NEVER wipes your active Quiz or current screen: 1 Back press restores the EXACT screen you were on!
+ * - Closes open popups/modals/choosers first without losing your underlying screen
  * - Double-back on Home screen shows toast before exiting
- * - Shows a Resume banner if an unfinished quiz was interrupted (Home/Overview/reload)
+ * - Shows a Resume banner if an unfinished quiz was interrupted (reload/close)
  */
 (function () {
   "use strict";
@@ -14,6 +14,32 @@
   var guardReady = false;
   var depth = 0;
   var MAX_DEPTH = 3;
+  var MAX_STACK = 20;
+  var navStack = [];
+  var isRestoring = false;
+
+  var ALL_MAIN_SCREENS = [
+    "homeScreen",
+    "chapterScreen",
+    "quizScreen",
+    "notesScreen",
+    "resultSummaryScreen",
+    "studyScreen",
+    "xpLeaderboardScreen",
+    "doubtScreen",
+    "performanceScreen",
+    "notifScreen",
+    "adminScreen",
+    "downloadsScreen",
+    "aiGuruScreen"
+  ];
+
+  var SCREEN_TO_TAB = {
+    homeScreen: "home",
+    studyScreen: "study",
+    downloadsScreen: "downloads",
+    xpLeaderboardScreen: "xp"
+  };
 
   function isVisible(id) {
     var el = document.getElementById(id);
@@ -21,6 +47,163 @@
     if (el.classList.contains("hidden")) return false;
     var st = window.getComputedStyle(el);
     return st.display !== "none" && st.visibility !== "hidden";
+  }
+
+  function isOpenOverlay(id, requireOpenClass) {
+    var el = document.getElementById(id);
+    if (!el) return false;
+    if (requireOpenClass) return el.classList.contains("open");
+    if (el.classList.contains("hidden")) return false;
+    var st = window.getComputedStyle(el);
+    return st.display !== "none" && st.visibility !== "hidden";
+  }
+
+  /* Detect whichever screen/overlay the user is CURRENTLY looking at */
+  function getActiveStateId() {
+    if (isOpenOverlay("fbReelsOverlay", false)) return "fbReelsOverlay";
+    if (isOpenOverlay("fbPowerOverlay", false)) return "fbPowerOverlay";
+    if (isOpenOverlay("fbBattleScreen", true)) return "fbBattleScreen";
+    if (isOpenOverlay("fbProfileScreen", true)) return "fbProfileScreen";
+    if (isVisible("aiGuruScreen")) return "aiGuruScreen";
+    if (isVisible("quizScreen")) return "quizScreen";
+    if (isVisible("notesScreen")) return "notesScreen";
+    if (isVisible("resultSummaryScreen")) return "resultSummaryScreen";
+    if (isVisible("chapterScreen")) return "chapterScreen";
+    if (isVisible("downloadsScreen")) return "downloadsScreen";
+    if (isVisible("studyScreen")) return "studyScreen";
+    if (isVisible("xpLeaderboardScreen")) return "xpLeaderboardScreen";
+    if (isVisible("doubtScreen")) return "doubtScreen";
+    if (isVisible("performanceScreen")) return "performanceScreen";
+    if (isVisible("notifScreen")) return "notifScreen";
+    if (isVisible("adminScreen")) return "adminScreen";
+    return "homeScreen";
+  }
+
+  function pushNavHistory(fromId) {
+    if (!fromId || isRestoring) return;
+    if (fromId === "quizScreen") {
+      try { if (window.fbSaveActiveQuiz) window.fbSaveActiveQuiz(); } catch (e) {}
+    }
+    var last = navStack.length ? navStack[navStack.length - 1] : null;
+    if (last === fromId) return;
+    navStack.push(fromId);
+    if (navStack.length > MAX_STACK) {
+      navStack.shift();
+    }
+  }
+
+  function syncBottomNavHighlight(screenId) {
+    var tabKey = SCREEN_TO_TAB[screenId] || "";
+    var btns = document.querySelectorAll(".bottom-nav .nav-item, .bottom-nav button, [data-tab]");
+    if (!btns || !btns.length) return;
+    btns.forEach(function (b) {
+      var dt = (b.getAttribute("data-tab") || "").toLowerCase();
+      var oc = (b.getAttribute("onclick") || "").toLowerCase();
+      var match = false;
+      if (tabKey) {
+        if (dt === tabKey) match = true;
+        else if (oc.indexOf("'" + tabKey + "'") !== -1 || oc.indexOf('"' + tabKey + '"') !== -1) match = true;
+        else if (tabKey === "xp" && (oc.indexOf("xpleaderboard") !== -1 || oc.indexOf("xp") !== -1)) match = true;
+        else if (tabKey === "downloads" && oc.indexOf("download") !== -1) match = true;
+        else if (tabKey === "home" && oc.indexOf("gohome") !== -1) match = true;
+      }
+      if (match) b.classList.add("active");
+      else if (dt || oc.indexOf("switchbottomtab") !== -1 || oc.indexOf("gohome") !== -1 || oc.indexOf("download") !== -1 || oc.indexOf("xpleaderboard") !== -1) {
+        b.classList.remove("active");
+      }
+    });
+  }
+
+  function closeAllOverlaysSilent() {
+    var reelsOv = document.getElementById("fbReelsOverlay");
+    if (reelsOv) {
+      reelsOv.classList.add("hidden");
+      document.body.classList.remove("fb-reels-open");
+    }
+    var powerOv = document.getElementById("fbPowerOverlay");
+    if (powerOv) powerOv.classList.add("hidden");
+    var battleSc = document.getElementById("fbBattleScreen");
+    if (battleSc) battleSc.classList.remove("open");
+    var profScr = document.getElementById("fbProfileScreen");
+    if (profScr) profScr.classList.remove("open");
+    var aiSc = document.getElementById("aiGuruScreen");
+    if (aiSc) {
+      stopAllSpeech();
+      aiSc.classList.add("hidden");
+      document.body.classList.remove("ai-full-open");
+    }
+    var floatBtn = document.getElementById("aiGuruFloat");
+    if (floatBtn) floatBtn.classList.remove("hidden-on-ai");
+  }
+
+  /* Restore a saved screen/overlay WITHOUT wiping its live DOM state */
+  function restoreState(targetId) {
+    if (!targetId) return false;
+    isRestoring = true;
+    try {
+      /* Overlay restore */
+      if (targetId === "fbReelsOverlay") {
+        var rEl = document.getElementById("fbReelsOverlay");
+        if (rEl) {
+          rEl.classList.remove("hidden");
+          document.body.classList.add("fb-reels-open");
+          return true;
+        }
+        return false;
+      }
+      if (targetId === "fbPowerOverlay") {
+        var pEl = document.getElementById("fbPowerOverlay");
+        if (pEl) {
+          pEl.classList.remove("hidden");
+          return true;
+        }
+        return false;
+      }
+      if (targetId === "fbBattleScreen") {
+        var bEl = document.getElementById("fbBattleScreen");
+        if (bEl) {
+          bEl.classList.add("open");
+          return true;
+        }
+        return false;
+      }
+      if (targetId === "fbProfileScreen") {
+        var prEl = document.getElementById("fbProfileScreen");
+        if (prEl) {
+          prEl.classList.add("open");
+          return true;
+        }
+        return false;
+      }
+
+      /* Regular screen restore (preserves exact quiz question, scroll, inputs, etc.) */
+      var targetEl = document.getElementById(targetId);
+      if (!targetEl) return false;
+      closeAllOverlaysSilent();
+      ALL_MAIN_SCREENS.forEach(function (sid) {
+        var s = document.getElementById(sid);
+        if (!s) return;
+        if (sid === targetId) {
+          s.classList.remove("hidden");
+          if (s.style && s.style.display === "none") s.style.display = "";
+        } else {
+          s.classList.add("hidden");
+        }
+      });
+      if (targetId === "aiGuruScreen") {
+        document.body.classList.add("ai-full-open");
+        var fb = document.getElementById("aiGuruFloat");
+        if (fb) fb.classList.add("hidden-on-ai");
+      }
+      syncBottomNavHighlight(targetId);
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      setTimeout(function () {
+        isRestoring = false;
+      }, 60);
+    }
   }
 
   function showToast(msg) {
@@ -105,6 +288,7 @@
     document.addEventListener("click", bump, { passive: true, capture: true });
   }
 
+  /* Wrap ALL navigation functions so every accidental button tap saves the previous screen */
   function wrapNavFunctions() {
     var names = [
       "openChapters",
@@ -120,14 +304,26 @@
       "fbOpenReelsQuiz",
       "fbOpenPowerHub",
       "openXpLeaderboard",
-      "openDownloads"
+      "openDownloads",
+      "goHome"
     ];
     names.forEach(function (fnName) {
       var orig = window[fnName];
       if (typeof orig === "function" && !orig._fbHistWrapped) {
         var wrapped = function () {
+          var prevId = getActiveStateId();
+          var shouldTrack = (fnName !== "openSideMenu");
           pushTrustedGuard();
-          return orig.apply(this, arguments);
+          var ret = orig.apply(this, arguments);
+          if (shouldTrack && !isRestoring) {
+            setTimeout(function () {
+              var nextId = getActiveStateId();
+              if (nextId && nextId !== prevId) {
+                pushNavHistory(prevId);
+              }
+            }, 35);
+          }
+          return ret;
         };
         wrapped._fbHistWrapped = true;
         window[fnName] = wrapped;
@@ -140,7 +336,6 @@
     guardReady = true;
     try {
       window.history.replaceState({ fbRoot: true, d: 0 }, "");
-      /* Seed initial buffer entries */
       window.history.pushState({ fbGuard: true, d: 1 }, "");
       window.history.pushState({ fbGuard: true, d: 2 }, "");
       depth = 2;
@@ -150,11 +345,12 @@
     wrapNavFunctions();
     setTimeout(wrapNavFunctions, 400);
     setTimeout(wrapNavFunctions, 1200);
+    setTimeout(wrapNavFunctions, 2500);
 
     window.addEventListener("popstate", function (ev) {
       if (depth > 0) depth--;
 
-      /* 1. Close modals / overlays first */
+      /* 1. Close temporary popups / modals / drawers FIRST (keeps current screen intact!) */
       var exitModal = document.getElementById("fbQuizExitModal");
       if (exitModal) {
         exitModal.remove();
@@ -165,13 +361,6 @@
       var avBd = document.getElementById("fbAvatarBackdrop");
       if (avBd && avBd.classList.contains("open")) {
         avBd.classList.remove("open");
-        pushTrustedGuard();
-        return;
-      }
-
-      var profScr = document.getElementById("fbProfileScreen");
-      if (profScr && profScr.classList.contains("open")) {
-        profScr.classList.remove("open");
         pushTrustedGuard();
         return;
       }
@@ -200,7 +389,6 @@
         return;
       }
 
-      /* 1b. Logout confirmation modals */
       var stuLogOv = document.getElementById("fbStudentLogoutConfirm");
       if (stuLogOv && stuLogOv.parentNode) {
         stuLogOv.parentNode.removeChild(stuLogOv);
@@ -214,7 +402,7 @@
         return;
       }
 
-      /* 1c. Power Button 2-option chooser popup */
+      /* Power Button 2-option chooser popup — closes cleanly without disturbing underlying screen */
       var pwChooser = document.getElementById("fbPowerChooser");
       if (pwChooser && !pwChooser.classList.contains("hidden")) {
         var pwBd = document.getElementById("fbPowerChooserBackdrop");
@@ -224,41 +412,6 @@
         return;
       }
 
-      /* 1d. Reels Quiz full-screen feed */
-      var reelsOv = document.getElementById("fbReelsOverlay");
-      if (reelsOv && !reelsOv.classList.contains("hidden") && window.getComputedStyle(reelsOv).display !== "none") {
-        window.fbReturnToReelsAfterAi = false;
-        reelsOv.classList.add("hidden");
-        document.body.classList.remove("fb-reels-open");
-        var rClose = document.getElementById("fbReelsClose");
-        if (rClose && typeof rClose.click === "function") {
-          try { rClose.click(); } catch (e) {}
-        }
-        pushTrustedGuard();
-        return;
-      }
-
-      /* 1e. Focus Power Hub overlay */
-      var powerOv = document.getElementById("fbPowerOverlay");
-      if (powerOv && !powerOv.classList.contains("hidden") && window.getComputedStyle(powerOv).display !== "none") {
-        var phClose = document.getElementById("fbPhClose");
-        if (phClose) phClose.click();
-        else powerOv.classList.add("hidden");
-        pushTrustedGuard();
-        return;
-      }
-
-      /* 1f. 1v1 Battleground full-screen arena */
-      var battleSc = document.getElementById("fbBattleScreen");
-      if (battleSc && battleSc.classList.contains("open")) {
-        var bExit = document.getElementById("fbbDoneExitBtn") || document.getElementById("fbbExitBtn") || document.getElementById("fbbErrExit");
-        if (bExit) bExit.click();
-        else battleSc.classList.remove("open");
-        pushTrustedGuard();
-        return;
-      }
-
-      /* 1g. Refer / Coins / App Lock modals */
       var refOv = document.getElementById("fbReferModal");
       if (refOv && !refOv.classList.contains("hidden") && window.getComputedStyle(refOv).display !== "none") {
         refOv.classList.add("hidden");
@@ -279,10 +432,65 @@
         return;
       }
 
-      /* 2. Quiz Screen: save progress & confirm before leaving */
+      /* 2. Full-screen overlays (Profile / Reels / Power Hub / 1v1 Battleground) */
+      var profScr = document.getElementById("fbProfileScreen");
+      if (profScr && profScr.classList.contains("open")) {
+        profScr.classList.remove("open");
+        var prevProf = navStack.pop();
+        if (prevProf && prevProf !== "fbProfileScreen") restoreState(prevProf);
+        pushTrustedGuard();
+        return;
+      }
+
+      var reelsOv = document.getElementById("fbReelsOverlay");
+      if (reelsOv && !reelsOv.classList.contains("hidden") && window.getComputedStyle(reelsOv).display !== "none") {
+        window.fbReturnToReelsAfterAi = false;
+        reelsOv.classList.add("hidden");
+        document.body.classList.remove("fb-reels-open");
+        var rClose = document.getElementById("fbReelsClose");
+        if (rClose && typeof rClose.click === "function") {
+          try { rClose.click(); } catch (e) {}
+        }
+        var prevReels = navStack.pop();
+        if (prevReels && prevReels !== "fbReelsOverlay") restoreState(prevReels);
+        pushTrustedGuard();
+        return;
+      }
+
+      var powerOv = document.getElementById("fbPowerOverlay");
+      if (powerOv && !powerOv.classList.contains("hidden") && window.getComputedStyle(powerOv).display !== "none") {
+        var phClose = document.getElementById("fbPhClose");
+        if (phClose) phClose.click();
+        else powerOv.classList.add("hidden");
+        var prevPw = navStack.pop();
+        if (prevPw && prevPw !== "fbPowerOverlay") restoreState(prevPw);
+        pushTrustedGuard();
+        return;
+      }
+
+      var battleSc = document.getElementById("fbBattleScreen");
+      if (battleSc && battleSc.classList.contains("open")) {
+        var bExit = document.getElementById("fbbDoneExitBtn") || document.getElementById("fbbExitBtn") || document.getElementById("fbbErrExit");
+        if (bExit) bExit.click();
+        else battleSc.classList.remove("open");
+        var prevBat = navStack.pop();
+        if (prevBat && prevBat !== "fbBattleScreen") restoreState(prevBat);
+        pushTrustedGuard();
+        return;
+      }
+
+      /* 3. AI Guru screen: stop speech & return to the exact screen that opened it */
+      if (isVisible("aiGuruScreen")) {
+        fbCloseAiGuru();
+        pushTrustedGuard();
+        return;
+      }
+
+      /* 4. Quiz Screen: save progress & confirm before intentionally leaving */
       if (isVisible("quizScreen")) {
         try { if (window.fbSaveActiveQuiz) window.fbSaveActiveQuiz(); } catch (e) {}
         showQuizExitConfirm(function () {
+          navStack = navStack.filter(function (s) { return s !== "quizScreen"; });
           if (typeof window.backToChapters === "function") window.backToChapters();
           else if (typeof window.goHome === "function") window.goHome();
         });
@@ -290,17 +498,22 @@
         return;
       }
 
-      /* 3. Step back 1 screen cleanly */
+      /* 5. TRUE HISTORY STACK: return to the EXACT previous screen (e.g. Downloads -> Quiz!) */
+      var currentId = getActiveStateId();
+      while (navStack.length > 0) {
+        var prev = navStack.pop();
+        if (prev && prev !== currentId) {
+          if (restoreState(prev)) {
+            pushTrustedGuard();
+            return;
+          }
+        }
+      }
+
+      /* 6. Fallback if stack is empty on a sub-screen */
       if (isVisible("notesScreen") || isVisible("resultSummaryScreen")) {
         if (typeof window.backToChapters === "function") window.backToChapters();
         else if (typeof window.goHome === "function") window.goHome();
-        pushTrustedGuard();
-        return;
-      }
-
-      /* 2b. AI Guru screen: stop speech & return to the exact screen that opened it */
-      if (isVisible("aiGuruScreen")) {
-        fbCloseAiGuru();
         pushTrustedGuard();
         return;
       }
@@ -323,7 +536,7 @@
         }
       }
 
-      /* 4. On Home screen: double-back to exit */
+      /* 7. On Home screen with empty stack: double-back to exit */
       var now = Date.now();
       if (now - lastBackExitTs < 2000) {
         try {
@@ -437,8 +650,11 @@
     }
 
     if (prev && prev !== "homeScreen" && prev !== "aiGuruScreen" && document.getElementById(prev)) {
-      if (typeof window.hideAllScreens === "function") window.hideAllScreens();
-      document.getElementById(prev).classList.remove("hidden");
+      restoreState(prev);
+      return;
+    }
+    var stackPrev = navStack.pop();
+    if (stackPrev && stackPrev !== "aiGuruScreen" && restoreState(stackPrev)) {
       return;
     }
     if (typeof window.switchBottomTab === "function") {
