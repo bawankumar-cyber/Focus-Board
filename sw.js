@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v140";
+const CACHE_NAME = "focus-board-v143";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -12,12 +12,12 @@ const APP_SHELL = [
   "./result.js?v=15",
   "./nav_ai.js?v=21",
   "./offline_dl.js?v=6",
-  "./ai_bubble.js?v=27",
+  "./ai_bubble.js?v=29",
   "./admin_manage.js?v=2",
   "./admin_auth.js?v=4",
   "./theme_toggle.js?v=2",
   "./ai_tracker.js?v=1",
-  "./doubt_alerts.js?v=4",
+  "./doubt_alerts.js?v=5",
   "./push_onesignal.js?v=6",
   "./class_switcher.js?v=6",
   "./safe_login.js?v=9",
@@ -72,7 +72,7 @@ const APP_SHELL = [
   "./streak.js?v=6",
   "./header_fix.js?v=4",
   "./profile_page.js?v=4",
-  "./back_resume.js?v=8",
+  "./back_resume.js?v=9",
   "./battle_1v1.js?v=2",
   "./student_card.js?v=10",
   "./refer_coins.js?v=5",
@@ -80,7 +80,7 @@ const APP_SHELL = [
   "./reels_quiz.js?v=2",
   "./study_pro.js?v=3",
   "./ui_polish.js?v=1",
-  "./doubt_forum_ui.js?v=1"
+  "./doubt_forum_ui.js?v=2"
 ];
 
 function fetchWithTimeout(req, ms) {
@@ -131,7 +131,6 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   if (!req.url.startsWith("http")) return;
 
-  // 1) Navigation (index.html): fast 2.5s timeout -> instant cached shell on slow net
   if (req.mode === "navigate") {
     event.respondWith(
       fetchWithTimeout(req, 2500)
@@ -156,12 +155,10 @@ self.addEventListener("fetch", (event) => {
 
   const isSameOrigin = req.url.startsWith(self.location.origin);
 
-  // 2) Same-origin JS / CSS / Images / Manifest: CACHE-FIRST (instant 0ms, zero old-UI flash!)
   if (isSameOrigin) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) {
-          // Silently keep cache fresh in background
           fetch(req)
             .then((res) => {
               if (res && res.ok) {
@@ -186,7 +183,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3) External requests (Firebase, OneSignal, etc.): normal network
   event.respondWith(fetch(req));
 });
 
