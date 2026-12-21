@@ -338,6 +338,50 @@
       ".fb-fc-front { background: linear-gradient(145deg, #1e293b, #0f172a); border: 1.5px solid rgba(56,189,248,0.45); }",
       ".fb-fc-back { background: linear-gradient(145deg, #064e3b, #0f172a); border: 1.5px solid rgba(34,197,94,0.65); transform: rotateY(180deg); }",
 
+      "#fbPowerChooserBackdrop { position: fixed; inset: 0; z-index: 97000; background: rgba(4, 8, 18, 0.62); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); opacity: 0; transition: opacity 0.2s ease; }",
+      "#fbPowerChooserBackdrop.open { opacity: 1; }",
+      "#fbPowerChooserBackdrop.hidden { display: none !important; }",
+      "#fbPowerChooser {",
+      "  position: fixed; left: 50%; bottom: 102px; transform: translateX(-50%) translateY(14px) scale(0.94);",
+      "  width: min(312px, calc(100vw - 28px)); z-index: 97001;",
+      "  background: rgba(15, 23, 42, 0.96); border: 1px solid rgba(148, 163, 184, 0.28);",
+      "  border-radius: 22px; padding: 12px; display: flex; flex-direction: column; gap: 10px;",
+      "  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(251, 191, 36, 0.14);",
+      "  opacity: 0; transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;",
+      "}",
+      "#fbPowerChooser.open { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); }",
+      "#fbPowerChooser.hidden { display: none !important; }",
+      "#fbPowerChooser::after {",
+      "  content: ''; position: absolute; left: 50%; bottom: -8px; width: 14px; height: 14px;",
+      "  background: rgba(15, 23, 42, 0.96); border-right: 1px solid rgba(148, 163, 184, 0.28);",
+      "  border-bottom: 1px solid rgba(148, 163, 184, 0.28); transform: translateX(-50%) rotate(45deg);",
+      "}",
+      ".fb-pw-ch-card {",
+      "  width: 100%; display: flex; align-items: center; gap: 12px; text-align: left;",
+      "  padding: 13px 14px; border-radius: 16px; cursor: pointer;",
+      "  transition: transform 0.14s, filter 0.14s;",
+      "}",
+      ".fb-pw-ch-card:active { transform: scale(0.97); }",
+      ".fb-pw-ch-card.hub {",
+      "  background: linear-gradient(135deg, rgba(245,158,11,0.16), rgba(30,41,59,0.92));",
+      "  border: 1.5px solid rgba(251,191,36,0.58);",
+      "}",
+      ".fb-pw-ch-card.reels {",
+      "  background: linear-gradient(135deg, rgba(168,85,247,0.22), rgba(30,41,59,0.92));",
+      "  border: 1.5px solid rgba(192,132,252,0.68);",
+      "}",
+      ".fb-pw-ch-ico {",
+      "  width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;",
+      "  display: flex; align-items: center; justify-content: center; font-size: 20px;",
+      "}",
+      ".fb-pw-ch-card.hub .fb-pw-ch-ico { background: rgba(245,158,11,0.2); border: 1.5px solid rgba(251,191,36,0.75); }",
+      ".fb-pw-ch-card.reels .fb-pw-ch-ico { background: rgba(168,85,247,0.24); border: 1.5px solid rgba(216,180,254,0.8); }",
+      ".fb-pw-ch-info { flex: 1; min-width: 0; }",
+      ".fb-pw-ch-title { font-size: 15px; font-weight: 800; color: #f8fafc; display: flex; align-items: center; gap: 7px; }",
+      ".fb-pw-ch-sub { font-size: 11.5px; font-weight: 600; color: #94a3b8; margin-top: 2px; }",
+      ".fb-pw-ch-new { font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 99px; background: #ef4444; color: #fff; letter-spacing: 0.4px; }",
+      ".fb-pw-ch-arr { font-size: 18px; font-weight: 800; color: #fbbf24; flex-shrink: 0; }",
+      ".fb-pw-ch-card.reels .fb-pw-ch-arr { color: #d8b4fe; }",
       "#fbPowerToast { position: fixed; left: 50%; bottom: 86px; transform: translateX(-50%); z-index: 999999; background: #0f172a; color: #fef3c7; border: 1px solid rgba(251,191,36,0.75); padding: 9px 14px; border-radius: 12px; font-size: 12.5px; font-weight: 800; box-shadow: 0 8px 24px rgba(0,0,0,0.5); text-align: center; max-width: 90vw; }"
     ].join("\n");
     document.head.appendChild(st);
@@ -397,7 +441,7 @@
     var hideNav = isOffline || (nav.style.display === "none" || nav.classList.contains("hidden") || rect.height === 0);
     var sp = document.getElementById("fbPowerSpacer");
     if (sp) sp.style.display = isOffline ? "none" : "block";
-    if (isOffline) { var ov = document.getElementById("fbPowerOverlay"); if (ov) ov.classList.add("hidden"); }
+    if (isOffline) { var ov = document.getElementById("fbPowerOverlay"); if (ov) ov.classList.add("hidden"); closePowerChooser(); }
     if (orb) {
       /* 60px orb: 24px (40%) inside nav, 36px (60%) above nav */
       orb.style.bottom = (navH - 24) + "px";
@@ -454,7 +498,7 @@
         '<span class="fb-pw-txt">Power</span>' +
         '<span id="fbPowerDot" class="fb-pw-dot hidden"></span>';
       btn.addEventListener("click", function () {
-        openPowerHub();
+        togglePowerChooser();
       });
       document.body.appendChild(btn);
     }
@@ -838,6 +882,75 @@
     }
     return ov;
   }
+
+  function closePowerChooser() {
+    var bd = document.getElementById("fbPowerChooserBackdrop");
+    var ch = document.getElementById("fbPowerChooser");
+    if (bd) { bd.classList.remove("open"); setTimeout(function () { if (!bd.classList.contains("open")) bd.classList.add("hidden"); }, 180); }
+    if (ch) { ch.classList.remove("open"); setTimeout(function () { if (!ch.classList.contains("open")) ch.classList.add("hidden"); }, 180); }
+  }
+
+  function ensurePowerChooser() {
+    if (document.getElementById("fbPowerChooser")) return;
+    var bd = document.createElement("div");
+    bd.id = "fbPowerChooserBackdrop";
+    bd.className = "hidden";
+    bd.addEventListener("click", closePowerChooser);
+    document.body.appendChild(bd);
+
+    var ch = document.createElement("div");
+    ch.id = "fbPowerChooser";
+    ch.className = "hidden";
+    ch.innerHTML =
+      '<button type="button" class="fb-pw-ch-card hub" id="fbPwChooseHub">' +
+        '<span class="fb-pw-ch-ico">⚡</span>' +
+        '<span class="fb-pw-ch-info">' +
+          '<span class="fb-pw-ch-title">Focus Power Hub</span>' +
+          '<span class="fb-pw-ch-sub">Revision • Battle • Tools</span>' +
+        '</span>' +
+        '<span class="fb-pw-ch-arr">→</span>' +
+      '</button>' +
+      '<button type="button" class="fb-pw-ch-card reels" id="fbPwChooseReels">' +
+        '<span class="fb-pw-ch-ico">🎬</span>' +
+        '<span class="fb-pw-ch-info">' +
+          '<span class="fb-pw-ch-title">Reels Quiz <span class="fb-pw-ch-new">NEW</span></span>' +
+          '<span class="fb-pw-ch-sub">Swipe 1-Sawal Feed</span>' +
+        '</span>' +
+        '<span class="fb-pw-ch-arr">→</span>' +
+      '</button>';
+    document.body.appendChild(ch);
+
+    document.getElementById("fbPwChooseHub").addEventListener("click", function () {
+      closePowerChooser();
+      openPowerHub();
+    });
+    document.getElementById("fbPwChooseReels").addEventListener("click", function () {
+      closePowerChooser();
+      if (typeof window.fbOpenReelsQuiz === "function") {
+        window.fbOpenReelsQuiz();
+      } else {
+        showPowerToast("Reels Quiz लोड हो रहा है, कृपया एक बार रिफ़्रेश करें!");
+      }
+    });
+  }
+
+  function togglePowerChooser() {
+    ensurePowerChooser();
+    var bd = document.getElementById("fbPowerChooserBackdrop");
+    var ch = document.getElementById("fbPowerChooser");
+    if (!bd || !ch) return;
+    if (ch.classList.contains("open")) {
+      closePowerChooser();
+      return;
+    }
+    bd.classList.remove("hidden");
+    ch.classList.remove("hidden");
+    requestAnimationFrame(function () {
+      bd.classList.add("open");
+      ch.classList.add("open");
+    });
+  }
+  window.fbClosePowerChooser = closePowerChooser;
 
   function openPowerHub() {
     var ov = ensureModal();
