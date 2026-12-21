@@ -214,6 +214,13 @@
         "</div>" +
         '<button class="primary-btn" onclick="changeAppLockPass()">🔄 Password Change Karein</button>' +
         '<button class="danger-btn" onclick="removeAppLock()" style="margin-top:8px;width:100%;">🔓 App Lock Hatayein (Off)</button>' +
+        '<button type="button" onclick="openForgotAppLockBox(\'settings\')" style="margin-top:8px;width:100%;background:transparent;border:none;color:#38bdf8;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;">🔑 App Lock भूल गए? (User ID से रीसेट करें)</button>' +
+        '<div id="forgotAppLockBox_settings" style="display:none;margin-top:10px;padding:10px;border-radius:12px;background:rgba(15,23,42,0.8);border:1px solid rgba(56,189,248,0.4);">' +
+        '<p style="font-size:11.5px;color:#cbd5e1;margin:0 0 8px;">सुरक्षा के लिए अपना <strong>Login Name / FB User ID</strong> डालें:</p>' +
+        '<input type="text" id="forgotAppLockUid_settings" placeholder="अपना User ID / Login Name डालें" style="margin-bottom:8px;" />' +
+        '<button type="button" class="primary-btn" onclick="verifyForgotAppLock(\'settings\')">✓ Verify &amp; App Lock हटाएँ</button>' +
+        '<p id="forgotAppLockMsg_settings" class="fb-login-msg"></p>' +
+        '</div>' +
         '<button class="secondary-btn" onclick="closeAppLockModal()" style="margin-top:8px;width:100%;">Cancel</button>' +
         '<p id="appLockMsg" class="fb-login-msg"></p>';
     }
@@ -308,6 +315,13 @@
         "</div>" +
         '<button class="primary-btn" onclick="unlockFocusApp()">🔓 Unlock App</button>' +
         '<p id="unlockMsg" class="fb-login-msg"></p>' +
+        '<button type="button" onclick="openForgotAppLockBox(\'unlock\')" style="margin-top:8px;width:100%;background:transparent;border:none;color:#38bdf8;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:underline;">🔑 App Lock भूल गए? (User ID से रीसेट करें)</button>' +
+        '<div id="forgotAppLockBox_unlock" style="display:none;margin-top:10px;padding:10px;border-radius:12px;background:rgba(15,23,42,0.85);border:1px solid rgba(56,189,248,0.4);">' +
+        '<p style="font-size:11.5px;color:#cbd5e1;margin:0 0 8px;">सिर्फ़ सही अकाउंट मालिक ही लॉक हटा सकता है — अपना <strong>Login Name / FB User ID</strong> डालें:</p>' +
+        '<input type="text" id="forgotAppLockUid_unlock" placeholder="अपना User ID / Login Name डालें" style="margin-bottom:8px;" onkeydown="if(event.key===\'Enter\') verifyForgotAppLock(\'unlock\')" />' +
+        '<button type="button" class="primary-btn" onclick="verifyForgotAppLock(\'unlock\')">✓ Verify &amp; App Lock हटाएँ</button>' +
+        '<p id="forgotAppLockMsg_unlock" class="fb-login-msg"></p>' +
+        '</div>' +
         "</div>";
       document.body.appendChild(modal);
     }
@@ -330,6 +344,69 @@
         msg.textContent = "❌ Galat Password! Dobara koshish karein.";
       }
     }
+  };
+
+  window.openForgotAppLockBox = function (mode) {
+    var box = document.getElementById("forgotAppLockBox_" + mode);
+    if (!box) return;
+    box.style.display = (box.style.display === "none" || !box.style.display) ? "block" : "none";
+    var inp = document.getElementById("forgotAppLockUid_" + mode);
+    if (inp && box.style.display === "block") setTimeout(function () { inp.focus(); }, 60);
+  };
+
+  window.verifyForgotAppLock = function (mode) {
+    var inp = document.getElementById("forgotAppLockUid_" + mode);
+    var msg = document.getElementById("forgotAppLockMsg_" + mode);
+    var raw = inp ? String(inp.value || "").trim() : "";
+    if (!raw) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "कृपया पहले अपना User ID या Login Name डालें!";
+      }
+      return;
+    }
+
+    var norm = function (s) { return String(s || "").trim().toLowerCase().replace(/\s+/g, ""); };
+    var entered = norm(raw);
+    var enteredKey = "u_" + raw.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_\-\u0900-\u097f]/g, "");
+
+    var candidates = [];
+    try {
+      ["focusBoardLoginName", "focusBoardUserKey", "focusBoardStudentId", "fb_account_fbid_v1"].forEach(function (k) {
+        var v = localStorage.getItem(k) || "";
+        if (v) candidates.push(norm(v));
+      });
+    } catch (e) {}
+
+    if (!candidates.length) {
+      if (msg) {
+        msg.style.color = "#fbbf24";
+        msg.textContent = "कोई लॉगिन अकाउंट नहीं मिला। पहले अपने अकाउंट से लॉगिन करें।";
+      }
+      return;
+    }
+
+    var matched = candidates.some(function (c) {
+      return c === entered || c === norm(enteredKey) || (c.indexOf("u_") === 0 && c.slice(2) === entered);
+    });
+
+    if (!matched) {
+      if (msg) {
+        msg.style.color = "#f87171";
+        msg.textContent = "❌ ग़लत User ID! सिर्फ़ सही अकाउंट का मालिक ही App Lock हटा सकता है।";
+      }
+      return;
+    }
+
+    try {
+      localStorage.removeItem("focusBoardAppLock");
+      sessionStorage.setItem("focusBoardUnlocked", "1");
+    } catch (e) {}
+
+    var um = document.getElementById("appUnlockModal");
+    if (um) um.classList.add("hidden");
+    closeAppLockModal();
+    alert("✅ User ID वेरीफ़ाई हो गई! पुराना App Lock हटा दिया गया है। अब चाहें तो नया लॉक लगा सकते हैं।");
   };
 
   /* ---------- LOGIN MODAL ---------- */
