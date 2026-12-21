@@ -1,4 +1,4 @@
-/* Focus Board — Universal Daily Study Streak (streak.js v4)
+/* Focus Board — Universal Daily Study Streak (streak.js v6)
  * Connected to ALL quiz modes:
  *   1) Normal Chapter Quiz (#quizScreen)
  *   2) Reels Quiz (#fbReelsOverlay)
@@ -43,7 +43,65 @@
     return { quiz: 0, reels: 0, battle: 0, power: 0 };
   }
 
-  function loadState() {
+  function rawGet(k) {
+    try {
+      if (typeof window.fbRawGetItem === "function") return window.fbRawGetItem(k);
+      return Storage.prototype.getItem.call(window.localStorage, k);
+    } catch (e) {
+      try { return window.localStorage.getItem(k); } catch (e2) { return null; }
+    }
+  }
+
+  function rawSet(k, v) {
+    try {
+      if (typeof window.fbRawSetItem === "function") {
+        window.fbRawSetItem(k, v);
+        return;
+      }
+      Storage.prototype.setItem.call(window.localStorage, k, v);
+    } catch (e) {
+      try { window.localStorage.setItem(k, v); } catch (e2) {}
+    }
+  }
+
+  function getClassKeySafe() {
+    try {
+      var profRaw = rawGet("studentProfile");
+      if (profRaw) {
+        var prof = JSON.parse(profRaw);
+        var clsStr = String((prof && (prof.cls || prof.studentClass || prof["class"])) || "").toLowerCase();
+        if (clsStr.indexOf("10") !== -1) return "10";
+        if (clsStr.indexOf("12") !== -1) return "12";
+      }
+    } catch (e) {}
+    try {
+      var sel = String(
+        rawGet("fb_selected_class") ||
+        rawGet("fbSelectedClass") ||
+        rawGet("selectedClass") || ""
+      ).toLowerCase();
+      if (sel.indexOf("10") !== -1) return "10";
+      if (sel.indexOf("12") !== -1) return "12";
+    } catch (e) {}
+    try {
+      if (typeof window.fbGetActiveClassKey === "function") return window.fbGetActiveClassKey();
+    } catch (e) {}
+    try {
+      var sub = document.querySelector(".subtitle");
+      if (sub && String(sub.textContent || "").indexOf("10") !== -1) return "10";
+    } catch (e) {}
+    return "12";
+  }
+
+  function getKeyForClass(clsKey) {
+    return clsKey === "10" ? (STORAGE_KEY + "__c10") : STORAGE_KEY;
+  }
+
+  var activeClassKey = getClassKeySafe();
+
+  function loadState(clsKey) {
+    var targetCls = clsKey || activeClassKey || getClassKeySafe();
+    var targetKey = getKeyForClass(targetCls);
     var def = {
       streak: 0,
       bestStreak: 0,
@@ -51,19 +109,36 @@
       todayDate: todayKey(),
       todayQuizSeconds: 0,
       todaySources: emptySources(),
-      history: {} // { "YYYY-MM-DD": true }
+      history: {}, // { "YYYY-MM-DD": true }
+      ownerCls: targetCls
     };
     try {
-      var raw = localStorage.getItem(STORAGE_KEY);
+      var raw = rawGet(targetKey);
       if (!raw) return def;
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
+        // Guard against legacy leak where Class 12 streak was copied verbatim into Class 10 bucket
+        if (targetCls === "10" && parsed.ownerCls !== "10") {
+          try {
+            var raw12 = rawGet(STORAGE_KEY);
+            if (raw12) {
+              var p12 = JSON.parse(raw12);
+              if (p12 && Number(p12.streak) > 0 &&
+                  Number(p12.streak) === Number(parsed.streak) &&
+                  String(p12.lastCompletedDate || "") === String(parsed.lastCompletedDate || "") &&
+                  Number(p12.todayQuizSeconds || 0) === Number(parsed.todayQuizSeconds || 0)) {
+                return def;
+              }
+            }
+          } catch (e2) {}
+        }
         def.streak = Number(parsed.streak) || 0;
         def.bestStreak = Number(parsed.bestStreak) || 0;
         def.lastCompletedDate = String(parsed.lastCompletedDate || "");
         def.todayDate = String(parsed.todayDate || todayKey());
         def.todayQuizSeconds = Number(parsed.todayQuizSeconds) || 0;
         def.history = (parsed.history && typeof parsed.history === "object") ? parsed.history : {};
+        def.ownerCls = targetCls;
         if (parsed.todaySources && typeof parsed.todaySources === "object") {
           def.todaySources = {
             quiz: Number(parsed.todaySources.quiz) || 0,
@@ -74,10 +149,10 @@
         }
       }
     } catch (e) {}
-    return normalizeState(def);
+    return normalizeState(def, targetCls);
   }
 
-  function normalizeState(st) {
+  function normalizeState(st, clsKey) {
     var today = todayKey();
     var yest = yesterdayKey();
     var changed = false;
@@ -100,17 +175,31 @@
       changed = true;
     }
 
-    if (changed) saveState(st);
+    if (changed) saveState(st, clsKey || activeClassKey);
     return st;
   }
 
-  function saveState(st) {
+  function saveState(st, clsKey) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+      var targetCls = clsKey || activeClassKey;
+      if (getClassKeySafe() !== targetCls) return;
+      st.ownerCls = targetCls;
+      rawSet(getKeyForClass(targetCls), JSON.stringify(st));
     } catch (e) {}
   }
 
-  var state = loadState();
+  var state = loadState(activeClassKey);
+
+  function syncStreakClass() {
+    var nowKey = getClassKeySafe();
+    if (nowKey !== activeClassKey) {
+      activeClassKey = nowKey;
+      state = loadState(activeClassKey);
+      updateUI();
+      return true;
+    }
+    return false;
+  }
 
   function isVisibleElement(el, requireOpenClass) {
     if (!el) return false;
@@ -152,7 +241,8 @@
 
   function recordQuizInteraction(source) {
     markInteraction();
-    state = normalizeState(state);
+    syncStreakClass();
+    state = normalizeState(state, activeClassKey);
     if (isDoneToday()) return;
     var src = (source && SOURCE_LABELS[source]) ? source : (getActiveQuizSource() || "quiz");
     if (!state.todaySources) state.todaySources = emptySources();
@@ -195,7 +285,8 @@
   }
 
   function tick() {
-    state = normalizeState(state);
+    if (syncStreakClass()) return;
+    state = normalizeState(state, activeClassKey);
     var activeSrc = getActiveQuizSource();
     if (activeSrc && !isDoneToday()) {
       state.todayQuizSeconds = Math.min(GOAL_SECONDS, state.todayQuizSeconds + 1);
@@ -400,6 +491,7 @@
   }
 
   function openStreakModal() {
+    syncStreakClass();
     state = normalizeState(state);
     ensureModal();
     showInfo = false;
@@ -421,6 +513,7 @@
   }
 
   function getStreakSnapshot() {
+    syncStreakClass();
     state = normalizeState(state);
     return {
       streak: state.streak,
@@ -439,12 +532,21 @@
       document.addEventListener(ev, markInteraction, { passive: true, capture: true });
     });
     if (!tickTimer) {
-      tickTimer = setInterval(tick, 1000);
+      tickTimer = setInterval(function () {
+        if (syncStreakClass()) return;
+        tick();
+      }, 1000);
     }
+    window.addEventListener("fb:classChanged", function () {
+      syncStreakClass();
+    });
     window.fbOpenStreakModal = openStreakModal;
     window.fbRecordStreakInteraction = recordQuizInteraction;
     window.fbGetStreakState = getStreakSnapshot;
-    window.addEventListener("beforeunload", function () { saveState(state); });
+    window.fbRefreshStreakClass = syncStreakClass;
+    window.addEventListener("beforeunload", function () {
+      if (!syncStreakClass()) saveState(state);
+    });
   }
 
   if (document.readyState === "loading") {
