@@ -585,13 +585,26 @@
     var oldDoubtBar = document.getElementById("fbDaDoubtBar");
     if (oldDoubtBar && oldDoubtBar.parentNode) oldDoubtBar.parentNode.removeChild(oldDoubtBar);
 
-    // Place Alert Sound chooser cleanly inside 3-line side menu (#sideDrawer)
+    // Place Alert Sound chooser cleanly inside .side-drawer-panel (NEVER on backdrop!)
     var drawer = document.getElementById("sideDrawer");
-    if (drawer && !document.getElementById("fbDaDrawerBar")) {
+    var panel = drawer ? drawer.querySelector(".side-drawer-panel") : null;
+    var existingDrawerBar = document.getElementById("fbDaDrawerBar");
+    if (existingDrawerBar && panel && existingDrawerBar.parentNode !== panel) {
+      panel.appendChild(existingDrawerBar);
+    }
+    if (panel && !document.getElementById("fbDaDrawerBar")) {
       var bar = createControlBar("fbDaDrawer");
-      bar.style.margin = "12px 0";
-      var wrap = drawer.querySelector(".drawer-content, .drawer-body, .pw-drawer-body") || drawer;
-      wrap.appendChild(bar);
+      bar.style.cssText =
+        "width:100%;box-sizing:border-box;margin:12px 0 6px 0;padding:10px 12px;" +
+        "border-radius:14px;display:flex;flex-direction:column;gap:8px;align-items:stretch;";
+      // Keep inner buttons compact & stacked nicely inside narrow drawer
+      var btns = bar.querySelectorAll("button, select");
+      for (var i = 0; i < btns.length; i++) {
+        btns[i].style.width = "100%";
+        btns[i].style.boxSizing = "border-box";
+        btns[i].style.justifyContent = "center";
+      }
+      panel.appendChild(bar);
     }
 
     var notifScreen = document.getElementById("notifScreen");
