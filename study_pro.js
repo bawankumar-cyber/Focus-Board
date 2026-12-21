@@ -1,4 +1,4 @@
-/* Focus Board — Study Sanctuary Pro (study_pro.js v1)
+/* Focus Board — Study Sanctuary Pro (study_pro.js v2 — Infinite-Loop Fixed)
  * Psychology-engineered luxury redesign for #studyScreen:
  * - Goal-Gradient Hero Banner with live SVG Streak Progress Ring
  * - Zeigarnik "जहाँ छोड़ा था वहीं से शुरू करें" Resume Card (last opened subject)
@@ -6,7 +6,7 @@
  * - Active-Recall Quick Strip (Reels Quiz + Focus Power Hub)
  * - Daily Micro-Motivation Quote Bar
  * - Full Dark & Light Mode support, auto-syncs for Class 10th & Class 12th.
- * - Zero changes to existing openChapters() / data / offline logic.
+ * - Zero MutationObserver loops: renders strictly ONCE per Study tab open.
  */
 (function () {
   "use strict";
@@ -15,18 +15,18 @@
   var SUBJECT_STATS_KEY = "fb_study_subject_hits_v1";
 
   var THEME_MAP = {
-    "History":           { color: "#f59e0b", bg: "linear-gradient(145deg, rgba(245,158,11,0.18), rgba(180,83,9,0.08))", border: "rgba(245,158,11,0.34)", tag: "VVI • 15 Ch", fallbackCh: 15, fallbackQ: "1,500+" },
-    "Geography":         { color: "#10b981", bg: "linear-gradient(145deg, rgba(16,185,129,0.18), rgba(4,120,87,0.08))", border: "rgba(16,185,129,0.34)", tag: "Maps • VVI", fallbackCh: 12, fallbackQ: "VVI" },
-    "Political Science": { color: "#6366f1", bg: "linear-gradient(145deg, rgba(99,102,241,0.20), rgba(67,56,202,0.08))", border: "rgba(99,102,241,0.36)", tag: "Polity • Notes", fallbackCh: 15, fallbackQ: "VVI" },
-    "Hindi":             { color: "#f43f5e", bg: "linear-gradient(145deg, rgba(244,63,94,0.18), rgba(190,18,60,0.08))", border: "rgba(244,63,94,0.34)", tag: "गद्य • पद्य", fallbackCh: 26, fallbackQ: "VVI" },
-    "English":           { color: "#0ea5e9", bg: "linear-gradient(145deg, rgba(14,165,233,0.18), rgba(3,105,161,0.08))", border: "rgba(14,165,233,0.34)", tag: "Rainbow • Story", fallbackCh: 21, fallbackQ: "VVI" },
-    "Home Science":      { color: "#a855f7", bg: "linear-gradient(145deg, rgba(168,85,247,0.18), rgba(107,33,168,0.08))", border: "rgba(168,85,247,0.34)", tag: "16 Ch • Notes", fallbackCh: 16, fallbackQ: "VVI" },
-    "10_Science":        { color: "#10b981", bg: "linear-gradient(145deg, rgba(16,185,129,0.18), rgba(4,120,87,0.08))", border: "rgba(16,185,129,0.34)", tag: "Phy • Chem • Bio", fallbackCh: 16, fallbackQ: "VVI" },
-    "10_SocialScience":  { color: "#f59e0b", bg: "linear-gradient(145deg, rgba(245,158,11,0.18), rgba(180,83,9,0.08))", border: "rgba(245,158,11,0.34)", tag: "SST • VVI", fallbackCh: 18, fallbackQ: "VVI" },
-    "10_Maths":          { color: "#6366f1", bg: "linear-gradient(145deg, rgba(99,102,241,0.20), rgba(67,56,202,0.08))", border: "rgba(99,102,241,0.36)", tag: "Formula • MCQ", fallbackCh: 15, fallbackQ: "VVI" },
-    "10_Hindi":          { color: "#f43f5e", bg: "linear-gradient(145deg, rgba(244,63,94,0.18), rgba(190,18,60,0.08))", border: "rgba(244,63,94,0.34)", tag: "गोधूलि • VVI", fallbackCh: 24, fallbackQ: "VVI" },
-    "10_English":        { color: "#0ea5e9", bg: "linear-gradient(145deg, rgba(14,165,233,0.18), rgba(3,105,161,0.08))", border: "rgba(14,165,233,0.34)", tag: "Panorama • VVI", fallbackCh: 15, fallbackQ: "VVI" },
-    "10_Sanskrit":       { color: "#a855f7", bg: "linear-gradient(145deg, rgba(168,85,247,0.18), rgba(107,33,168,0.08))", border: "rgba(168,85,247,0.34)", tag: "पीयूषम् • VVI", fallbackCh: 14, fallbackQ: "VVI" }
+    "History":           { color: "#f59e0b", bg: "linear-gradient(145deg, rgba(245,158,11,0.18), rgba(180,83,9,0.08))", border: "rgba(245,158,11,0.34)", fallbackCh: 15, fallbackQ: "1,500+" },
+    "Geography":         { color: "#10b981", bg: "linear-gradient(145deg, rgba(16,185,129,0.18), rgba(4,120,87,0.08))", border: "rgba(16,185,129,0.34)", fallbackCh: 12, fallbackQ: "VVI" },
+    "Political Science": { color: "#6366f1", bg: "linear-gradient(145deg, rgba(99,102,241,0.20), rgba(67,56,202,0.08))", border: "rgba(99,102,241,0.36)", fallbackCh: 15, fallbackQ: "VVI" },
+    "Hindi":             { color: "#f43f5e", bg: "linear-gradient(145deg, rgba(244,63,94,0.18), rgba(190,18,60,0.08))", border: "rgba(244,63,94,0.34)", fallbackCh: 26, fallbackQ: "VVI" },
+    "English":           { color: "#0ea5e9", bg: "linear-gradient(145deg, rgba(14,165,233,0.18), rgba(3,105,161,0.08))", border: "rgba(14,165,233,0.34)", fallbackCh: 21, fallbackQ: "VVI" },
+    "Home Science":      { color: "#a855f7", bg: "linear-gradient(145deg, rgba(168,85,247,0.18), rgba(107,33,168,0.08))", border: "rgba(168,85,247,0.34)", fallbackCh: 16, fallbackQ: "VVI" },
+    "10_Science":        { color: "#10b981", bg: "linear-gradient(145deg, rgba(16,185,129,0.18), rgba(4,120,87,0.08))", border: "rgba(16,185,129,0.34)", fallbackCh: 16, fallbackQ: "VVI" },
+    "10_SocialScience":  { color: "#f59e0b", bg: "linear-gradient(145deg, rgba(245,158,11,0.18), rgba(180,83,9,0.08))", border: "rgba(245,158,11,0.34)", fallbackCh: 18, fallbackQ: "VVI" },
+    "10_Maths":          { color: "#6366f1", bg: "linear-gradient(145deg, rgba(99,102,241,0.20), rgba(67,56,202,0.08))", border: "rgba(99,102,241,0.36)", fallbackCh: 15, fallbackQ: "VVI" },
+    "10_Hindi":          { color: "#f43f5e", bg: "linear-gradient(145deg, rgba(244,63,94,0.18), rgba(190,18,60,0.08))", border: "rgba(244,63,94,0.34)", fallbackCh: 24, fallbackQ: "VVI" },
+    "10_English":        { color: "#0ea5e9", bg: "linear-gradient(145deg, rgba(14,165,233,0.18), rgba(3,105,161,0.08))", border: "rgba(14,165,233,0.34)", fallbackCh: 15, fallbackQ: "VVI" },
+    "10_Sanskrit":       { color: "#a855f7", bg: "linear-gradient(145deg, rgba(168,85,247,0.18), rgba(107,33,168,0.08))", border: "rgba(168,85,247,0.34)", fallbackCh: 14, fallbackQ: "VVI" }
   };
 
   var QUOTES = [
@@ -55,6 +55,8 @@
   ];
 
   var isRendering = false;
+  var renderScheduled = false;
+  var lastHiddenState = true;
   var observer = null;
 
   function getActiveClass() {
@@ -95,23 +97,25 @@
       color: "#6366f1",
       bg: "linear-gradient(145deg, rgba(99,102,241,0.18), rgba(15,23,42,0.5))",
       border: "rgba(99,102,241,0.3)",
-      tag: "VVI • Notes",
       fallbackCh: 12,
       fallbackQ: "VVI"
     };
     var chCount = 0;
     var qCount = 0;
-    var db = window.allQuestions || (typeof allQuestions !== "undefined" ? allQuestions : null);
+    var db = null;
+    try {
+      db = window.allQuestions || (typeof allQuestions !== "undefined" ? allQuestions : null);
+    } catch (e) {}
     if (db && db[key] && typeof db[key] === "object") {
       var chKeys = Object.keys(db[key]);
       chCount = chKeys.length;
-      chKeys.forEach(function (ck) {
-        if (Array.isArray(db[key][ck])) qCount += db[key][ck].length;
-      });
+      for (var i = 0; i < chKeys.length; i++) {
+        var arr = db[key][chKeys[i]];
+        if (Array.isArray(arr)) qCount += arr.length;
+      }
     }
     var hits = getSubjectHits();
     var myHits = Number(hits[key]) || 0;
-    // Psychology Goal-Gradient: tiny visible baseline (6%) once opened, grows smoothly up to 100%
     var pct = myHits === 0 ? 0 : Math.min(100, Math.round(12 + Math.min(myHits, 22) * 4));
     return {
       theme: theme,
@@ -123,9 +127,11 @@
   }
 
   function getStreakInfo() {
-    if (typeof window.fbGetStreakState === "function") {
-      return window.fbGetStreakState();
-    }
+    try {
+      if (typeof window.fbGetStreakState === "function") {
+        return window.fbGetStreakState();
+      }
+    } catch (e) {}
     return { streak: 0, todayQuizSeconds: 0, goalSeconds: 900, doneToday: false };
   }
 
@@ -141,11 +147,9 @@
     var st = document.createElement("style");
     st.id = "fbStudyProCss";
     st.textContent = [
-      /* Hide default plain heading & subtitle when Pro sanctuary is active */
       "#studyScreen.fb-study-pro > h2, #studyScreen.fb-study-pro > p { display: none !important; }",
       "#studyScreen.fb-study-pro { padding-bottom: 72px !important; }",
 
-      /* 1) Hero Banner with Live SVG Ring */
       ".fbsp-hero {",
       "  position: relative; overflow: hidden; border-radius: 20px; padding: 15px 16px;",
       "  margin-bottom: 12px;",
@@ -173,7 +177,6 @@
       ".fbsp-ring-num { font-size: 13px; font-weight: 900; color: #fde68a; line-height: 1; }",
       ".fbsp-ring-lbl { font-size: 8.5px; font-weight: 700; color: #cbd5e1; margin-top: 2px; }",
 
-      /* 2) Zeigarnik Resume Card */
       ".fbsp-resume {",
       "  width: 100%; border: 1px solid rgba(245,158,11,0.42); border-radius: 16px;",
       "  background: linear-gradient(135deg, rgba(245,158,11,0.16), rgba(30,41,59,0.72));",
@@ -195,12 +198,10 @@
       "  background: linear-gradient(135deg, #f59e0b, #ea580c); color: #0f172a;",
       "}",
 
-      /* Section label */
       ".fbsp-sec-head { display: flex; align-items: center; justify-content: space-between; margin: 2px 2px 9px; }",
       ".fbsp-sec-lbl { font-size: 11.5px; font-weight: 800; letter-spacing: 0.6px; color: #94a3b8; text-transform: uppercase; }",
       ".fbsp-sec-pill { font-size: 10.5px; font-weight: 700; color: #38bdf8; }",
 
-      /* 3) Luxury 2-Column Subject Cards */
       "#studyScreen .fbsp-grid {",
       "  display: grid !important; grid-template-columns: repeat(2, 1fr) !important;",
       "  gap: 10px !important; margin-bottom: 13px !important;",
@@ -238,7 +239,6 @@
       ".fbsp-prog-track { width: 100%; height: 5px; border-radius: 999px; background: rgba(15,23,42,0.65); overflow: hidden; }",
       ".fbsp-prog-fill { height: 100%; border-radius: 999px; background: var(--fbsp-color, #6366f1); transition: width 0.4s ease; }",
 
-      /* 4) Active Recall Quick Strip */
       ".fbsp-quick-strip { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-bottom: 12px; }",
       ".fbsp-qbtn {",
       "  border-radius: 14px; padding: 11px 12px; border: 1px solid rgba(148,163,184,0.22);",
@@ -252,14 +252,12 @@
       ".fbsp-qbtn-t { font-size: 12.2px; font-weight: 800; color: #f8fafc; line-height: 1.15; }",
       ".fbsp-qbtn-s { font-size: 10px; font-weight: 600; color: #cbd5e1; margin-top: 1px; }",
 
-      /* 5) Daily Quote Bar */
       ".fbsp-quote {",
       "  border-radius: 14px; padding: 11px 13px;",
       "  background: rgba(15,23,42,0.58); border: 1px dashed rgba(148,163,184,0.28);",
       "  font-size: 11.5px; color: #cbd5e1; line-height: 1.45; text-align: center;",
       "}",
 
-      /* Light mode polish */
       "body.light-mode .fbsp-hero {",
       "  background: radial-gradient(circle at 88% 18%, rgba(245,158,11,0.22), transparent 52%),",
       "              linear-gradient(135deg, #fffbeb 0%, #eef2ff 55%, #f8fafc 100%) !important;",
@@ -293,12 +291,15 @@
   }
 
   function renderStudySanctuary() {
+    if (isRendering) return;
     var screen = document.getElementById("studyScreen");
-    if (!screen || isRendering) return;
+    if (!screen) return;
     isRendering = true;
     try {
       injectStyles();
-      screen.classList.add("fb-study-pro");
+      if (!screen.classList.contains("fb-study-pro")) {
+        screen.classList.add("fb-study-pro");
+      }
 
       var cls = getActiveClass();
       var subs = getSubjectsForClass(cls);
@@ -321,9 +322,10 @@
         screen.insertBefore(wrap, screen.firstChild);
       }
 
-      // Hide old plain .study-card-list safely (still kept for class_switcher DOM hooks)
       var oldList = screen.querySelector(".study-card-list");
-      if (oldList) oldList.style.display = "none";
+      if (oldList && oldList.style.display !== "none") {
+        oldList.style.display = "none";
+      }
 
       var resumeHtml = validLast
         ? '<button type="button" class="fbsp-resume" id="fbspResumeBtn">' +
@@ -370,7 +372,7 @@
           '<div class="fbsp-ring-wrap" id="fbspStreakRingBtn" title="Daily Streak">' +
             '<svg width="68" height="68" viewBox="0 0 68 68">' +
               '<circle cx="34" cy="34" r="' + r + '" fill="rgba(15,23,42,0.55)" stroke="rgba(245,158,11,0.22)" stroke-width="6"></circle>' +
-              '<circle cx="34" cy="34" r="' + r + '" fill="none" stroke="' + (st.doneToday ? "#ea580c" : "#f59e0b") + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + dashOff.toFixed(1) + '"></circle>' +
+              '<circle id="fbspRingArc" cx="34" cy="34" r="' + r + '" fill="none" stroke="' + (st.doneToday ? "#ea580c" : "#f59e0b") + '" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + dashOff.toFixed(1) + '"></circle>' +
             '</svg>' +
             '<div class="fbsp-ring-center">' +
               '<div class="fbsp-ring-num">' + formatMMSS(sec) + '</div>' +
@@ -396,7 +398,6 @@
         '</div>' +
         '<div class="fbsp-quote">' + quote + '</div>';
 
-      // Bind handlers
       var ringBtn = document.getElementById("fbspStreakRingBtn");
       if (ringBtn) {
         ringBtn.onclick = function () {
@@ -430,25 +431,43 @@
           if (typeof window.fbOpenPowerHub === "function") window.fbOpenPowerHub();
         };
       }
+    } catch (err) {
+      // Never block app UI
     } finally {
       isRendering = false;
     }
+  }
+
+  function scheduleRender() {
+    if (renderScheduled) return;
+    renderScheduled = true;
+    setTimeout(function () {
+      renderScheduled = false;
+      renderStudySanctuary();
+    }, 30);
   }
 
   function hookTabAndObservers() {
     var screen = document.getElementById("studyScreen");
     if (!screen) return;
 
+    lastHiddenState = screen.classList.contains("hidden");
+
     if (!observer) {
       observer = new MutationObserver(function () {
-        if (!screen.classList.contains("hidden")) {
-          renderStudySanctuary();
+        var nowHidden = screen.classList.contains("hidden");
+        // Strictly trigger ONLY on real hidden -> visible transitions!
+        if (lastHiddenState && !nowHidden) {
+          lastHiddenState = false;
+          scheduleRender();
+        } else if (!lastHiddenState && nowHidden) {
+          lastHiddenState = true;
         }
       });
-      observer.observe(screen, { attributes: true, attributeFilter: ["class", "style"] });
+      observer.observe(screen, { attributes: true, attributeFilter: ["class"] });
     }
 
-    // Also update live when streak seconds tick while Study tab is open
+    // Lightweight live update of the SVG ring numbers only
     setInterval(function () {
       if (!screen.classList.contains("hidden")) {
         var ringNum = screen.querySelector(".fbsp-ring-num");
@@ -457,16 +476,22 @@
           var goal = st.goalSeconds || 900;
           var sec = st.doneToday ? goal : (st.todayQuizSeconds || 0);
           ringNum.textContent = formatMMSS(sec);
+          var arc = document.getElementById("fbspRingArc");
+          if (arc) {
+            var circ = 2 * Math.PI * 27;
+            var pct = Math.min(1, sec / goal);
+            arc.setAttribute("stroke-dashoffset", (circ * (1 - pct)).toFixed(1));
+          }
         }
       }
     }, 3000);
 
-    // Re-render when class switcher updates subtitle or DOM
+    // Refresh when user switches Class 10th <-> 12th
     document.addEventListener("click", function (e) {
-      if (e.target && e.target.closest && e.target.closest(".bnav-btn, #classSwitchBtn, .class-opt")) {
+      if (e.target && e.target.closest && e.target.closest("#classSwitchBtn, .class-opt")) {
         setTimeout(function () {
-          if (!screen.classList.contains("hidden")) renderStudySanctuary();
-        }, 120);
+          if (!screen.classList.contains("hidden")) scheduleRender();
+        }, 180);
       }
     }, true);
   }
@@ -474,7 +499,7 @@
   function init() {
     renderStudySanctuary();
     hookTabAndObservers();
-    window.fbRefreshStudyPro = renderStudySanctuary;
+    window.fbRefreshStudyPro = scheduleRender;
   }
 
   if (document.readyState === "loading") {
