@@ -116,7 +116,11 @@
       "openAdmin",
       "switchBottomTab",
       "openSideMenu",
-      "fbOpenProfilePage"
+      "fbOpenProfilePage",
+      "fbOpenReelsQuiz",
+      "fbOpenPowerHub",
+      "openXpLeaderboard",
+      "openDownloads"
     ];
     names.forEach(function (fnName) {
       var orig = window[fnName];
@@ -196,6 +200,78 @@
         return;
       }
 
+      /* 1b. Logout confirmation modals */
+      var stuLogOv = document.getElementById("fbStudentLogoutConfirm");
+      if (stuLogOv && stuLogOv.parentNode) {
+        stuLogOv.parentNode.removeChild(stuLogOv);
+        pushTrustedGuard();
+        return;
+      }
+      var admLogOv = document.getElementById("admLogoutConfirmOverlay");
+      if (admLogOv && admLogOv.parentNode) {
+        admLogOv.parentNode.removeChild(admLogOv);
+        pushTrustedGuard();
+        return;
+      }
+
+      /* 1c. Power Button 2-option chooser popup */
+      var pwChooser = document.getElementById("fbPowerChooser");
+      if (pwChooser && !pwChooser.classList.contains("hidden")) {
+        var pwBd = document.getElementById("fbPowerChooserBackdrop");
+        if (pwBd) pwBd.click();
+        else pwChooser.classList.add("hidden");
+        pushTrustedGuard();
+        return;
+      }
+
+      /* 1d. Reels Quiz full-screen feed */
+      var reelsOv = document.getElementById("fbReelsOverlay");
+      if (reelsOv && !reelsOv.classList.contains("hidden") && window.getComputedStyle(reelsOv).display !== "none") {
+        window.fbReturnToReelsAfterAi = false;
+        reelsOv.classList.add("hidden");
+        document.body.classList.remove("fb-reels-open");
+        var rClose = document.getElementById("fbReelsClose");
+        if (rClose && typeof rClose.click === "function") {
+          try { rClose.click(); } catch (e) {}
+        }
+        pushTrustedGuard();
+        return;
+      }
+
+      /* 1e. Focus Power Hub overlay */
+      var powerOv = document.getElementById("fbPowerOverlay");
+      if (powerOv && !powerOv.classList.contains("hidden") && window.getComputedStyle(powerOv).display !== "none") {
+        var phClose = document.getElementById("fbPhClose");
+        if (phClose) phClose.click();
+        else powerOv.classList.add("hidden");
+        pushTrustedGuard();
+        return;
+      }
+
+      /* 1f. 1v1 Battleground full-screen arena */
+      var battleSc = document.getElementById("fbBattleScreen");
+      if (battleSc && battleSc.classList.contains("open")) {
+        var bExit = document.getElementById("fbbDoneExitBtn") || document.getElementById("fbbExitBtn") || document.getElementById("fbbErrExit");
+        if (bExit) bExit.click();
+        else battleSc.classList.remove("open");
+        pushTrustedGuard();
+        return;
+      }
+
+      /* 1g. Refer / Coins / App Lock modals */
+      var refOv = document.getElementById("fbReferModal");
+      if (refOv && !refOv.classList.contains("hidden") && window.getComputedStyle(refOv).display !== "none") {
+        refOv.classList.add("hidden");
+        pushTrustedGuard();
+        return;
+      }
+      var appLockM = document.getElementById("appLockModal");
+      if (appLockM && !appLockM.classList.contains("hidden")) {
+        appLockM.classList.add("hidden");
+        pushTrustedGuard();
+        return;
+      }
+
       var mmOverlay = document.getElementById("fbMindmapOverlay");
       if (mmOverlay && mmOverlay.classList.contains("open")) {
         mmOverlay.classList.remove("open");
@@ -232,10 +308,12 @@
       var subScreens = [
         "chapterScreen",
         "studyScreen",
+        "xpLeaderboardScreen",
         "doubtScreen",
         "performanceScreen",
         "notifScreen",
-        "adminScreen"
+        "adminScreen",
+        "downloadsScreen"
       ];
       for (var i = 0; i < subScreens.length; i++) {
         if (isVisible(subScreens[i])) {
