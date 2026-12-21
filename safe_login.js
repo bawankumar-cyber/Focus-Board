@@ -12,6 +12,7 @@
   "use strict";
 
   var FORCE_RESET_VER = "fb_safe_reset_v3";
+  var STUDENT_LOGGED_OUT_KEY = "fb_student_logged_out_v1";
 
   function isLegacyKey(k) {
     var s = String(k || "").trim().toLowerCase();
@@ -378,6 +379,7 @@
       var stats = remote.stats || { correct: 0, wrong: 0, skipped: 0 };
       try {
         localStorage.setItem("focusBoardUserKey", userKey);
+        try { localStorage.removeItem(STUDENT_LOGGED_OUT_KEY); } catch (e) {}
         localStorage.setItem("focusBoardStudentId", userKey);
         localStorage.setItem("focusBoardPassHash", passHash);
         localStorage.removeItem("focusBoardPass");
@@ -459,6 +461,7 @@
 
     try {
       localStorage.setItem("focusBoardUserKey", userKey);
+        try { localStorage.removeItem(STUDENT_LOGGED_OUT_KEY); } catch (e) {}
       localStorage.setItem("focusBoardStudentId", userKey);
       localStorage.setItem("focusBoardPassHash", passHash);
       localStorage.removeItem("focusBoardPass");
@@ -509,7 +512,12 @@
     var activeKey = "";
     try { activeKey = localStorage.getItem("focusBoardUserKey") || ""; } catch (e) {}
 
-    if (didForceReset || !activeKey || activeKey.indexOf("u_") !== 0) {
+    var explicitLoggedOut = false;
+    try { explicitLoggedOut = localStorage.getItem(STUDENT_LOGGED_OUT_KEY) === "1"; } catch (e) {}
+    if (explicitLoggedOut || didForceReset || !activeKey || activeKey.indexOf("u_") !== 0) {
+      if (explicitLoggedOut) {
+        wipeLocalAccountData();
+      }
       var disp = document.getElementById("profileDisplay");
       if (disp) disp.textContent = "Guest Student";
       var xpBadge = document.getElementById("homeXpBadge");
@@ -636,6 +644,7 @@
       var clsVal = remote.cls || "12th Arts";
       try {
         localStorage.setItem("focusBoardUserKey", userKey);
+        try { localStorage.removeItem(STUDENT_LOGGED_OUT_KEY); } catch (e) {}
         localStorage.setItem("focusBoardStudentId", userKey);
         localStorage.setItem("focusBoardPassHash", newHash);
         localStorage.removeItem("focusBoardPass");
@@ -678,4 +687,86 @@
       if (msg) { msg.style.color = "#f87171"; msg.textContent = "⚠️ नेटवर्क समस्या! इंटरनेट चेक करके दोबारा प्रयास करें।"; }
     }
   };
+
+  /* ---------- STUDENT LOGOUT CONFIRMATION & PERMANENT GUARD (v9) ---------- */
+  window.fbPerformStudentLogout = function () {
+    wipeLocalAccountData();
+    try {
+      localStorage.setItem(STUDENT_LOGGED_OUT_KEY, "1");
+    } catch (e) {}
+    var disp = document.getElementById("profileDisplay");
+    if (disp) disp.textContent = "Guest Student";
+    var xpBadge = document.getElementById("homeXpBadge");
+    if (xpBadge) xpBadge.textContent = "⚡ 0 XP 🏆";
+    if (typeof window.closeSideMenu === "function") window.closeSideMenu();
+    if (typeof window.goHome === "function") window.goHome();
+    if (typeof window.openLoginModal === "function") window.openLoginModal(false);
+  };
+
+  window.fbConfirmStudentLogout = function () {
+    var old = document.getElementById("fbStudentLogoutConfirm");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var ov = document.createElement("div");
+    ov.id = "fbStudentLogoutConfirm";
+    ov.style.cssText = "position:fixed;inset:0;z-index:1000000;background:rgba(2,6,23,0.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:18px;box-sizing:border-box;";
+    ov.onclick = function (e) {
+      if (e.target === ov && ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+    ov.innerHTML =
+      '<div style="width:100%;max-width:340px;background:linear-gradient(180deg,#0f172a,#1e293b);border:1px solid rgba(248,113,113,0.38);border-radius:18px;padding:20px 18px;text-align:center;color:#f8fafc;box-shadow:0 20px 45px rgba(0,0,0,0.55);">' +
+        '<div style="font-size:32px;margin-bottom:6px;">🚪</div>' +
+        '<h3 style="margin:0 0 6px;font-size:18px;font-weight:800;color:#f8fafc;">लॉग आउट करें?</h3>' +
+        '<p style="margin:0 0 16px;font-size:12.5px;color:#cbd5e1;line-height:1.45;">क्या आप सच में अपने अकाउंट से लॉग आउट करना चाहते हैं? आपका XP और सारा डेटा आपके Login Name पर सुरक्षित रहेगा।</p>' +
+        '<button type="button" id="fbStuLogoutYes" style="width:100%;border:none;border-radius:12px;padding:12px 14px;background:linear-gradient(135deg,#ef4444,#b91c1c);color:#fff;font-size:14px;font-weight:800;cursor:pointer;margin-bottom:8px;">हाँ, लॉग आउट करें</button>' +
+        '<button type="button" id="fbStuLogoutNo" style="width:100%;border:1px solid rgba(148,163,184,0.35);border-radius:12px;padding:11px 14px;background:transparent;color:#e2e8f0;font-size:13.5px;font-weight:700;cursor:pointer;">रद्द करें</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+
+    document.getElementById("fbStuLogoutNo").onclick = function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+    document.getElementById("fbStuLogoutYes").onclick = function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      window.fbPerformStudentLogout();
+    };
+  };
+
+  function injectStudentLogoutIntoDrawer() {
+    var drawer = document.getElementById("sideDrawer");
+    if (!drawer || document.getElementById("fbStuLogoutDrawerBtn")) return;
+    var items = drawer.querySelectorAll(".drawer-menu-item");
+    if (!items.length) return;
+    var lastItem = items[items.length - 1];
+    var btn = document.createElement("button");
+    btn.id = "fbStuLogoutDrawerBtn";
+    btn.type = "button";
+    btn.className = "drawer-menu-item";
+    btn.style.cssText = "color:#fca5a5;border-color:rgba(248,113,113,0.35);background:rgba(239,68,68,0.10);margin-top:6px;";
+    btn.innerHTML = '<span>🚪 Logout Account</span><span>→</span>';
+    btn.onclick = function () {
+      if (typeof window.closeSideMenu === "function") window.closeSideMenu();
+      window.fbConfirmStudentLogout();
+    };
+    if (lastItem && lastItem.parentNode) {
+      lastItem.parentNode.insertBefore(btn, lastItem.nextSibling);
+    }
+  }
+
+  var prevOpenSideMenu = window.openSideMenu;
+  if (typeof prevOpenSideMenu === "function") {
+    window.openSideMenu = function () {
+      var res = prevOpenSideMenu.apply(this, arguments);
+      setTimeout(injectStudentLogoutIntoDrawer, 20);
+      return res;
+    };
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      setTimeout(injectStudentLogoutIntoDrawer, 300);
+    });
+  } else {
+    setTimeout(injectStudentLogoutIntoDrawer, 300);
+  }
+
 })();
