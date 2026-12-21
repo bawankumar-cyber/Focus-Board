@@ -212,10 +212,102 @@
         font-size: 10.2px; color: #64748b; font-weight: 500;
       }
 
-      /* Animated thinking state */
+      /* Smooth send & reply animations (PW / modern AI chat feel) */
+      @keyframes aigUserPopIn {
+        0% { opacity: 0; transform: translateX(18px) translateY(8px) scale(0.94); }
+        100% { opacity: 1; transform: translateX(0) translateY(0) scale(1); }
+      }
+      @keyframes aigBotSlideIn {
+        0% { opacity: 0; transform: translateX(-12px) translateY(10px) scale(0.97); }
+        100% { opacity: 1; transform: translateX(0) translateY(0) scale(1); }
+      }
+      .aig-msg-row.user.aig-anim-in {
+        animation: aigUserPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      .aig-msg-row.bot.aig-anim-in {
+        animation: aigBotSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      /* Deep blue/indigo ambient bottom glow behind input composer */
+      #aiGuruScreen.aig-screen {
+        position: relative;
+      }
+      .aig-input-bar {
+        position: relative;
+        overflow: visible;
+        background: transparent !important;
+        border-top: none !important;
+      }
+      .aig-input-bar::before {
+        content: "";
+        position: absolute;
+        left: -10%;
+        right: -10%;
+        bottom: -24px;
+        height: 190px;
+        pointer-events: none;
+        z-index: 0;
+        background: radial-gradient(ellipse 75% 70% at 50% 92%,
+          rgba(37, 99, 235, 0.42) 0%,
+          rgba(79, 70, 229, 0.26) 42%,
+          rgba(15, 23, 42, 0) 78%);
+        animation: aigBottomGlow 4.2s ease-in-out infinite alternate;
+      }
+      .aig-input-bar > * { position: relative; z-index: 1; }
+      @keyframes aigBottomGlow {
+        0% { opacity: 0.72; transform: scaleY(0.96); }
+        100% { opacity: 1; transform: scaleY(1.06); }
+      }
+      body.light-mode .aig-input-bar::before {
+        background: radial-gradient(ellipse 75% 70% at 50% 92%,
+          rgba(59, 130, 246, 0.22) 0%,
+          rgba(99, 102, 241, 0.14) 45%,
+          rgba(248, 250, 252, 0) 78%);
+      }
+      /* PW-style Thinking State with ACTUAL AI Guru avatar icon */
+      .aig-think-row {
+        display: inline-flex; align-items: center; gap: 10px;
+      }
+      .aig-think-avatar-pic {
+        width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+        overflow: hidden; background: #e0e7ff;
+        border: 2px solid rgba(129, 140, 248, 0.72);
+        box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45);
+        display: inline-flex; align-items: center; justify-content: center;
+        animation: aigAvatarHalo 1.6s ease-in-out infinite, aigAvatarBob 2s ease-in-out infinite;
+      }
+      .aig-think-avatar-pic svg { width: 100%; height: 100%; display: block; }
+      @keyframes aigAvatarHalo {
+        0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45); }
+        50% { box-shadow: 0 0 0 7px rgba(99, 102, 241, 0); }
+      }
+      @keyframes aigAvatarBob {
+        0%, 100% { transform: translateY(0) rotate(0deg); }
+        25% { transform: translateY(-2px) rotate(-3deg); }
+        75% { transform: translateY(-1px) rotate(3deg); }
+      }
       .aig-thinking {
-        display: inline-flex; align-items: center; gap: 8px;
-        color: #cbd5e1; font-size: 13px; font-weight: 500;
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 13.5px; font-weight: 600;
+      }
+      .aig-think-text {
+        background: linear-gradient(90deg, #64748b 0%, #f8fafc 45%, #a5b4fc 60%, #64748b 100%);
+        background-size: 220% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        animation: aigShimmer 1.65s linear infinite;
+        transition: opacity 0.2s ease;
+      }
+      body.light-mode .aig-think-text {
+        background: linear-gradient(90deg, #64748b 0%, #1e293b 45%, #4f46e5 60%, #64748b 100%);
+        background-size: 220% 100%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+      }
+      @keyframes aigShimmer {
+        0% { background-position: 120% 0; }
+        100% { background-position: -120% 0; }
       }
       .aig-dots { display: inline-flex; gap: 3px; }
       .aig-dots span {
@@ -1743,6 +1835,7 @@
     renderAllHistory();
   }
 
+  var __aigSuppressAnim = false;
   function appendMessageRow(role, text, timeStr, isError, imgThumb, fileName) {
     var feed = document.getElementById("aiChatFeed");
     if (!feed) return;
@@ -1751,7 +1844,7 @@
     if (welcome) welcome.remove();
 
     var row = document.createElement("div");
-    row.className = "aig-msg-row " + (role === "user" ? "user" : "bot");
+    row.className = "aig-msg-row " + (role === "user" ? "user" : "bot") + (__aigSuppressAnim ? "" : " aig-anim-in");
 
     var bubble = document.createElement("div");
     bubble.className = "aig-bubble" + (isError ? " aig-error" : "");
@@ -1814,6 +1907,17 @@
     var label = role === "user" ? "आप" : "AI Guru";
     meta.textContent = timeStr ? (label + " • " + timeStr) : label;
 
+    if (role === "bot" && !__aigSuppressAnim && !isError && bubble) {
+      bubble.style.opacity = "0";
+      bubble.style.transform = "translateY(8px)";
+      bubble.style.transition = "opacity 0.35s ease, transform 0.38s cubic-bezier(0.22,1,0.36,1)";
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          bubble.style.opacity = "1";
+          bubble.style.transform = "translateY(0)";
+        });
+      });
+    }
     row.appendChild(bubble);
     row.appendChild(meta);
     feed.appendChild(row);
@@ -1843,7 +1947,9 @@
 
     msgs.forEach(function (item) {
       if (!item || (!item.text && !item.imgThumb)) return;
+      __aigSuppressAnim = true;
       appendMessageRow(item.role === "user" ? "user" : "bot", item.text || "", item.time || "", false, item.imgThumb || "", item.fileName || "");
+      __aigSuppressAnim = false;
     });
     scrollFeedToBottom(false);
   }
@@ -1854,20 +1960,55 @@
     if (btn) btn.disabled = !!disabled;
   }
 
+  var AIG_THINK_PHRASES = [
+    "Making things click...",
+    "Connecting the pieces...",
+    "Checking your syllabus...",
+    "Preparing a clear answer..."
+  ];
+
   function makeThinkingEl(label) {
+    var isDefault = (!label || /सोच रहा|soch/i.test(String(label)));
+    var initialText = isDefault ? AIG_THINK_PHRASES[0] : String(label);
     var row = document.createElement("div");
-    row.className = "aig-msg-row bot";
+    row.className = "aig-msg-row bot aig-anim-in";
     row.innerHTML =
-      '<div class="aig-bubble">' +
-      '  <div class="aig-thinking"><span class="aig-think-text">' + escapeHtml(label) + '</span><span class="aig-dots"><span></span><span></span><span></span></span></div>' +
+      '<div class="aig-think-row">' +
+      '  <span class="aig-think-avatar-pic" aria-hidden="true">' + avatarSvg() + '</span>' +
+      '  <div class="aig-bubble" style="background:rgba(15,23,42,0.78);border-color:rgba(129,140,248,0.28);padding:9px 14px;">' +
+      '    <div class="aig-thinking">' +
+      '      <span class="aig-think-text">' + escapeHtml(initialText) + '</span>' +
+      '    </div>' +
+      '  </div>' +
       '</div>';
+    if (isDefault) {
+      var idx = 0;
+      var timer = setInterval(function () {
+        if (!row.parentNode) { clearInterval(timer); return; }
+        idx = (idx + 1) % AIG_THINK_PHRASES.length;
+        var el = row.querySelector(".aig-think-text");
+        if (el) {
+          el.style.opacity = "0.25";
+          setTimeout(function () {
+            if (!el.parentNode) return;
+            el.textContent = AIG_THINK_PHRASES[idx];
+            el.style.opacity = "1";
+          }, 160);
+        }
+      }, 1750);
+      row._thinkTimer = timer;
+    }
     return row;
   }
 
   function updateThinkingText(row, label) {
     if (!row) return;
+    if (row._thinkTimer && /बेहतर नेटवर्क|इंतज़ार/.test(String(label || ""))) {
+      clearInterval(row._thinkTimer);
+      row._thinkTimer = null;
+    }
     var el = row.querySelector(".aig-think-text");
-    if (el) el.textContent = label;
+    if (el) el.textContent = /सोच रहा|soch/i.test(String(label || "")) ? AIG_THINK_PHRASES[0] : label;
   }
 
   function getActiveStudentClass() {
