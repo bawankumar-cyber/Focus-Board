@@ -268,12 +268,13 @@
         display: inline-flex; align-items: center; gap: 10px;
       }
       .aig-think-avatar-pic {
-        width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
-        overflow: hidden; background: #e0e7ff;
-        border: 2px solid rgba(129, 140, 248, 0.72);
-        box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45);
+        width: 48px; height: 48px; min-width: 48px; min-height: 48px;
+        border-radius: 50%; flex-shrink: 0;
+        overflow: hidden; background: #eef2ff;
+        border: 2.5px solid rgba(129, 140, 248, 0.82);
+        box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5);
         display: inline-flex; align-items: center; justify-content: center;
-        animation: aigAvatarHalo 1.6s ease-in-out infinite, aigAvatarBob 2s ease-in-out infinite;
+        animation: aigAvatarHalo 1.5s ease-in-out infinite, aigAvatarBob 1.9s ease-in-out infinite;
       }
       .aig-think-avatar-pic svg { width: 100%; height: 100%; display: block; }
       @keyframes aigAvatarHalo {
@@ -1973,10 +1974,10 @@
     var row = document.createElement("div");
     row.className = "aig-msg-row bot aig-anim-in";
     row.innerHTML =
-      '<div class="aig-think-row">' +
+      '<div class="aig-think-row" style="gap:12px;">' +
       '  <span class="aig-think-avatar-pic" aria-hidden="true">' + avatarSvg() + '</span>' +
-      '  <div class="aig-bubble" style="background:rgba(15,23,42,0.78);border-color:rgba(129,140,248,0.28);padding:9px 14px;">' +
-      '    <div class="aig-thinking">' +
+      '  <div class="aig-bubble" style="background:rgba(15,23,42,0.82);border:1px solid rgba(129,140,248,0.32);padding:11px 16px;border-radius:18px;border-bottom-left-radius:5px;">' +
+      '    <div class="aig-thinking" style="font-size:14px;">' +
       '      <span class="aig-think-text">' + escapeHtml(initialText) + '</span>' +
       '    </div>' +
       '  </div>' +
