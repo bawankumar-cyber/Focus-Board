@@ -352,6 +352,12 @@
     var floatBtn = document.getElementById("aiGuruFloat");
     if (floatBtn) floatBtn.classList.remove("hidden-on-ai");
 
+    if (window.fbReturnToReelsAfterAi && typeof window.fbResumeReelsQuiz === "function") {
+      window.fbReturnToReelsAfterAi = false;
+      window.fbResumeReelsQuiz();
+      return;
+    }
+
     if (prev && prev !== "homeScreen" && prev !== "aiGuruScreen" && document.getElementById(prev)) {
       if (typeof window.hideAllScreens === "function") window.hideAllScreens();
       document.getElementById(prev).classList.remove("hidden");
