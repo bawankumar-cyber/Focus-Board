@@ -1,4 +1,4 @@
-/* Focus Board — Smart Back Button, True Screen History Stack & Quiz Auto-Resume (back_resume.js v7)
+/* Focus Board — Smart Back Button, True Screen History Stack & Quiz Auto-Resume (back_resume.js v8)
  * - Records REAL previous screen/overlay onto navStack before EVERY navigation button click
  * - Accidental tap on Downloads, Study, XP Rank, Power Hub, Reels, Profile, Home, etc.
  *   NEVER wipes your active Quiz or current screen: 1 Back press restores the EXACT screen you were on!
@@ -13,7 +13,7 @@
   var lastBackExitTs = 0;
   var guardReady = false;
   var depth = 0;
-  var MAX_DEPTH = 3;
+  var MAX_DEPTH = 6;
   var MAX_STACK = 20;
   var navStack = [];
   var isRestoring = false;
@@ -287,11 +287,13 @@
 
   function ensureGuardOnInteraction() {
     var bump = function () {
-      if (depth < 2) {
+      /* Keep at least 3 trusted history entries ready on every real tap/touch */
+      if (depth < 3) {
         pushTrustedGuard();
       }
     };
     document.addEventListener("pointerdown", bump, { passive: true, capture: true });
+    document.addEventListener("touchend", bump, { passive: true, capture: true });
     document.addEventListener("click", bump, { passive: true, capture: true });
   }
 
@@ -383,7 +385,8 @@
       window.history.replaceState({ fbRoot: true, d: 0 }, "");
       window.history.pushState({ fbGuard: true, d: 1 }, "");
       window.history.pushState({ fbGuard: true, d: 2 }, "");
-      depth = 2;
+      window.history.pushState({ fbGuard: true, d: 3 }, "");
+      depth = 3;
     } catch (e) {}
 
     ensureGuardOnInteraction();
@@ -394,6 +397,8 @@
 
     window.addEventListener("popstate", function (ev) {
       if (depth > 0) depth--;
+      var _curActive = getActiveStateId();
+      if (_curActive !== "homeScreen") lastBackExitTs = 0;
 
       /* 1. Close temporary popups / modals / drawers FIRST (keeps current screen intact!) */
       var exitModal = document.getElementById("fbQuizExitModal");
@@ -585,18 +590,24 @@
         }
       }
 
-      /* 7. On Home screen with empty stack: double-back to exit */
+      /* 7. On Home screen with empty stack: STRICT double-back to exit (2500ms window) */
       var now = Date.now();
-      if (now - lastBackExitTs < 2000) {
+      if (lastBackExitTs && (now - lastBackExitTs < 2500)) {
+        lastBackExitTs = 0;
         try {
-          if (ev.state && ev.state.fbRoot) return;
-          window.history.go(-(depth + 1));
+          if (depth > 0) {
+            window.history.go(-(depth + 1));
+          } else {
+            window.history.back();
+          }
         } catch (e) {}
         return;
       }
       lastBackExitTs = now;
       showToast("बाहर निकलने के लिए फिर से Back दबाएँ");
+      /* Re-arm guard so single Back NEVER closes the app */
       pushTrustedGuard();
+      if (depth < 2) pushTrustedGuard();
     });
   }
 
