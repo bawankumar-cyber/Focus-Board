@@ -1,4 +1,4 @@
-/* Focus Board — Smart Back Button, True Screen History Stack & Quiz Auto-Resume (back_resume.js v6)
+/* Focus Board — Smart Back Button, True Screen History Stack & Quiz Auto-Resume (back_resume.js v7)
  * - Records REAL previous screen/overlay onto navStack before EVERY navigation button click
  * - Accidental tap on Downloads, Study, XP Rank, Power Hub, Reels, Profile, Home, etc.
  *   NEVER wipes your active Quiz or current screen: 1 Back press restores the EXACT screen you were on!
@@ -79,13 +79,22 @@
     return "homeScreen";
   }
 
+  var restoreTimer = null;
+  function lockRestoring(ms) {
+    isRestoring = true;
+    if (restoreTimer) clearTimeout(restoreTimer);
+    restoreTimer = setTimeout(function () {
+      isRestoring = false;
+    }, ms || 160);
+  }
+
   function pushNavHistory(fromId) {
     if (!fromId || isRestoring) return;
     if (fromId === "quizScreen") {
       try { if (window.fbSaveActiveQuiz) window.fbSaveActiveQuiz(); } catch (e) {}
     }
-    var last = navStack.length ? navStack[navStack.length - 1] : null;
-    if (last === fromId) return;
+    /* Never allow duplicate screens in navStack (prevents ALL back-button loops!) */
+    navStack = navStack.filter(function (s) { return s !== fromId; });
     navStack.push(fromId);
     if (navStack.length > MAX_STACK) {
       navStack.shift();
@@ -200,9 +209,7 @@
     } catch (e) {
       return false;
     } finally {
-      setTimeout(function () {
-        isRestoring = false;
-      }, 60);
+      lockRestoring(160);
     }
   }
 
@@ -290,6 +297,35 @@
 
   /* Wrap ALL navigation functions so every accidental button tap saves the previous screen */
   function wrapNavFunctions() {
+    /* Backward / reset actions: NEVER push the old screen onto navStack */
+    var origGoHome = window.goHome;
+    if (typeof origGoHome === "function" && !origGoHome._fbBackResetWrapped) {
+      var wrappedGoHome = function () {
+        lockRestoring(180);
+        navStack = [];
+        return origGoHome.apply(this, arguments);
+      };
+      wrappedGoHome._fbBackResetWrapped = true;
+      window.goHome = wrappedGoHome;
+    }
+
+    var origBackToCh = window.backToChapters;
+    if (typeof origBackToCh === "function" && !origBackToCh._fbBackResetWrapped) {
+      var wrappedBackToCh = function () {
+        lockRestoring(180);
+        /* Remove finished result/quiz/notes/chapter so Back from Chapters goes cleanly to Home! */
+        navStack = navStack.filter(function (s) {
+          return s !== "resultSummaryScreen" && s !== "quizScreen" && s !== "notesScreen" && s !== "chapterScreen";
+        });
+        if (navStack.length === 0) navStack.push("homeScreen");
+        pushTrustedGuard();
+        return origBackToCh.apply(this, arguments);
+      };
+      wrappedBackToCh._fbBackResetWrapped = true;
+      window.backToChapters = wrappedBackToCh;
+    }
+
+    /* Forward navigation actions: save previous screen (cycle-free) so accidental taps can be undone */
     var names = [
       "openChapters",
       "startQuiz",
@@ -304,8 +340,7 @@
       "fbOpenReelsQuiz",
       "fbOpenPowerHub",
       "openXpLeaderboard",
-      "openDownloads",
-      "goHome"
+      "openDownloads"
     ];
     names.forEach(function (fnName) {
       var orig = window[fnName];
@@ -313,15 +348,25 @@
         var wrapped = function () {
           var prevId = getActiveStateId();
           var shouldTrack = (fnName !== "openSideMenu");
+          var args = arguments;
+          /* If user explicitly tapped Home tab while NOT in active Quiz, reset stack cleanly */
+          if (fnName === "switchBottomTab" && args[0] === "home" && prevId !== "quizScreen") {
+            lockRestoring(180);
+            navStack = [];
+            return orig.apply(this, args);
+          }
           pushTrustedGuard();
-          var ret = orig.apply(this, arguments);
+          var ret = orig.apply(this, args);
           if (shouldTrack && !isRestoring) {
             setTimeout(function () {
+              if (isRestoring) return;
               var nextId = getActiveStateId();
               if (nextId && nextId !== prevId) {
+                /* Do NOT push a finished resultSummaryScreen back onto history */
+                if (prevId === "resultSummaryScreen" && nextId === "chapterScreen") return;
                 pushNavHistory(prevId);
               }
-            }, 35);
+            }, 40);
           }
           return ret;
         };
@@ -510,8 +555,10 @@
         }
       }
 
-      /* 6. Fallback if stack is empty on a sub-screen */
+      /* 6. Fallback if stack is empty on a sub-screen (LOCKED so it can NEVER re-push!) */
       if (isVisible("notesScreen") || isVisible("resultSummaryScreen")) {
+        lockRestoring(220);
+        navStack = [];
         if (typeof window.backToChapters === "function") window.backToChapters();
         else if (typeof window.goHome === "function") window.goHome();
         pushTrustedGuard();
@@ -530,6 +577,8 @@
       ];
       for (var i = 0; i < subScreens.length; i++) {
         if (isVisible(subScreens[i])) {
+          lockRestoring(220);
+          navStack = [];
           if (typeof window.goHome === "function") window.goHome();
           pushTrustedGuard();
           return;
