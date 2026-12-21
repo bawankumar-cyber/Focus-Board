@@ -147,6 +147,53 @@
       ".fb-cw-reply b{color:#34d399;}",
       ".fb-cw-reply-box{display:flex;gap:6px;margin-top:8px;}",
       ".fb-cw-reply-box.hidden{display:none!important;}",
+      /* Hide old big inline form card inside #doubtScreen & stray alert bar */
+      "#doubtScreen > .card:has(#doubtInput), #fbDaDoubtBar{display:none!important;}",
+      "#doubtScreen{padding-bottom:110px!important;}",
+      ".fb-cw-chips{padding-left:2px!important;padding-right:10px!important;scroll-padding-left:2px!important;}",
+      /* Doubt card attached photo */
+      ".fb-cw-photo{display:block;max-width:100%;max-height:240px;width:auto;border-radius:12px;margin:8px 0 4px;object-fit:cover;cursor:zoom-in;border:1px solid rgba(148,163,184,0.22);}",
+      /* Careerwill-style Floating + Button inside #doubtScreen */
+      "#fbCwFab{position:fixed;right:18px;bottom:86px;z-index:990;width:54px;height:54px;border-radius:50%;border:none;background:linear-gradient(135deg,#0ea5e9 0%,#2563eb 55%,#4f46e5 100%);color:#fff;font-size:30px;font-weight:400;line-height:1;display:none;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 10px 26px rgba(37,99,235,0.48),0 0 0 4px rgba(14,165,233,0.18);transition:transform 0.18s cubic-bezier(0.22,1,0.36,1),box-shadow 0.2s ease;}",
+      "#fbCwFab.show{display:flex;}",
+      "#fbCwFab:active{transform:scale(0.9) rotate(45deg);box-shadow:0 4px 14px rgba(37,99,235,0.38);}",
+      /* Animated Doubt Composer Popup Modal */
+      "#fbCwDoubtModalBackdrop{position:fixed;inset:0;z-index:999920;background:rgba(2,6,23,0.68);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);display:none;align-items:flex-end;justify-content:center;padding:0;opacity:0;transition:opacity 0.22s ease;}",
+      "#fbCwDoubtModalBackdrop.open{display:flex;opacity:1;}",
+      "#fbCwDoubtSheet{width:100%;max-width:460px;background:#111827;color:#f8fafc;border-top-left-radius:24px;border-top-right-radius:24px;border:1px solid rgba(148,163,184,0.2);border-bottom:none;padding:18px 18px calc(22px + env(safe-area-inset-bottom,0px));box-shadow:0 -18px 46px rgba(0,0,0,0.55);transform:translateY(100%);transition:transform 0.28s cubic-bezier(0.22,1,0.36,1);box-sizing:border-box;}",
+      "#fbCwDoubtModalBackdrop.open #fbCwDoubtSheet{transform:translateY(0);}",
+      "body.light-mode #fbCwDoubtSheet{background:#ffffff;color:#0f172a;border-color:rgba(15,23,42,0.12);}",
+      ".fb-cw-sheet-handle{width:40px;height:4px;border-radius:99px;background:rgba(148,163,184,0.35);margin:0 auto 12px;}",
+      ".fb-cw-sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}",
+      ".fb-cw-sheet-title{font-size:17px;font-weight:800;margin:0;}",
+      ".fb-cw-sheet-close{width:32px;height:32px;border-radius:50%;border:none;background:rgba(148,163,184,0.16);color:inherit;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;}",
+      ".fb-cw-sheet-label{display:block;font-size:12px;font-weight:700;color:#94a3b8;margin:0 0 6px;}",
+      "#fbCwModalSubject,#fbCwModalText{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(148,163,184,0.25);background:rgba(15,23,42,0.72);color:#f8fafc;padding:11px 12px;font-size:14px;font-family:inherit;outline:none;margin-bottom:12px;}",
+      "body.light-mode #fbCwModalSubject,body.light-mode #fbCwModalText{background:#f8fafc;color:#0f172a;border-color:rgba(15,23,42,0.18);}",
+      "#fbCwModalText{min-height:92px;resize:none;line-height:1.45;}",
+      ".fb-cw-pick-row{display:flex;align-items:center;gap:10px;margin-bottom:12px;}",
+      ".fb-cw-pick-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 14px;border-radius:12px;border:1px dashed rgba(56,189,248,0.55);background:rgba(14,165,233,0.1);color:#38bdf8;font-size:13px;font-weight:700;cursor:pointer;}",
+      "body.light-mode .fb-cw-pick-btn{color:#0284c7;background:rgba(14,165,233,0.08);}",
+      "#fbCwImgPreviewWrap{position:relative;display:none;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(15,23,42,0.65);border:1px solid rgba(148,163,184,0.2);margin-bottom:12px;}",
+      "#fbCwImgPreviewWrap.show{display:flex;}",
+      "#fbCwImgPreview{width:54px;height:54px;border-radius:8px;object-fit:cover;border:1px solid rgba(255,255,255,0.2);}",
+      "#fbCwImgClear{margin-left:auto;width:28px;height:28px;border-radius:50%;border:none;background:rgba(239,68,68,0.2);color:#fca5a5;font-size:16px;cursor:pointer;}",
+      "#fbCwModalSubmit{width:100%;padding:13px 16px;border:none;border-radius:14px;background:linear-gradient(90deg,#2563eb 0%,#0d9488 100%);color:#fff;font-size:15px;font-weight:800;cursor:pointer;box-shadow:0 8px 20px rgba(37,99,235,0.35);}",
+      "#fbCwModalSubmit:disabled{opacity:0.55;cursor:not-allowed;}",
+      /* Fullscreen image lightbox */
+      "#fbCwImgLightbox{position:fixed;inset:0;z-index:999998;background:rgba(2,6,23,0.9);display:flex;align-items:center;justify-content:center;padding:16px;}",
+      "#fbCwImgLightbox img{max-width:100%;max-height:90vh;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,0.6);}",
+      /* Home screen sleek teal Performance banner card (compact & balanced) */
+      "#homeScreen .perf-main-btn{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:12px!important;width:100%!important;padding:12px 14px!important;margin:10px 0 6px!important;border-radius:18px!important;border:1px solid rgba(20,184,166,0.34)!important;background:linear-gradient(125deg,rgba(13,148,136,0.24) 0%,rgba(15,23,42,0.88) 70%)!important;color:#f8fafc!important;text-align:left!important;box-shadow:0 8px 22px rgba(0,0,0,0.22)!important;cursor:pointer!important;box-sizing:border-box!important;}",
+      "body.light-mode #homeScreen .perf-main-btn{background:linear-gradient(125deg,rgba(20,184,166,0.16) 0%,#ffffff 75%)!important;color:#0f172a!important;border-color:rgba(13,148,136,0.35)!important;}",
+      ".fb-perf-left{display:flex;align-items:center;gap:11px;min-width:0;}",
+      ".fb-perf-ico{width:42px;height:42px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,#2dd4bf 0%,#0d9488 100%);display:flex;align-items:center;justify-content:center;font-size:20px;box-shadow:0 4px 14px rgba(20,184,166,0.42);}",
+      ".fb-perf-title{font-size:15px;font-weight:800;line-height:1.2;}",
+      ".fb-perf-sub{font-size:11.5px;color:#94a3b8;line-height:1.3;margin-top:2px;}",
+      "body.light-mode .fb-perf-sub{color:#475569;}",
+      ".fb-perf-open{flex-shrink:0;padding:7px 13px;border-radius:999px;background:linear-gradient(90deg,#14b8a6,#0d9488);color:#ffffff;font-size:12.5px;font-weight:800;white-space:nowrap;}",
+      "#homeScreen .doubt-main-btn{padding:11px 14px!important;border-radius:14px!important;font-size:14px!important;margin-top:6px!important;margin-bottom:4px!important;}",
+      "#homeScreen{padding-bottom:96px!important;}",
       ".fb-cw-empty{text-align:center;color:#94a3b8;font-size:13px;padding:24px 12px;border:1px dashed rgba(148,163,184,0.25);border-radius:12px;}",
       "body.light-mode .fb-cw-tabs{background:#f1f5f9;border-color:#cbd5e1;}",
       "body.light-mode .fb-cw-tab{color:#475569;}",
@@ -248,7 +295,7 @@
 
     if (list.length === 0) {
       var msg = activeTab === "my"
-        ? "आपने अभी इस क्लास में कोई Doubt नहीं पूछा है। ऊपर अपना पहला सवाल लिखें।"
+        ? "आपने अभी इस क्लास में कोई Doubt नहीं पूछा है। नीचे + बटन दबाकर पहला सवाल पूछें।"
         : (activeSubject !== "ALL"
             ? formatSubjectLabel(activeSubject) + " में अभी कोई Doubt नहीं है।"
             : (activeCls === "10th" ? "Class 10th" : "Class 12th") + " में अभी कोई Doubt नहीं है।");
@@ -291,6 +338,14 @@
 
       card.appendChild(top);
       card.appendChild(body);
+      if (d.image && typeof d.image === "string" && d.image.indexOf("data:image/") === 0) {
+        var ph = document.createElement("img");
+        ph.className = "fb-cw-photo";
+        ph.src = d.image;
+        ph.alt = "Doubt photo";
+        ph.onclick = function () { openImageLightbox(d.image); };
+        card.appendChild(ph);
+      }
 
       if (d.replies && typeof d.replies === "object") {
         var repWrap = document.createElement("div");
@@ -471,4 +526,265 @@
     setTimeout(installHook, 0);
   }
   window.addEventListener("load", installHook);
+
+  // =========================================================================
+  // Home Performance Banner Card (clean, compact, always easy to spot)
+  // =========================================================================
+  function upgradeHomePerformanceCard() {
+    var btn = document.querySelector("#homeScreen .perf-main-btn");
+    if (!btn || btn.getAttribute("data-fb-upgraded") === "1") return;
+    btn.setAttribute("data-fb-upgraded", "1");
+    btn.innerHTML =
+      '<div class="fb-perf-left">' +
+        '<div class="fb-perf-ico" aria-hidden="true">📈</div>' +
+        '<div>' +
+          '<div class="fb-perf-title">Performance</div>' +
+          '<div class="fb-perf-sub">स्कोर, सटीकता और अपनी प्रगति देखें</div>' +
+        '</div>' +
+      '</div>' +
+      '<span class="fb-perf-open">Open →</span>';
+  }
+
+  // =========================================================================
+  // Lightbox for viewing attached doubt photos fullscreen
+  // =========================================================================
+  function openImageLightbox(src) {
+    var old = document.getElementById("fbCwImgLightbox");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "fbCwImgLightbox";
+    box.innerHTML = '<img src="' + src + '" alt="Doubt Photo" />';
+    box.onclick = function () { box.remove(); };
+    document.body.appendChild(box);
+  }
+
+  // =========================================================================
+  // Careerwill-style Floating "+" Button + Animated Composer Popup Modal
+  // =========================================================================
+  var selectedPhotoDataUrl = "";
+
+  function compressImageFile(file, cb) {
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var img = new Image();
+      img.onload = function () {
+        var maxW = 900;
+        var w = img.width;
+        var h = img.height;
+        if (w > maxW) {
+          h = Math.round((h * maxW) / w);
+          w = maxW;
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        try {
+          cb(canvas.toDataURL("image/jpeg", 0.72));
+        } catch (err) {
+          cb("");
+        }
+      };
+      img.onerror = function () { cb(""); };
+      img.src = ev.target.result;
+    };
+    reader.onerror = function () { cb(""); };
+    reader.readAsDataURL(file);
+  }
+
+  function ensureFabAndModal() {
+    injectStyles();
+    if (!document.getElementById("fbCwFab")) {
+      var fab = document.createElement("button");
+      fab.id = "fbCwFab";
+      fab.type = "button";
+      fab.setAttribute("aria-label", "नया Doubt पूछें");
+      fab.textContent = "+";
+      fab.onclick = openDoubtComposerModal;
+      document.body.appendChild(fab);
+    }
+    if (!document.getElementById("fbCwDoubtModalBackdrop")) {
+      var bd = document.createElement("div");
+      bd.id = "fbCwDoubtModalBackdrop";
+      bd.innerHTML =
+        '<div id="fbCwDoubtSheet" role="dialog" aria-modal="true">' +
+          '<div class="fb-cw-sheet-handle"></div>' +
+          '<div class="fb-cw-sheet-head">' +
+            '<h3 class="fb-cw-sheet-title">💬 नया Doubt पूछें</h3>' +
+            '<button type="button" class="fb-cw-sheet-close" id="fbCwModalClose" aria-label="Close">×</button>' +
+          '</div>' +
+          '<label class="fb-cw-sheet-label" for="fbCwModalSubject">विषय चुनें</label>' +
+          '<select id="fbCwModalSubject"></select>' +
+          '<label class="fb-cw-sheet-label" for="fbCwModalText">अपना सवाल लिखें</label>' +
+          '<textarea id="fbCwModalText" placeholder="यहाँ अपना सवाल या डाउट साफ़-साफ़ लिखें..."></textarea>' +
+          '<div class="fb-cw-pick-row">' +
+            '<label class="fb-cw-pick-btn" for="fbCwModalFile">📷 गैलरी से फ़ोटो जोड़ें</label>' +
+            '<input type="file" id="fbCwModalFile" accept="image/*" style="display:none;" />' +
+          '</div>' +
+          '<div id="fbCwImgPreviewWrap">' +
+            '<img id="fbCwImgPreview" alt="Preview" />' +
+            '<span style="font-size:12px;color:#94a3b8;">फ़ोटो जुड़ गई है</span>' +
+            '<button type="button" id="fbCwImgClear" aria-label="Remove photo">×</button>' +
+          '</div>' +
+          '<button type="button" id="fbCwModalSubmit">Post Doubt</button>' +
+        '</div>';
+      document.body.appendChild(bd);
+
+      bd.addEventListener("click", function (ev) {
+        if (ev.target === bd) closeDoubtComposerModal();
+      });
+      document.getElementById("fbCwModalClose").onclick = closeDoubtComposerModal;
+
+      document.getElementById("fbCwModalFile").onchange = function () {
+        var f = this.files && this.files[0];
+        if (!f) return;
+        compressImageFile(f, function (dataUrl) {
+          if (!dataUrl) {
+            alert("फ़ोटो लोड नहीं हो सकी। कृपया दूसरी फ़ोटो चुनें।");
+            return;
+          }
+          selectedPhotoDataUrl = dataUrl;
+          var prev = document.getElementById("fbCwImgPreview");
+          var wrap = document.getElementById("fbCwImgPreviewWrap");
+          if (prev) prev.src = dataUrl;
+          if (wrap) wrap.classList.add("show");
+        });
+      };
+
+      document.getElementById("fbCwImgClear").onclick = function () {
+        selectedPhotoDataUrl = "";
+        var fi = document.getElementById("fbCwModalFile");
+        if (fi) fi.value = "";
+        var wrap = document.getElementById("fbCwImgPreviewWrap");
+        if (wrap) wrap.classList.remove("show");
+      };
+
+      document.getElementById("fbCwModalSubmit").onclick = submitModalDoubt;
+    }
+  }
+
+  function openDoubtComposerModal() {
+    ensureFabAndModal();
+    var activeCls = getActiveClass();
+    var sel = document.getElementById("fbCwModalSubject");
+    if (sel) {
+      var list = getSubjectsForClass(activeCls).filter(function (s) { return s.key !== "ALL"; });
+      sel.innerHTML = list.map(function (s) {
+        return '<option value="' + s.key + '">' + s.label + '</option>';
+      }).join("");
+      if (activeSubject && activeSubject !== "ALL") sel.value = activeSubject;
+    }
+    var bd = document.getElementById("fbCwDoubtModalBackdrop");
+    if (bd) {
+      bd.classList.add("open");
+      setTimeout(function () {
+        var tx = document.getElementById("fbCwModalText");
+        if (tx) tx.focus();
+      }, 220);
+    }
+  }
+
+  function closeDoubtComposerModal() {
+    var bd = document.getElementById("fbCwDoubtModalBackdrop");
+    if (bd) bd.classList.remove("open");
+  }
+
+  async function submitModalDoubt() {
+    var textEl = document.getElementById("fbCwModalText");
+    var selEl = document.getElementById("fbCwModalSubject");
+    var btn = document.getElementById("fbCwModalSubmit");
+    var text = textEl ? textEl.value.trim() : "";
+    if (!text && !selectedPhotoDataUrl) {
+      alert("कृपया अपना सवाल लिखें या फ़ोटो जोड़ें।");
+      return;
+    }
+    var subject = selEl ? selEl.value : "History";
+    var activeCls = getActiveClass();
+    var author = "Guest Student";
+    try {
+      var sp = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      if (sp && sp.name) author = sp.name;
+    } catch (e) {}
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = "पोस्ट हो रहा है...";
+    }
+    try {
+      var payload = {
+        author: author,
+        subject: subject,
+        text: text || "📷 फ़ोटो डाउट",
+        cls: activeCls,
+        ts: Date.now()
+      };
+      if (selectedPhotoDataUrl) payload.image = selectedPhotoDataUrl;
+
+      var baseUrl = (typeof dbURL === "string" && dbURL) ? dbURL : "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
+      var res = await fetch(baseUrl + "/doubts.json", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      var out = await res.json().catch(function () { return {}; });
+      if (out && out.name) {
+        try {
+          var mine = JSON.parse(localStorage.getItem(MINE_KEY) || "[]");
+          if (Array.isArray(mine)) {
+            mine.push(out.name);
+            localStorage.setItem(MINE_KEY, JSON.stringify(mine));
+          }
+        } catch (e) {}
+      }
+      // Reset modal state
+      if (textEl) textEl.value = "";
+      selectedPhotoDataUrl = "";
+      var fi = document.getElementById("fbCwModalFile");
+      if (fi) fi.value = "";
+      var wrap = document.getElementById("fbCwImgPreviewWrap");
+      if (wrap) wrap.classList.remove("show");
+      closeDoubtComposerModal();
+      cacheTs = 0;
+      if (typeof window.renderDoubts === "function") window.renderDoubts();
+    } catch (err) {
+      alert("नेटवर्क समस्या के कारण Doubt पोस्ट नहीं हो पाया।");
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = "Post Doubt";
+      }
+    }
+  }
+
+  function syncFabVisibility() {
+    ensureFabAndModal();
+    var fab = document.getElementById("fbCwFab");
+    var ds = document.getElementById("doubtScreen");
+    var show = !!(ds && !ds.classList.contains("hidden") && ds.offsetParent !== null);
+    if (fab) {
+      if (show) fab.classList.add("show");
+      else fab.classList.remove("show");
+    }
+    var oldBar = document.getElementById("fbDaDoubtBar");
+    if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+  }
+
+  setInterval(function () {
+    syncFabVisibility();
+    upgradeHomePerformanceCard();
+  }, 350);
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () {
+      ensureFabAndModal();
+      upgradeHomePerformanceCard();
+      syncFabVisibility();
+    });
+  } else {
+    ensureFabAndModal();
+    upgradeHomePerformanceCard();
+    syncFabVisibility();
+  }
+
 })();
