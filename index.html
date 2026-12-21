@@ -173,15 +173,11 @@
         </clipPath>
       </defs>
 
-      <!-- 3) Outer Yellow-Green-Teal Gradient Circle -->
       <circle class="fb-sp-ring-stroke" cx="256" cy="256" r="228" fill="none" stroke="url(#fbRingGrad)" stroke-width="11" stroke-linecap="round" />
 
-      <!-- 1) FB Metallic Letters — Zoom Out into Exact Position -->
       <g class="fb-sp-letters" clip-path="url(#fbWaveCutLetters)">
-        <!-- Bold F -->
         <path fill="url(#fbMetalF)" stroke="#111214" stroke-width="2"
           d="M104,126 H236 V176 H160 V198 H231 V244 H160 V336 H104 Z" />
-        <!-- Bold B -->
         <path fill="url(#fbMetalB)" stroke="#0d0e10" stroke-width="2"
           d="M246,126 H344 C394,126 420,148 420,182 C420,206 406,222 384,230 C412,238 428,256 428,284 C428,318 398,342 346,342 H246 Z
              M304,174 V208 H344 C359,208 366,200 366,191 C366,181 359,174 344,174 Z
@@ -189,13 +185,11 @@
           fill-rule="evenodd" />
       </g>
 
-      <!-- 2a) Yellow/Orange Wave Swoosh — Draws Left to Right -->
       <g clip-path="url(#fbClipYellow)">
         <path fill="url(#fbWaveYellow)"
           d="M84,376 Q142,292 246,326 Q356,368 450,334 Q388,412 248,370 Q154,340 84,376 Z" />
       </g>
 
-      <!-- 2b) Black Wave Swoosh — Draws Left to Right Right After Yellow -->
       <g clip-path="url(#fbClipBlack)">
         <path fill="#0a0a0a"
           d="M90,384 Q158,344 252,374 Q344,404 410,398 Q336,442 238,402 Q162,372 90,384 Z" />
@@ -644,12 +638,12 @@
 <script src="result.js?v=15"></script>
 <script src="nav_ai.js?v=21"></script>
 <script src="offline_dl.js?v=6"></script>
-<script src="ai_bubble.js?v=27"></script>
+<script src="ai_bubble.js?v=29"></script>
 <script src="admin_manage.js?v=2"></script>
 <script src="admin_auth.js?v=4"></script>
 <script src="theme_toggle.js?v=2"></script>
 <script src="ai_tracker.js?v=1"></script>
-<script src="doubt_alerts.js?v=4"></script>
+<script src="doubt_alerts.js?v=5"></script>
 <script src="push_onesignal.js?v=6"></script>
 <script src="class_switcher.js?v=6"></script>
 <script src="safe_login.js?v=9"></script>
@@ -704,7 +698,7 @@
 <script src="streak.js?v=6"></script>
 <script src="header_fix.js?v=4"></script>
 <script src="profile_page.js?v=4"></script>
-<script src="back_resume.js?v=8"></script>
+<script src="back_resume.js?v=9"></script>
 <script src="battle_1v1.js?v=2"></script>
 <script src="student_card.js?v=10"></script>
 <script src="refer_coins.js?v=5"></script>
@@ -712,11 +706,11 @@
 <script src="reels_quiz.js?v=2"></script>
 <script src="study_pro.js?v=3"></script>
 <script src="ui_polish.js?v=1"></script>
-<script src="doubt_forum_ui.js?v=1"></script>
+<script src="doubt_forum_ui.js?v=2"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=140").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=143").catch(function () {});
     });
   }
 </script>
