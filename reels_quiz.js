@@ -27,6 +27,7 @@
   var combo = 0;
   var isAppending = false;
   var answeredMap = {};
+  var savedScrollTop = 0;
 
   function todayStr() {
     var d = new Date();
@@ -361,7 +362,12 @@
   }
 
   function askAiForReelQuestion(item) {
-    closeReelsQuiz();
+    var feed = document.getElementById("fbReelsFeed");
+    savedScrollTop = feed ? feed.scrollTop : 0;
+    window.fbReturnToReelsAfterAi = true;
+    var ov = document.getElementById("fbReelsOverlay");
+    if (ov) ov.classList.add("hidden");
+    document.body.classList.remove("fb-reels-open");
     if (typeof window.switchBottomTab === "function") window.switchBottomTab("ai");
     setTimeout(function () {
       var optsText = item.options.map(function (o, i) {
@@ -573,11 +579,40 @@
   }
 
   function closeReelsQuiz() {
+    window.fbReturnToReelsAfterAi = false;
     var ov = document.getElementById("fbReelsOverlay");
     if (ov) ov.classList.add("hidden");
     document.body.classList.remove("fb-reels-open");
   }
 
+  function resumeReelsQuiz() {
+    var ov = ensureOverlay();
+    var feed = document.getElementById("fbReelsFeed");
+    if (!feed || !feed.children.length) {
+      openReelsQuiz();
+      return;
+    }
+    ov.classList.remove("hidden");
+    document.body.classList.add("fb-reels-open");
+    var restore = function () {
+      if (!feed) return;
+      var prevB = feed.style.scrollBehavior;
+      feed.style.scrollBehavior = "auto";
+      feed.scrollTop = savedScrollTop;
+      feed.style.scrollBehavior = prevB || "";
+    };
+    restore();
+    if (typeof requestAnimationFrame === "function") {
+      requestAnimationFrame(function () {
+        restore();
+        requestAnimationFrame(restore);
+      });
+    }
+    setTimeout(restore, 60);
+    setTimeout(restore, 180);
+  }
+
   window.fbOpenReelsQuiz = openReelsQuiz;
   window.fbCloseReelsQuiz = closeReelsQuiz;
+  window.fbResumeReelsQuiz = resumeReelsQuiz;
 })();
