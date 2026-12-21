@@ -1,12 +1,12 @@
 /* Focus Board — Class 12 Arts Home Science (2026-27 Official Pattern + PYQ Master Bank)
- * Chapter: 9. बच्चों, युवाओं व वृद्धजनों की सहायक सेवाएँ — Exact 100 Unique MCQs
+ * Chapter: 9. बच्चों, युवाओं और वृद्धजनों के लिए सहायक सेवाओं का प्रबंधन — Exact 100 Unique MCQs
  */
 (function () {
   "use strict";
   if (typeof allQuestions === "undefined" || !allQuestions) return;
   if (!allQuestions["Home Science"]) allQuestions["Home Science"] = {};
 
-  allQuestions["Home Science"]["9. बच्चों, युवाओं व वृद्धजनों की सहायक सेवाएँ"] = [
+  allQuestions["Home Science"]["9. बच्चों, युवाओं और वृद्धजनों के लिए सहायक सेवाओं का प्रबंधन"] = [
     /* === भाग 1: मुख्य अवधारणाएँ एवं सर्वाधिक पूछे गए PYQ (50 प्रश्न) === */
     {"q":"मानव जीवन के किन तीन आयु वर्गों को विशेष देखभाल व सहायक सेवाओं की सर्वाधिक आवश्यकता होती है?","options":["केवल खिलाड़ी","केवल व्यापारी","बच्चे, युवा (किशोर) और वृद्धजन","केवल अभिनेता"],"answer":2},
     {"q":"भारत में 'असहाय और देखभाल की आवश्यकता वाले बच्चों' के लिए कौन-सी योजना संचालित है?","options":["फास्टैग","किसान सम्मान निधि","वाहन बीमा","मिशन वात्सल्य / एकीकृत बाल संरक्षण योजना (ICPS)"],"answer":3},
