@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v139";
+const CACHE_NAME = "focus-board-v140";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -79,7 +79,8 @@ const APP_SHELL = [
   "./power_hub.js?v=8",
   "./reels_quiz.js?v=2",
   "./study_pro.js?v=3",
-  "./ui_polish.js?v=1"
+  "./ui_polish.js?v=1",
+  "./doubt_forum_ui.js?v=1"
 ];
 
 function fetchWithTimeout(req, ms) {
