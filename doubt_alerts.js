@@ -581,12 +581,17 @@
 
   function injectControlBars() {
     injectStyles();
-    var doubtScreen = document.getElementById("doubtScreen");
-    if (doubtScreen && !document.getElementById("fbDaDoubtBar")) {
-      var h2 = doubtScreen.querySelector("h2");
-      var bar = createControlBar("fbDaDoubt");
-      if (h2 && h2.nextSibling) doubtScreen.insertBefore(bar, h2.nextSibling);
-      else doubtScreen.appendChild(bar);
+    // Remove old sound bar from #doubtScreen if present
+    var oldDoubtBar = document.getElementById("fbDaDoubtBar");
+    if (oldDoubtBar && oldDoubtBar.parentNode) oldDoubtBar.parentNode.removeChild(oldDoubtBar);
+
+    // Place Alert Sound chooser cleanly inside 3-line side menu (#sideDrawer)
+    var drawer = document.getElementById("sideDrawer");
+    if (drawer && !document.getElementById("fbDaDrawerBar")) {
+      var bar = createControlBar("fbDaDrawer");
+      bar.style.margin = "12px 0";
+      var wrap = drawer.querySelector(".drawer-content, .drawer-body, .pw-drawer-body") || drawer;
+      wrap.appendChild(bar);
     }
 
     var notifScreen = document.getElementById("notifScreen");
@@ -638,6 +643,15 @@
     });
 
     feed.insertBefore(box, feed.firstChild);
+  }
+
+  var origOpenSideMenu = window.openSideMenu;
+  if (typeof origOpenSideMenu === "function") {
+    window.openSideMenu = function () {
+      var r = origOpenSideMenu.apply(this, arguments);
+      setTimeout(injectControlBars, 60);
+      return r;
+    };
   }
 
   var origOpenNotif = window.openNotifications;
