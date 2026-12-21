@@ -1,4 +1,4 @@
-/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v5 — Fixed qbank overwrite bug)
+/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v6 — Fixed qbank overwrite bug)
  * - Adds BSEB/NCERT Class 10th (6 subjects) + Class 12th Arts English (Rainbow + Story of English) & Home Science
  * - Sub-book picker inside Chapters screen for:
  *     • Class 10 Science: Physics | Chemistry | Biology
@@ -85,11 +85,31 @@
   }
 
   /* ---------- BSEB / NCERT CHAPTER DATA ---------- */
+  function mergeSubjectDefaults(subjectKey, defaultsObj) {
+    var existing = (allQuestions[subjectKey] && typeof allQuestions[subjectKey] === "object") ? allQuestions[subjectKey] : {};
+    var merged = {};
+    // 1) Preserve exact canonical number-wise order from defaultsObj
+    Object.keys(defaultsObj).forEach(function (ch) {
+      if (Array.isArray(existing[ch]) && existing[ch].length > 0) {
+        merged[ch] = existing[ch];
+      } else {
+        merged[ch] = defaultsObj[ch];
+      }
+    });
+    // 2) Keep any extra custom/qbank chapters not listed in defaultsObj
+    Object.keys(existing).forEach(function (ch) {
+      if (!Object.prototype.hasOwnProperty.call(merged, ch)) {
+        merged[ch] = existing[ch];
+      }
+    });
+    allQuestions[subjectKey] = merged;
+  }
+
   function registerSyllabi() {
     if (typeof allQuestions === "undefined" || !allQuestions) return;
 
     // Class 12th Arts: English (Rainbow Part-2 Prose + Poetry + Story of English)
-    if (!allQuestions["English"] || !Object.keys(allQuestions["English"]).length) allQuestions["English"] = {
+    mergeSubjectDefaults("English", {
       "Prose 1: Indian Civilization and Culture": [
         { q: "Who wrote 'Indian Civilization and Culture'?", options: ["Dr. Zakir Hussain", "Mahatma Gandhi", "Manohar Malgonkar", "Martin Luther King Jr."], answer: 1 },
         { q: "According to Mahatma Gandhi, what is the true sign of civilization?", options: ["Luxury", "Performance of duty and moral conduct", "Industrial growth", "Wealth"], answer: 1 },
@@ -125,10 +145,10 @@
       "Story of English 4: English as a World Language": [],
       "Story of English 5: Story of English Drama": [],
       "Story of English 6: Story of the Novel in English": []
-    };
+    });
 
     // Class 12th Arts: Home Science (Serial 1-16, NCERT / BSEB)
-    if (!allQuestions["Home Science"] || !Object.keys(allQuestions["Home Science"]).length) allQuestions["Home Science"] = {
+    mergeSubjectDefaults("Home Science", {
       "1. कार्य, आजीविका तथा जीविका": [
         { q: "संतुलित आहार में कौन-से तत्व होना आवश्यक हैं?", options: ["केवल कार्बोहाइड्रेट", "केवल वसा", "सभी पोषक तत्व सही अनुपात में", "केवल पानी"], answer: 2 },
         { q: "स्वस्थ जीवन के लिए प्रतिदिन कम से कम कितना पानी पीना चाहिए?", options: ["1-2 गिलास", "6-8 गिलास", "केवल भोजन के साथ", "बिल्कुल नहीं"], answer: 1 }
@@ -148,10 +168,10 @@
       "14. उपभोक्ता शिक्षा और संरक्षण": [],
       "15. विकास संचार तथा पत्रकारिता": [],
       "16. निगमित संप्रेषण तथा जनसंपर्क": []
-    };
+    });
 
     // Class 10th: Science (Split into Physics / Chemistry / Biology)
-    if (!allQuestions["10_Science"] || !Object.keys(allQuestions["10_Science"]).length) allQuestions["10_Science"] = {
+    mergeSubjectDefaults("10_Science", {
       "भौतिकी: 1. प्रकाश – परावर्तन तथा अपवर्तन": [
         { q: "समतल दर्पण द्वारा बना प्रतिबिंब कैसा होता है?", options: ["वास्तविक", "काल्पनिक (आभासी)", "दोनों", "इनमें से कोई नहीं"], answer: 1 },
         { q: "प्रकाश के परावर्तन के कितने नियम होते हैं?", options: ["1", "2", "3", "4"], answer: 1 }
@@ -177,10 +197,10 @@
       "जीव विज्ञान: 4. आनुवंशिकता एवं जैव विकास": [],
       "जीव विज्ञान: 5. हमारा पर्यावरण": [],
       "जीव विज्ञान: 6. प्राकृतिक संसाधनों का प्रबंधन": []
-    };
+    });
 
     // Class 10th: Social Science (History / Geography / Political Science / Economics)
-    if (!allQuestions["10_SocialScience"] || !Object.keys(allQuestions["10_SocialScience"]).length) allQuestions["10_SocialScience"] = {
+    mergeSubjectDefaults("10_SocialScience", {
       "इतिहास 1: यूरोप में राष्ट्रवाद": [
         { q: "इटली एवं जर्मनी वर्तमान में किस महादेश के अंतर्गत आते हैं?", options: ["एशिया", "यूरोप", "अफ्रीका", "उत्तरी अमेरिका"], answer: 1 },
         { q: "रक्त एवं लौह की नीति का अवलंबन किसने किया था?", options: ["मेजिनी", "हिटलर", "बिस्मार्क", "विलियम प्रथम"], answer: 2 }
@@ -210,7 +230,7 @@
       "अर्थशास्त्र 5: रोजगार एवं सेवाएँ": [],
       "अर्थशास्त्र 6: वैश्वीकरण": [],
       "अर्थशास्त्र 7: उपभोक्ता जागरण एवं संरक्षण": []
-    };
+    });
 
     // Class 10th: Maths (NCERT / BSEB)
     if (!allQuestions["10_Maths"]) {
