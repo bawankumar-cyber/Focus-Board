@@ -1,4 +1,4 @@
-/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v2)
+/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v5 — Fixed qbank overwrite bug)
  * - Adds BSEB/NCERT Class 10th (6 subjects) + Class 12th Arts English (Rainbow + Story of English) & Home Science
  * - Sub-book picker inside Chapters screen for:
  *     • Class 10 Science: Physics | Chemistry | Biology
@@ -89,7 +89,7 @@
     if (typeof allQuestions === "undefined" || !allQuestions) return;
 
     // Class 12th Arts: English (Rainbow Part-2 Prose + Poetry + Story of English)
-    allQuestions["English"] = {
+    if (!allQuestions["English"] || !Object.keys(allQuestions["English"]).length) allQuestions["English"] = {
       "Prose 1: Indian Civilization and Culture": [
         { q: "Who wrote 'Indian Civilization and Culture'?", options: ["Dr. Zakir Hussain", "Mahatma Gandhi", "Manohar Malgonkar", "Martin Luther King Jr."], answer: 1 },
         { q: "According to Mahatma Gandhi, what is the true sign of civilization?", options: ["Luxury", "Performance of duty and moral conduct", "Industrial growth", "Wealth"], answer: 1 },
@@ -128,7 +128,7 @@
     };
 
     // Class 12th Arts: Home Science (Serial 1-16, NCERT / BSEB)
-    allQuestions["Home Science"] = {
+    if (!allQuestions["Home Science"] || !Object.keys(allQuestions["Home Science"]).length) allQuestions["Home Science"] = {
       "1. कार्य, आजीविका तथा जीविका": [
         { q: "संतुलित आहार में कौन-से तत्व होना आवश्यक हैं?", options: ["केवल कार्बोहाइड्रेट", "केवल वसा", "सभी पोषक तत्व सही अनुपात में", "केवल पानी"], answer: 2 },
         { q: "स्वस्थ जीवन के लिए प्रतिदिन कम से कम कितना पानी पीना चाहिए?", options: ["1-2 गिलास", "6-8 गिलास", "केवल भोजन के साथ", "बिल्कुल नहीं"], answer: 1 }
@@ -151,7 +151,7 @@
     };
 
     // Class 10th: Science (Split into Physics / Chemistry / Biology)
-    allQuestions["10_Science"] = {
+    if (!allQuestions["10_Science"] || !Object.keys(allQuestions["10_Science"]).length) allQuestions["10_Science"] = {
       "भौतिकी: 1. प्रकाश – परावर्तन तथा अपवर्तन": [
         { q: "समतल दर्पण द्वारा बना प्रतिबिंब कैसा होता है?", options: ["वास्तविक", "काल्पनिक (आभासी)", "दोनों", "इनमें से कोई नहीं"], answer: 1 },
         { q: "प्रकाश के परावर्तन के कितने नियम होते हैं?", options: ["1", "2", "3", "4"], answer: 1 }
@@ -180,7 +180,7 @@
     };
 
     // Class 10th: Social Science (History / Geography / Political Science / Economics)
-    allQuestions["10_SocialScience"] = {
+    if (!allQuestions["10_SocialScience"] || !Object.keys(allQuestions["10_SocialScience"]).length) allQuestions["10_SocialScience"] = {
       "इतिहास 1: यूरोप में राष्ट्रवाद": [
         { q: "इटली एवं जर्मनी वर्तमान में किस महादेश के अंतर्गत आते हैं?", options: ["एशिया", "यूरोप", "अफ्रीका", "उत्तरी अमेरिका"], answer: 1 },
         { q: "रक्त एवं लौह की नीति का अवलंबन किसने किया था?", options: ["मेजिनी", "हिटलर", "बिस्मार्क", "विलियम प्रथम"], answer: 2 }
