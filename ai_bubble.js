@@ -2598,6 +2598,14 @@
     document.body.classList.remove("ai-full-open");
     if (typeof window.toggleAiSettingsPanel === "function") window.toggleAiSettingsPanel(false);
     window.toggleAiHistoryDrawer(false);
+    if (window.fbReturnToReelsAfterAi && typeof window.fbResumeReelsQuiz === "function") {
+      window.fbReturnToReelsAfterAi = false;
+      var aiScR = document.getElementById("aiGuruScreen");
+      if (aiScR) aiScR.classList.add("hidden");
+      window.fbResumeReelsQuiz();
+      setTimeout(updateVisibility, 15);
+      return;
+    }
     if (typeof window.fbCloseAiGuru === "function") {
       window.fbCloseAiGuru();
       setTimeout(updateVisibility, 15);
