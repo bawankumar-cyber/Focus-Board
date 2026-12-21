@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v132";
+const CACHE_NAME = "focus-board-v133";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,19 +7,20 @@ const APP_SHELL = [
   "./style.css?v=9",
   "./result.css?v=9",
   "./nav_ai.css?v=9",
+  "./class_isolation.js?v=2",
   "./script.js?v=9",
   "./result.js?v=15",
-  "./nav_ai.js?v=20",
+  "./nav_ai.js?v=21",
   "./offline_dl.js?v=6",
   "./ai_bubble.js?v=27",
   "./admin_manage.js?v=2",
-  "./admin_auth.js?v=3",
+  "./admin_auth.js?v=4",
   "./theme_toggle.js?v=2",
   "./ai_tracker.js?v=1",
   "./doubt_alerts.js?v=4",
   "./push_onesignal.js?v=6",
-  "./class_switcher.js?v=4",
-  "./safe_login.js?v=8",
+  "./class_switcher.js?v=5",
+  "./safe_login.js?v=9",
   "./qbank_12_eng_hsc.js?v=1",
   "./qbank_12_hist_ch1.js?v=1",
   "./qbank_12_hist_ch2.js?v=2",
@@ -36,6 +37,22 @@ const APP_SHELL = [
   "./qbank_12_hist_ch13.js?v=1",
   "./qbank_12_hist_ch14.js?v=1",
   "./qbank_12_hist_ch15.js?v=1",
+  "./qbank_12_hsc_ch1.js?v=1",
+  "./qbank_12_hsc_ch2.js?v=1",
+  "./qbank_12_hsc_ch3.js?v=1",
+  "./qbank_12_hsc_ch4.js?v=1",
+  "./qbank_12_hsc_ch5.js?v=1",
+  "./qbank_12_hsc_ch6.js?v=1",
+  "./qbank_12_hsc_ch7.js?v=1",
+  "./qbank_12_hsc_ch8.js?v=1",
+  "./qbank_12_hsc_ch9.js?v=2",
+  "./qbank_12_hsc_ch10.js?v=1",
+  "./qbank_12_hsc_ch11.js?v=1",
+  "./qbank_12_hsc_ch12.js?v=1",
+  "./qbank_12_hsc_ch13.js?v=1",
+  "./qbank_12_hsc_ch14.js?v=1",
+  "./qbank_12_hsc_ch15.js?v=1",
+  "./qbank_12_hsc_ch16.js?v=1",
   "./mindmaps_12_history.js?v=1",
   "./mindmaps_12_geo.js?v=1",
   "./mindmaps_12_pol.js?v=1",
@@ -47,7 +64,7 @@ const APP_SHELL = [
   "./streak.js?v=4",
   "./header_fix.js?v=4",
   "./profile_page.js?v=4",
-  "./back_resume.js?v=4",
+  "./back_resume.js?v=6",
   "./battle_1v1.js?v=2",
   "./student_card.js?v=10",
   "./refer_coins.js?v=5",
@@ -56,6 +73,21 @@ const APP_SHELL = [
   "./study_pro.js?v=3",
   "./ui_polish.js?v=1"
 ];
+
+function fetchWithTimeout(req, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("timeout")), ms);
+    fetch(req)
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
+  });
+}
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -90,10 +122,10 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   if (!req.url.startsWith("http")) return;
 
-  // Navigation (opening app / index.html offline): NEVER show ERR_FAILED
+  // 1) Navigation (index.html): fast 2.5s timeout -> instant cached shell on slow net
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
+      fetchWithTimeout(req, 2500)
         .then((res) => {
           if (res && res.ok) {
             const clone = res.clone();
@@ -113,24 +145,40 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const url = req.url;
-  const isSameOrigin = url.startsWith(self.location.origin);
+  const isSameOrigin = req.url.startsWith(self.location.origin);
 
-  event.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res && res.ok && isSameOrigin) {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(req, clone).catch(() => {});
-          });
+  // 2) Same-origin JS / CSS / Images / Manifest: CACHE-FIRST (instant 0ms, zero old-UI flash!)
+  if (isSameOrigin) {
+    event.respondWith(
+      caches.match(req).then((cached) => {
+        if (cached) {
+          // Silently keep cache fresh in background
+          fetch(req)
+            .then((res) => {
+              if (res && res.ok) {
+                const clone = res.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(req, clone).catch(() => {}));
+              }
+            })
+            .catch(() => {});
+          return cached;
         }
-        return res;
+        return fetch(req)
+          .then((res) => {
+            if (res && res.ok) {
+              const clone = res.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(req, clone).catch(() => {}));
+            }
+            return res;
+          })
+          .catch(() => caches.match(req, { ignoreSearch: true }));
       })
-      .catch(() =>
-        caches.match(req).then((m) => m || caches.match(req, { ignoreSearch: true }))
-      )
-  );
+    );
+    return;
+  }
+
+  // 3) External requests (Firebase, OneSignal, etc.): normal network
+  event.respondWith(fetch(req));
 });
 
 self.addEventListener("notificationclick", (event) => {
