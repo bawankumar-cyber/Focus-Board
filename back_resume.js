@@ -652,23 +652,15 @@
         }
       }
 
-      /* 7. On Home screen with empty stack: double-back opens sleek "Exit app?" modal */
-      var now = Date.now();
-      if (lastBackExitTs && (now - lastBackExitTs < 2500)) {
-        lastBackExitTs = 0;
-        showAppExitConfirm(function () {
-          try { window.close(); } catch (e) {}
-          try {
-            if (depth > 0) window.history.go(-(depth + 1));
-            else window.history.back();
-          } catch (e) {}
-        });
-        pushTrustedGuard();
-        return;
-      }
-      lastBackExitTs = now;
-      showToast("बाहर निकलने के लिए फिर से Back दबाएँ");
-      /* Re-arm guard so single Back NEVER closes the app */
+      /* 7. On Home screen with empty stack: SINGLE Back press opens "Exit app?" modal */
+      lastBackExitTs = 0;
+      showAppExitConfirm(function () {
+        try { window.close(); } catch (e) {}
+        try {
+          if (depth > 0) window.history.go(-(depth + 1));
+          else window.history.back();
+        } catch (e) {}
+      });
       pushTrustedGuard();
       if (depth < 2) pushTrustedGuard();
     });
