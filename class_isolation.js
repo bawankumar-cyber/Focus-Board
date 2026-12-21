@@ -1,13 +1,15 @@
-/* Focus Board — Complete Class 10th vs Class 12th Data Isolation (class_isolation.js v1)
+/* Focus Board — Complete Class 10th vs Class 12th Data Isolation (class_isolation.js v2)
  * - Loads FIRST before all app modules (right before script.js)
  * - Guarantees 100% SEPARATE data buckets for Class 10th and Class 12th Arts:
  *     • XP points, Level, Gold Coins, Scratch Card, Rapid-Fire Best, Unlocks
  *     • Daily Study Streak, Daily Missions, Board Goal, Badges
- *     • Study Resume, Subject Progress, Active Quiz Resume
- *     • Performance / Stats
- *     • Reels Quiz saved & daily counter
+ *     • Study Resume, Subject Progress, Active Quiz Resume, Offline Downloads
+ *     • Performance / Stats, Reels Quiz, Referral Quiz Session
+ *     • Notifications, Doubt Alert Logs, Seen Doubts, My Doubts, Alert Sound & Style, Update Banner
+ *     • AI Guru Chat History, Active Session & Saved Sessions
  *     • Firebase XP Leaderboard (/xp_leaderboard vs /xp_leaderboard_10)
  *     • Firebase 1v1 Challenges (/id_challenges vs /id_challenges_10)
+ *     • Firebase Notifications & Latest Update (/notes/_notifications vs /notes/_notifications_10, /notes/_latest_update vs /notes/_latest_update_10)
  * - Keeps ALL existing Class 12th Arts data & keys 100% UNTOUCHED (no suffix).
  * - Uses "__c10" suffix for Class 10th keys so NOTHING ever leaks between 10th and 12th.
  * - Identity/Account keys (login, password, student ID, avatar, app lock, theme) remain shared.
@@ -40,24 +42,40 @@
     /* Daily Streak */
     fb_study_streak_v1: true,
 
-    /* Study Progress & Active Quiz */
+    /* Study Progress, Active Quiz & Offline Downloads */
     fb_last_study_v1: true,
     fb_study_subject_hits_v1: true,
     fb_active_quiz_v1: true,
+    focusBoardOfflineChapters: true,
 
     /* Performance & Stats */
     studentStats: true,
     performance: true,
     quizPerf: true,
 
-    /* Reels Quiz */
+    /* Reels Quiz & Referral Quiz Session */
     fb_reels_saved_v1: true,
     fb_reels_today_v1: true,
+    fb_ref_quiz_session_v1: true,
 
     /* Student Card / Missions / Goal / Badge */
     fb_daily_mission_v1: true,
     fb_board_goal_v1: true,
-    fb_my_badge_v1: true
+    fb_my_badge_v1: true,
+
+    /* Notifications, Updates & Doubt Alerts */
+    focusBoardSeenDoubts_v1: true,
+    focusBoardDoubtNotifLog_v1: true,
+    focusBoardMyDoubts_v1: true,
+    focusBoardDoubtAlertOn_v1: true,
+    focusBoardNotifSound: true,
+    focusBoardDoubtSoundStyle_v1: true,
+    seenUpdateId: true,
+
+    /* AI Guru Chat History & Sessions */
+    focusBoardAiGuruActiveSession_v2: true,
+    focusBoardAiGuruHistory_v1: true,
+    focusBoardAiGuruSessions_v2: true
   };
 
   /* Keep originals safely so our class check never recurses */
@@ -127,7 +145,7 @@
     return origRemoveItem.call(this, mapKey(this, key));
   };
 
-  /* Patch window.fetch to partition Firebase XP Leaderboard & 1v1 Battleground for Class 10th */
+  /* Patch window.fetch to partition Firebase nodes for Class 10th */
   if (typeof window.fetch === "function") {
     var origFetch = window.fetch.bind(window);
     window.fetch = function (input, init) {
@@ -136,18 +154,33 @@
           var urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
           if (urlStr && urlStr.indexOf(DB_HOST) !== -1) {
             var newUrl = urlStr;
+
             /* Route Class 10th XP Leaderboard to separate node */
             if (newUrl.indexOf("/xp_leaderboard_10") === -1) {
               newUrl = newUrl
                 .replace("/xp_leaderboard.json", "/xp_leaderboard_10.json")
                 .replace("/xp_leaderboard/", "/xp_leaderboard_10/");
             }
+
             /* Route Class 10th 1v1 Battleground challenges to separate node */
             if (newUrl.indexOf("/id_challenges_10") === -1) {
               newUrl = newUrl
                 .replace("/id_challenges.json", "/id_challenges_10.json")
                 .replace("/id_challenges/", "/id_challenges_10/");
             }
+
+            /* Route Class 10th Notifications & Latest Update banner to separate nodes */
+            if (newUrl.indexOf("/notes/_notifications_10") === -1) {
+              newUrl = newUrl
+                .replace("/notes/_notifications.json", "/notes/_notifications_10.json")
+                .replace("/notes/_notifications/", "/notes/_notifications_10/");
+            }
+            if (newUrl.indexOf("/notes/_latest_update_10") === -1) {
+              newUrl = newUrl
+                .replace("/notes/_latest_update.json", "/notes/_latest_update_10.json")
+                .replace("/notes/_latest_update/", "/notes/_latest_update_10/");
+            }
+
             if (newUrl !== urlStr) {
               if (typeof input === "string") {
                 return origFetch(newUrl, init);
