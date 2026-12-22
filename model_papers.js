@@ -1,16 +1,18 @@
-/* Focus Board — Model Papers Module (model_papers.js v3)
+/* Focus Board — Model Papers Module (model_papers.js v4)
  * - Adds a matching "Model Paper" card directly on #homeScreen:
  *     BELOW #homeScreen .subject-grid (below English/subject cards)
  *     ABOVE .doubt-main-btn (Ask a Doubt)
  * - Does NOT modify the 3-line side drawer menu at all.
- * - Class 12 Arts & Class 10 separated cleanly:
+ * - Strict Class 10th & Class 12th Arts separation:
  *     Firebase RTDB: /notes/_model_papers_12 and /notes/_model_papers_10
  *     Local Cache:   fb_model_papers_v1_12 and fb_model_papers_v1_10
- * - Supports Google Drive PDF links (in-app /preview modal + open externally)
- * - Every paper has two buttons:
- *     1) 📄 पेपर खोलें
- *     2) 🤖 AI Guru हल (Solved Answer PDF link card + in-app preview + AI Guru chat button)
- * - Verified Admin (focusBoardIsAdmin === "1") can Add / Edit / Delete model papers & save solutions.
+ * - Reads real student class via window.fbGetActiveClassKey() ("10" | "12")
+ *   so Class 10th students ALWAYS open Class 10th papers directly and
+ *   Class 12th students ALWAYS open Class 12th papers directly.
+ * - Admin-only Class 10th / Class 12th switcher inside Model Papers view
+ *   + Class selector inside Add / Edit modal (switches subjects dynamically).
+ * - Strict targetClass & subject filter prevents 12th papers from leaking into 10th.
+ * - Supports Google Drive PDF links (in-app /preview modal + open externally).
  */
 (function () {
   "use strict";
@@ -43,36 +45,59 @@
     { key: "Sanskrit", label: "Sanskrit", hi: "संस्कृत", icon: "🕉️" }
   ];
 
-  var state = {
-    papers: [],
-    loading: false,
-    filterSub: "ALL",
-    editingId: null,
-    activeSolPaper: null,
-    activeSolTab: "objective"
+  var SUBJECTS_12_ONLY = {
+    "History": true,
+    "Geography": true,
+    "Political Science": true,
+    "Home Science": true
   };
 
-  function getActiveClass() {
-    try {
-      if (typeof window.fbGetActiveClass === "function") {
-        return window.fbGetActiveClass() === "10th" ? "10th" : "12th";
-      }
-      var raw = localStorage.getItem("fb_active_class_v1") || "";
-      if (raw === "10th" || raw === "10") return "10th";
-    } catch (e) {}
+  var SUBJECTS_10_ONLY = {
+    "Science": true,
+    "Social Science": true,
+    "Mathematics": true,
+    "Sanskrit": true
+  };
+
+  var state = {
+    papers: [],
+    homePapersCount: 0,
+    loading: false,
+    filterSub: "ALL",
+    adminClass: null,
+    editingId: null,
+    editingOriginClass: null,
+    activeSolPaper: null
+  };
+
+  function normalizeClass(val) {
+    var s = String(val == null ? "" : val).toLowerCase().trim();
+    if (s === "10" || s === "10th" || s.indexOf("10") !== -1) return "10th";
     return "12th";
   }
 
-  function getSubjects() {
-    return getActiveClass() === "10th" ? SUBJECTS_10 : SUBJECTS_12;
-  }
-
-  function getDbNode() {
-    return getActiveClass() === "10th" ? "notes/_model_papers_10" : "notes/_model_papers_12";
-  }
-
-  function getCacheKey() {
-    return getActiveClass() === "10th" ? "fb_model_papers_v1_10" : "fb_model_papers_v1_12";
+  function getActiveClass() {
+    try {
+      if (typeof window.fbGetActiveClassKey === "function") {
+        return String(window.fbGetActiveClassKey()) === "10" ? "10th" : "12th";
+      }
+      if (typeof window.fbGetActiveClass === "function") {
+        return normalizeClass(window.fbGetActiveClass());
+      }
+      var keys = ["fb_selected_class", "fbSelectedClass", "selectedClass", "fb_active_class_v1"];
+      for (var i = 0; i < keys.length; i++) {
+        var raw = localStorage.getItem(keys[i]);
+        if (raw && String(raw).indexOf("10") !== -1) return "10th";
+        if (raw && String(raw).indexOf("12") !== -1) return "12th";
+      }
+      var profRaw = localStorage.getItem("studentProfile");
+      if (profRaw) {
+        var p = JSON.parse(profRaw);
+        var cls = p && (p.cls || p.class || p.studentClass);
+        if (cls) return normalizeClass(cls);
+      }
+    } catch (e) {}
+    return "12th";
   }
 
   function isAdmin() {
@@ -82,6 +107,35 @@
     } catch (e) {
       return false;
     }
+  }
+
+  function getViewClass() {
+    if (isAdmin() && (state.adminClass === "10th" || state.adminClass === "12th")) {
+      return state.adminClass;
+    }
+    return getActiveClass();
+  }
+
+  function getSubjects(cls) {
+    return (cls || getViewClass()) === "10th" ? SUBJECTS_10 : SUBJECTS_12;
+  }
+
+  function getDbNode(cls) {
+    return (cls || getViewClass()) === "10th" ? "notes/_model_papers_10" : "notes/_model_papers_12";
+  }
+
+  function getCacheKey(cls) {
+    return (cls || getViewClass()) === "10th" ? "fb_model_papers_v1_10" : "fb_model_papers_v1_12";
+  }
+
+  function isPaperAllowedForClass(item, cls) {
+    if (!item || typeof item !== "object") return false;
+    var tc = item.targetClass ? normalizeClass(item.targetClass) : "";
+    if (tc && tc !== cls) return false;
+    var sub = String(item.subject || "").trim();
+    if (cls === "10th" && SUBJECTS_12_ONLY[sub]) return false;
+    if (cls === "12th" && SUBJECTS_10_ONLY[sub]) return false;
+    return true;
   }
 
   function esc(str) {
@@ -112,10 +166,14 @@
     return u;
   }
 
-  function findSubjectMeta(key) {
-    var list = getSubjects();
+  function findSubjectMeta(key, cls) {
+    var list = getSubjects(cls);
     for (var i = 0; i < list.length; i++) {
       if (list[i].key === key) return list[i];
+    }
+    var other = cls === "10th" ? SUBJECTS_12 : SUBJECTS_10;
+    for (var j = 0; j < other.length; j++) {
+      if (other[j].key === key) return other[j];
     }
     return { key: key || "Other", label: key || "Other", hi: "", icon: "📄" };
   }
@@ -125,37 +183,39 @@
     return !!String(p.answerPdfUrl || "").trim();
   }
 
-  function loadCache() {
+  function loadCache(cls) {
+    var targetCls = cls || getViewClass();
     try {
-      var raw = localStorage.getItem(getCacheKey());
+      var raw = localStorage.getItem(getCacheKey(targetCls));
       if (!raw) return [];
       var arr = JSON.parse(raw);
-      return Array.isArray(arr) ? arr : [];
+      if (!Array.isArray(arr)) return [];
+      return arr.filter(function (item) {
+        return isPaperAllowedForClass(item, targetCls);
+      });
     } catch (e) {
       return [];
     }
   }
 
-  function saveCache(list) {
+  function saveCache(list, cls) {
+    var targetCls = cls || getViewClass();
     try {
-      localStorage.setItem(getCacheKey(), JSON.stringify(list || []));
+      localStorage.setItem(getCacheKey(targetCls), JSON.stringify(list || []));
     } catch (e) {}
   }
 
   function updateHomeBadge() {
     var badge = document.getElementById("fbMpHomeCount");
     if (!badge) return;
-    var cnt = state.papers.length;
+    var cnt = state.homePapersCount || 0;
     badge.textContent = cnt > 0 ? cnt + " PDF" : "PDF • हल";
   }
 
-  function fetchPapers(silent) {
-    if (!silent) {
-      state.papers = loadCache();
-      updateHomeBadge();
-    }
-    state.loading = true;
-    var url = DB_BASE + "/" + getDbNode() + ".json?t=" + Date.now();
+  function fetchPapers(cls, isHomeOnly) {
+    var targetCls = cls || getViewClass();
+    if (!isHomeOnly) state.loading = true;
+    var url = DB_BASE + "/" + getDbNode(targetCls) + ".json?t=" + Date.now();
     return fetch(url)
       .then(function (r) { return r.json(); })
       .then(function (data) {
@@ -165,24 +225,38 @@
             var item = data[id];
             if (item && typeof item === "object" && (item.title || item.driveUrl)) {
               item.id = id;
-              list.push(item);
+              if (isPaperAllowedForClass(item, targetCls)) {
+                list.push(item);
+              }
             }
           });
         }
         list.sort(function (a, b) {
           return (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0);
         });
-        state.papers = list;
-        state.loading = false;
-        saveCache(list);
-        updateHomeBadge();
-        var ov = document.getElementById(OVERLAY_ID);
-        if (ov && !ov.classList.contains("fb-mp-hidden")) {
-          renderList();
+        saveCache(list, targetCls);
+
+        if (targetCls === getActiveClass()) {
+          state.homePapersCount = list.length;
+          updateHomeBadge();
+        }
+        if (!isHomeOnly && targetCls === getViewClass()) {
+          state.papers = list;
+          state.loading = false;
+          var ov = document.getElementById(OVERLAY_ID);
+          if (ov && !ov.classList.contains("fb-mp-hidden")) {
+            renderList();
+          }
         }
       })
       .catch(function () {
-        state.loading = false;
+        if (!isHomeOnly && targetCls === getViewClass()) {
+          state.loading = false;
+          var ov = document.getElementById(OVERLAY_ID);
+          if (ov && !ov.classList.contains("fb-mp-hidden")) {
+            renderList();
+          }
+        }
       });
   }
 
@@ -239,6 +313,11 @@
       ".fb-mp-hsub{font-size:11px;color:#94a3b8;font-weight:600;}" +
       ".fb-mp-add-btn{padding:8px 12px;border:none;border-radius:11px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;flex-shrink:0;}" +
 
+      ".fb-mp-adm-tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 14px 2px 14px;flex-shrink:0;}" +
+      ".fb-mp-adm-tab{padding:9px 10px;border-radius:12px;border:1px solid rgba(148,163,184,0.28);background:rgba(30,41,59,0.78);color:#cbd5e1;font-size:13px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .15s ease;}" +
+      "body.light-mode .fb-mp-adm-tab,body.light-theme .fb-mp-adm-tab,[data-theme='light'] .fb-mp-adm-tab{background:#fff;color:#334155;border-color:#cbd5e1;}" +
+      ".fb-mp-adm-tab.active{background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;border-color:transparent;box-shadow:0 4px 12px rgba(245,158,11,0.32);}" +
+
       ".fb-mp-chips{display:flex;gap:8px;overflow-x:auto;padding:10px 14px;flex-shrink:0;-webkit-overflow-scrolling:touch;}" +
       ".fb-mp-chips::-webkit-scrollbar{display:none;}" +
       ".fb-mp-chip{padding:7px 13px;border-radius:999px;border:1px solid rgba(148,163,184,0.28);background:rgba(30,41,59,0.72);color:#cbd5e1;font-size:12px;font-weight:700;white-space:nowrap;cursor:pointer;flex-shrink:0;}" +
@@ -262,6 +341,8 @@
       "body.light-mode .fb-mp-tag.ok,body.light-theme .fb-mp-tag.ok,[data-theme='light'] .fb-mp-tag.ok{background:#ecfdf5;color:#047857;}" +
       ".fb-mp-tag.yr{background:rgba(245,158,11,0.18);color:#fde68a;}" +
       "body.light-mode .fb-mp-tag.yr,body.light-theme .fb-mp-tag.yr,[data-theme='light'] .fb-mp-tag.yr{background:#fffbeb;color:#b45309;}" +
+      ".fb-mp-tag.cls{background:rgba(14,165,233,0.18);color:#7dd3fc;}" +
+      "body.light-mode .fb-mp-tag.cls,body.light-theme .fb-mp-tag.cls,[data-theme='light'] .fb-mp-tag.cls{background:#e0f2fe;color:#0369a1;}" +
       ".fb-mp-title{font-size:15px;font-weight:800;line-height:1.35;margin-bottom:11px;}" +
       ".fb-mp-adm-icons{display:flex;gap:6px;flex-shrink:0;}" +
       ".fb-mp-icon-btn{width:30px;height:30px;border-radius:9px;border:1px solid rgba(148,163,184,0.26);background:rgba(30,41,59,0.7);color:#e2e8f0;font-size:13px;cursor:pointer;}" +
@@ -296,25 +377,18 @@
       ".fb-mp-open-ans{width:100%;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 16px rgba(16,185,129,0.3);}" +
       ".fb-mp-ext-ans{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;margin-top:9px;padding:11px;border-radius:12px;background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.36);font-size:13px;font-weight:800;text-decoration:none;}" +
       "body.light-mode .fb-mp-ext-ans,body.light-theme .fb-mp-ext-ans,[data-theme='light'] .fb-mp-ext-ans{background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;}" +
-      ".fb-mp-sol-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 14px 0 14px;flex-shrink:0;}" +
-      ".fb-mp-sol-tab{padding:9px 6px;border-radius:10px;border:1px solid rgba(148,163,184,0.26);background:rgba(30,41,59,0.7);color:#cbd5e1;font-size:12px;font-weight:800;cursor:pointer;}" +
-      "body.light-mode .fb-mp-sol-tab,body.light-theme .fb-mp-sol-tab,[data-theme='light'] .fb-mp-sol-tab{background:#f1f5f9;color:#334155;border-color:#cbd5e1;}" +
-      ".fb-mp-sol-tab.active{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;border-color:transparent;}" +
-      ".fb-mp-sol-text{white-space:pre-wrap;font-size:13.5px;line-height:1.68;background:rgba(30,41,59,0.52);border:1px solid rgba(148,163,184,0.18);border-radius:13px;padding:13px;}" +
-      "body.light-mode .fb-mp-sol-text,body.light-theme .fb-mp-sol-text,[data-theme='light'] .fb-mp-sol-text{background:#f8fafc;border-color:#e2e8f0;color:#0f172a;}" +
       ".fb-mp-ask-ai{width:100%;margin-top:12px;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#6366f1,#0284c7);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;}" +
 
       ".fb-mp-lbl{display:block;font-size:12px;font-weight:700;color:#cbd5e1;margin:10px 0 4px 0;}" +
       "body.light-mode .fb-mp-lbl,body.light-theme .fb-mp-lbl,[data-theme='light'] .fb-mp-lbl{color:#334155;}" +
       ".fb-mp-inp,.fb-mp-sel,.fb-mp-ta{width:100%;box-sizing:border-box;border-radius:10px;border:1px solid rgba(148,163,184,0.3);background:#1e293b;color:#f8fafc;padding:9px 11px;font-size:13px;font-family:inherit;}" +
       "body.light-mode .fb-mp-inp,body.light-mode .fb-mp-sel,body.light-mode .fb-mp-ta,body.light-theme .fb-mp-inp,body.light-theme .fb-mp-sel,body.light-theme .fb-mp-ta{background:#f8fafc;color:#0f172a;border-color:#cbd5e1;}" +
-      ".fb-mp-ta{min-height:82px;resize:vertical;}" +
       ".fb-mp-save-btn{width:100%;margin-top:14px;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:14px;font-weight:800;cursor:pointer;}" +
       "#fbMpToast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:9999;background:#0f172a;color:#fff;border:1px solid rgba(148,163,184,0.35);padding:10px 16px;border-radius:999px;font-size:12.5px;font-weight:700;box-shadow:0 8px 22px rgba(0,0,0,0.4);max-width:90vw;text-align:center;}";
     document.head.appendChild(st);
   }
 
-  /* ---------- HOME SCREEN CARD (BELOW ENGLISH / SUBJECT GRID, ABOVE ASK A DOUBT) ---------- */
+  /* ---------- HOME SCREEN CARD ---------- */
   function ensureHomeCard() {
     var home = document.getElementById("homeScreen");
     if (!home) return;
@@ -372,6 +446,10 @@
         '</div>' +
         '<button type="button" class="fb-mp-add-btn fb-mp-hidden" id="fbMpAddBtn">+ Add Paper</button>' +
       '</div>' +
+      '<div class="fb-mp-adm-tabs fb-mp-hidden" id="fbMpAdminClassTabs">' +
+        '<button type="button" class="fb-mp-adm-tab" data-cls="10th">🎒 Class 10th</button>' +
+        '<button type="button" class="fb-mp-adm-tab" data-cls="12th">🎓 Class 12th</button>' +
+      '</div>' +
       '<div class="fb-mp-chips" id="fbMpChips"></div>' +
       '<div class="fb-mp-body" id="fbMpBody"></div>';
     document.body.appendChild(ov);
@@ -380,13 +458,39 @@
     ov.querySelector("#fbMpAddBtn").addEventListener("click", function () {
       openAdminModal(null);
     });
+    ov.querySelectorAll("#fbMpAdminClassTabs .fb-mp-adm-tab").forEach(function (tab) {
+      tab.addEventListener("click", function () {
+        if (!isAdmin()) return;
+        var nextCls = tab.getAttribute("data-cls") === "10th" ? "10th" : "12th";
+        if (state.adminClass === nextCls) return;
+        state.adminClass = nextCls;
+        state.filterSub = "ALL";
+        renderAdminClassTabs();
+        renderChips();
+        state.papers = loadCache(nextCls);
+        renderList();
+        fetchPapers(nextCls, false);
+      });
+    });
     return ov;
+  }
+
+  function renderAdminClassTabs() {
+    var wrap = document.getElementById("fbMpAdminClassTabs");
+    if (!wrap) return;
+    var adm = isAdmin();
+    wrap.classList.toggle("fb-mp-hidden", !adm);
+    if (!adm) return;
+    var cur = getViewClass();
+    wrap.querySelectorAll(".fb-mp-adm-tab").forEach(function (tab) {
+      tab.classList.toggle("active", tab.getAttribute("data-cls") === cur);
+    });
   }
 
   function renderChips() {
     var wrap = document.getElementById("fbMpChips");
     if (!wrap) return;
-    var subs = getSubjects();
+    var subs = getSubjects(getViewClass());
     var html = '<button type="button" class="fb-mp-chip' + (state.filterSub === "ALL" ? " active" : "") + '" data-sub="ALL">सभी विषय</button>';
     subs.forEach(function (s) {
       var act = state.filterSub === s.key ? " active" : "";
@@ -409,12 +513,17 @@
     if (!body) return;
 
     var adm = isAdmin();
+    var viewCls = getViewClass();
+    renderAdminClassTabs();
     if (addBtn) addBtn.classList.toggle("fb-mp-hidden", !adm);
     if (clsLbl) {
-      clsLbl.textContent = getActiveClass() === "10th" ? "Class 10 • Bihar Board" : "Class 12 Arts • Bihar Board";
+      clsLbl.textContent = viewCls === "10th"
+        ? (adm ? "Admin View • Class 10th • Bihar Board" : "Class 10 • Bihar Board")
+        : (adm ? "Admin View • Class 12 Arts • Bihar Board" : "Class 12 Arts • Bihar Board");
     }
 
     var filtered = state.papers.filter(function (p) {
+      if (!isPaperAllowedForClass(p, viewCls)) return false;
       if (state.filterSub === "ALL") return true;
       return p.subject === state.filterSub;
     });
@@ -423,10 +532,10 @@
       body.innerHTML =
         '<div class="fb-mp-empty">' +
           '<div class="fb-mp-empty-ico">📄</div>' +
-          '<div class="fb-mp-empty-t">' + (state.loading ? "मॉडल पेपर लोड हो रहे हैं..." : "अभी कोई मॉडल पेपर नहीं है") + '</div>' +
+          '<div class="fb-mp-empty-t">' + (state.loading ? "मॉडल पेपर लोड हो रहे हैं..." : (viewCls === "10th" ? "Class 10th के लिए अभी कोई मॉडल पेपर नहीं है" : "Class 12th के लिए अभी कोई मॉडल पेपर नहीं है")) + '</div>' +
           '<div class="fb-mp-empty-d">' +
             (adm
-              ? 'ऊपर "+ Add Paper" दबाकर प्रश्न PDF और पूरा हल PDF (Google Drive) लिंक जोड़ें।'
+              ? 'ऊपर "+ Add Paper" दबाकर ' + (viewCls === "10th" ? "Class 10th" : "Class 12th") + ' का प्रश्न PDF और पूरा हल PDF (Google Drive) लिंक जोड़ें।'
               : 'जल्द ही यहाँ सभी विषयों के Bihar Board मॉडल पेपर और AI Guru हल उपलब्ध होंगे।') +
           '</div>' +
         '</div>';
@@ -435,7 +544,7 @@
 
     var html = "";
     filtered.forEach(function (p) {
-      var meta = findSubjectMeta(p.subject);
+      var meta = findSubjectMeta(p.subject, viewCls);
       var solved = hasAnySolution(p);
       html +=
         '<div class="fb-mp-card" data-id="' + esc(p.id) + '">' +
@@ -443,6 +552,7 @@
             '<div style="min-width:0;flex:1;">' +
               '<div class="fb-mp-tags">' +
                 '<span class="fb-mp-tag">' + meta.icon + " " + esc(p.subject) + '</span>' +
+                '<span class="fb-mp-tag cls">' + (viewCls === "10th" ? "Class 10th" : "Class 12th") + '</span>' +
                 (p.year ? '<span class="fb-mp-tag yr">' + esc(p.year) + '</span>' : "") +
                 '<span class="fb-mp-tag' + (solved ? " ok" : "") + '">' + (solved ? "✓ हल PDF तैयार" : "AI चैट तैयार") + '</span>' +
               '</div>' +
@@ -487,11 +597,15 @@
   function openModelPapers() {
     ensureStyles();
     var ov = ensureOverlay();
+    state.filterSub = "ALL";
+    state.adminClass = getActiveClass();
+    var viewCls = getViewClass();
     ov.classList.remove("fb-mp-hidden");
+    renderAdminClassTabs();
     renderChips();
-    state.papers = loadCache();
+    state.papers = loadCache(viewCls);
     renderList();
-    fetchPapers(true);
+    fetchPapers(viewCls, false);
     try { history.pushState({ fbMp: true }, ""); } catch (e) {}
   }
 
@@ -618,7 +732,7 @@
     if (sm) sm.remove();
     closeModelPapers();
 
-    var clsText = getActiveClass() === "10th" ? "Bihar Board Class 10" : "Bihar Board Class 12 Arts";
+    var clsText = getViewClass() === "10th" ? "Bihar Board Class 10" : "Bihar Board Class 12 Arts";
     var prompt =
       clsText + " के \"" + paper.subject + "\" विषय के मॉडल पेपर \"" + paper.title +
       (paper.year ? " (" + paper.year + ")" : "") + "\" के " + tabLabel +
@@ -643,21 +757,28 @@
   }
 
   /* ---------- ADMIN ADD / EDIT MODAL ---------- */
+  function buildSubjectOptions(cls, selectedKey) {
+    var subs = getSubjects(cls);
+    var opts = "";
+    subs.forEach(function (s) {
+      var sel = (selectedKey === s.key) ? " selected" : "";
+      opts += '<option value="' + esc(s.key) + '"' + sel + ">" + s.icon + " " + esc(s.label) + "</option>";
+    });
+    return opts;
+  }
+
   function openAdminModal(paper) {
     if (!isAdmin()) {
       toast("सिर्फ़ Admin ही मॉडल पेपर जोड़ या बदल सकते हैं।");
       return;
     }
+    var viewCls = getViewClass();
+    var initialCls = paper && paper.targetClass ? normalizeClass(paper.targetClass) : viewCls;
     state.editingId = paper ? paper.id : null;
+    state.editingOriginClass = paper ? viewCls : null;
+
     var old = document.getElementById("fbMpAdminModal");
     if (old) old.remove();
-
-    var subs = getSubjects();
-    var opts = "";
-    subs.forEach(function (s) {
-      var sel = (paper && paper.subject === s.key) ? " selected" : "";
-      opts += '<option value="' + esc(s.key) + '"' + sel + ">" + s.icon + " " + esc(s.label) + "</option>";
-    });
 
     var bg = document.createElement("div");
     bg.id = "fbMpAdminModal";
@@ -669,14 +790,20 @@
           '<button type="button" class="fb-mp-mclose" id="fbMpAdmClose">✕</button>' +
         '</div>' +
         '<div class="fb-mp-mbody">' +
+          '<label class="fb-mp-lbl">कक्षा चुनें (Class 10th / Class 12th)</label>' +
+          '<select class="fb-mp-sel" id="fbMpFClass">' +
+            '<option value="10th"' + (initialCls === "10th" ? " selected" : "") + '>🎒 Class 10th (कक्षा 10वीं)</option>' +
+            '<option value="12th"' + (initialCls === "12th" ? " selected" : "") + '>🎓 Class 12th Arts (कक्षा 12वीं)</option>' +
+          '</select>' +
+
           '<label class="fb-mp-lbl">विषय चुनें (Subject)</label>' +
-          '<select class="fb-mp-sel" id="fbMpFSub">' + opts + '</select>' +
+          '<select class="fb-mp-sel" id="fbMpFSub">' + buildSubjectOptions(initialCls, paper ? paper.subject : "") + '</select>' +
 
           '<label class="fb-mp-lbl">मॉडल पेपर का नाम (Title)</label>' +
           '<input class="fb-mp-inp" id="fbMpFTitle" placeholder="जैसे: History Official Model Paper Set 1" value="' + esc(paper ? paper.title : "") + '">' +
 
           '<label class="fb-mp-lbl">साल / सेट (Optional)</label>' +
-          '<input class="fb-mp-inp" id="fbMpFYear" placeholder="जैसे: 2026 • Set 1" value="' + esc(paper ? (paper.year || "") : "") + '">' +
+          '<input class="fb-mp-inp" id="fbMpFYear" placeholder="जैसे: 2027 • Official" value="' + esc(paper ? (paper.year || "") : "") + '">' +
 
           '<label class="fb-mp-lbl">प्रश्न पेपर PDF लिंक (Google Drive)</label>' +
           '<input class="fb-mp-inp" id="fbMpFUrl" placeholder="https://drive.google.com/file/d/.../view" value="' + esc(paper ? (paper.driveUrl || "") : "") + '">' +
@@ -689,6 +816,13 @@
       '</div>';
     document.body.appendChild(bg);
 
+    var clsSel = bg.querySelector("#fbMpFClass");
+    var subSel = bg.querySelector("#fbMpFSub");
+    clsSel.addEventListener("change", function () {
+      var chosen = clsSel.value === "10th" ? "10th" : "12th";
+      subSel.innerHTML = buildSubjectOptions(chosen, "");
+    });
+
     bg.querySelector("#fbMpAdmClose").addEventListener("click", function () { bg.remove(); });
     bg.addEventListener("click", function (ev) { if (ev.target === bg) bg.remove(); });
     bg.querySelector("#fbMpFSave").addEventListener("click", function () {
@@ -697,6 +831,7 @@
   }
 
   function savePaperFromForm(bg) {
+    var targetCls = bg.querySelector("#fbMpFClass").value === "10th" ? "10th" : "12th";
     var sub = bg.querySelector("#fbMpFSub").value.trim();
     var title = bg.querySelector("#fbMpFTitle").value.trim();
     var year = bg.querySelector("#fbMpFYear").value.trim();
@@ -707,21 +842,24 @@
     if (!driveUrl) { toast("कृपया Google Drive PDF लिंक डालें।"); return; }
 
     var id = state.editingId || ("mp_" + Date.now());
+    var oldPaper = state.editingId ? findPaper(state.editingId) : null;
+    var oldCls = state.editingOriginClass;
     var payload = {
       id: id,
+      targetClass: targetCls,
       subject: sub,
       title: title,
       year: year,
       driveUrl: driveUrl,
       answerPdfUrl: answerPdfUrl,
-      createdAt: state.editingId ? (findPaper(id) && findPaper(id).createdAt) || Date.now() : Date.now(),
+      createdAt: (oldPaper && oldPaper.createdAt) || Date.now(),
       updatedAt: Date.now()
     };
 
     var btn = bg.querySelector("#fbMpFSave");
     if (btn) { btn.disabled = true; btn.textContent = "सेव हो रहा है..."; }
 
-    fetch(DB_BASE + "/" + getDbNode() + "/" + encodeURIComponent(id) + ".json", {
+    fetch(DB_BASE + "/" + getDbNode(targetCls) + "/" + encodeURIComponent(id) + ".json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload)
@@ -731,9 +869,25 @@
         return r.json();
       })
       .then(function () {
+        var cleanup = Promise.resolve();
+        if (state.editingId && oldCls && oldCls !== targetCls) {
+          cleanup = fetch(DB_BASE + "/" + getDbNode(oldCls) + "/" + encodeURIComponent(id) + ".json", {
+            method: "DELETE"
+          }).catch(function () {});
+        }
+        return cleanup;
+      })
+      .then(function () {
         bg.remove();
-        toast("✓ मॉडल पेपर सेव हो गया!");
-        fetchPapers(true);
+        state.adminClass = targetCls;
+        state.filterSub = "ALL";
+        toast("✓ " + (targetCls === "10th" ? "Class 10th" : "Class 12th") + " मॉडल पेपर सेव हो गया!");
+        renderAdminClassTabs();
+        renderChips();
+        fetchPapers(targetCls, false);
+        if (targetCls !== getActiveClass()) {
+          fetchPapers(getActiveClass(), true);
+        }
       })
       .catch(function (err) {
         if (btn) { btn.disabled = false; btn.textContent = "💾 सेव करें"; }
@@ -744,14 +898,15 @@
 
   function deletePaper(paper) {
     if (!isAdmin()) return;
+    var viewCls = getViewClass();
     if (!window.confirm('"' + paper.title + '" को हमेशा के लिए हटा दें?')) return;
-    fetch(DB_BASE + "/" + getDbNode() + "/" + encodeURIComponent(paper.id) + ".json", {
+    fetch(DB_BASE + "/" + getDbNode(viewCls) + "/" + encodeURIComponent(paper.id) + ".json", {
       method: "DELETE"
     })
       .then(function (r) {
         if (!r.ok) throw new Error("Delete failed");
         toast("🗑️ मॉडल पेपर हट गया।");
-        fetchPapers(true);
+        fetchPapers(viewCls, false);
       })
       .catch(function () {
         toast("हटाने में दिक्कत आई — Admin लॉगिन चेक करें।");
@@ -762,25 +917,31 @@
   function init() {
     ensureStyles();
     ensureHomeCard();
-    state.papers = loadCache();
+    var homeCls = getActiveClass();
+    var cached = loadCache(homeCls);
+    state.homePapersCount = cached.length;
+    state.papers = cached;
     updateHomeBadge();
-    fetchPapers(true);
+    fetchPapers(homeCls, true);
 
-    // Re-ensure placement if class_switcher refreshes #homeScreen
-    var lastCls = getActiveClass();
+    // Re-ensure placement & keep class synced if class_switcher refreshes #homeScreen
+    var lastCls = homeCls;
     setInterval(function () {
       ensureHomeCard();
       var curCls = getActiveClass();
       if (curCls !== lastCls) {
         lastCls = curCls;
-        state.filterSub = "ALL";
-        state.papers = loadCache();
+        var nextCache = loadCache(curCls);
+        state.homePapersCount = nextCache.length;
         updateHomeBadge();
-        fetchPapers(true);
+        fetchPapers(curCls, true);
         var ov = document.getElementById(OVERLAY_ID);
-        if (ov && !ov.classList.contains("fb-mp-hidden")) {
+        if (ov && !ov.classList.contains("fb-mp-hidden") && !isAdmin()) {
+          state.filterSub = "ALL";
+          state.papers = nextCache;
           renderChips();
           renderList();
+          fetchPapers(curCls, false);
         }
       }
     }, 1200);
