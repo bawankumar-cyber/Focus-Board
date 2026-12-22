@@ -117,6 +117,167 @@
     return AVATARS.boys[0];
   }
 
+  function getActiveClassKey() {
+    try {
+      if (typeof window.fbGetActiveClass === "function") return String(window.fbGetActiveClass()) === "10" ? "10" : "12";
+      var c = String(localStorage.getItem("fb_active_class_v1") || "");
+      if (c === "10") return "10";
+      var prof = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      if (prof && String(prof.cls || "").indexOf("10") !== -1) return "10";
+    } catch (e) {}
+    return "12";
+  }
+
+  function todayIso() {
+    var d = new Date();
+    var m = d.getMonth() + 1;
+    var day = d.getDate();
+    return d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (day < 10 ? "0" : "") + day;
+  }
+
+  function getDailyGoalState(stats) {
+    var clsKey = getActiveClassKey();
+    var gKey = clsKey === "10" ? "fb_daily_goal_v1__c10" : "fb_daily_goal_v1";
+    var rawGet = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+    var rawSet = window.__fbOrigLsSet ? window.__fbOrigLsSet.bind(localStorage) : localStorage.setItem.bind(localStorage);
+    var today = todayIso();
+    var st = { target: 15, date: today, baseSolved: stats.solved, baseXp: stats.xp };
+    try {
+      var saved = JSON.parse(rawGet(gKey) || "null");
+      if (saved && typeof saved === "object") {
+        var tgt = parseInt(saved.target, 10);
+        if (tgt >= 5 && tgt <= 200) st.target = tgt;
+        if (saved.date === today) {
+          st.baseSolved = Number(saved.baseSolved);
+          st.baseXp = Number(saved.baseXp);
+          if (isNaN(st.baseSolved) || stats.solved < st.baseSolved) st.baseSolved = stats.solved;
+          if (isNaN(st.baseXp) || stats.xp < st.baseXp) st.baseXp = stats.xp;
+        }
+      }
+      rawSet(gKey, JSON.stringify(st));
+    } catch (e) {}
+    var doneToday = Math.max(0, stats.solved - st.baseSolved);
+    var xpToday = Math.max(0, stats.xp - st.baseXp);
+    var pct = Math.min(100, Math.round((doneToday / Math.max(1, st.target)) * 100));
+    return { target: st.target, doneToday: doneToday, xpToday: xpToday, pct: pct, gKey: gKey, st: st };
+  }
+
+  var STREAK_MILESTONES = [
+    { id: "week", name: "Week Warrior", hindi: "साप्ताहिक योद्धा", days: 7, icon: "🥉", desc: "लगातार 7 दिन पढ़ाई" },
+    { id: "fortnight", name: "Fortnight Fighter", hindi: "पखवाड़ा फाइटर", days: 15, icon: "🥈", desc: "लगातार 15 दिन पढ़ाई" },
+    { id: "monthly", name: "Monthly Master", hindi: "मंथली मास्टर", days: 30, icon: "🥇", desc: "लगातार 30 दिन पढ़ाई" },
+    { id: "legend", name: "Legend", hindi: "लेजेंड", days: 100, icon: "👑", desc: "लगातार 100 दिन पढ़ाई" }
+  ];
+
+  function getWeekDaysData(history) {
+    var now = new Date();
+    var dayIdx = (now.getDay() + 6) % 7; // Mon=0 ... Sun=6
+    var mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() - dayIdx);
+    var labels = ["सोम", "मं", "बु", "गु", "शु", "श", "र"];
+    var todayStr = todayIso();
+    var out = [];
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + i);
+      var m = d.getMonth() + 1;
+      var dd = d.getDate();
+      var iso = d.getFullYear() + "-" + (m < 10 ? "0" : "") + m + "-" + (dd < 10 ? "0" : "") + dd;
+      out.push({
+        label: labels[i],
+        iso: iso,
+        done: Boolean(history && history[iso]),
+        isToday: iso === todayStr
+      });
+    }
+    return out;
+  }
+
+  function openMilestonesModal(streakVal, bestVal) {
+    var old = document.getElementById("fbMilestonesModal");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var progressDays = Math.max(streakVal || 0, bestVal || 0);
+
+    var itemsHtml = STREAK_MILESTONES.map(function (ms) {
+      var achieved = progressDays >= ms.days;
+      var pct = Math.min(100, Math.round((progressDays / ms.days) * 100));
+      var left = Math.max(0, ms.days - progressDays);
+      return (
+        '<div class="fb-ms-item' + (achieved ? ' done' : '') + '">' +
+          '<div class="fb-ms-ico">' + ms.icon + '</div>' +
+          '<div class="fb-ms-info">' +
+            '<div class="fb-ms-name-row">' +
+              '<strong>' + ms.name + '</strong>' +
+              '<span class="fb-ms-chip ' + (achieved ? 'ok' : 'lock') + '">' + (achieved ? '✓ हासिल' : (left + ' दिन बाकी')) + '</span>' +
+            '</div>' +
+            '<div class="fb-ms-sub">' + ms.desc + ' (' + ms.days + ' दिन)</div>' +
+            '<div class="fb-ms-bar"><div class="fb-ms-bar-fill" style="width:' + pct + '%;"></div></div>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+
+    var ov = document.createElement("div");
+    ov.id = "fbMilestonesModal";
+    ov.className = "fb-ms-backdrop";
+    ov.innerHTML =
+      '<div class="fb-ms-sheet">' +
+        '<div class="fb-ms-head">' +
+          '<div><h3>🏆 Streak Milestones</h3><p>तुम्हारी बेस्ट स्ट्रीक: <b>' + progressDays + ' दिन</b> • अभी: <b>' + (streakVal || 0) + ' दिन</b></p></div>' +
+          '<button type="button" class="fb-ms-close" id="fbMsCloseBtn">×</button>' +
+        '</div>' +
+        '<div class="fb-ms-list">' + itemsHtml + '</div>' +
+      '</div>';
+    ov.onclick = function (e) { if (e.target === ov && ov.parentNode) ov.parentNode.removeChild(ov); };
+    document.body.appendChild(ov);
+    document.getElementById("fbMsCloseBtn").onclick = function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+  }
+
+  function openEditGoalPrompt(stats) {
+    var g = getDailyGoalState(stats);
+    var old = document.getElementById("fbGoalEditModal");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ov = document.createElement("div");
+    ov.id = "fbGoalEditModal";
+    ov.className = "fb-ms-backdrop";
+    ov.innerHTML =
+      '<div class="fb-ms-sheet" style="max-width:360px;">' +
+        '<div class="fb-ms-head">' +
+          '<div><h3>🎯 Today&rsquo;s Goal बदलें</h3><p>रोज़ कितने सवाल हल करने हैं? (5 से 200)</p></div>' +
+          '<button type="button" class="fb-ms-close" id="fbGeCloseBtn">×</button>' +
+        '</div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 12px;">' +
+          [10, 15, 25, 50].map(function (n) {
+            return '<button type="button" class="fb-ge-chip' + (g.target === n ? ' active' : '') + '" data-n="' + n + '">' + n + ' Qs</button>';
+          }).join("") +
+        '</div>' +
+        '<input type="number" id="fbGeInp" class="fb-prof-inp" min="5" max="200" value="' + g.target + '" placeholder="जैसे: 15" />' +
+        '<button type="button" class="fb-prof-save-btn" id="fbGeSaveBtn">✓ Goal Save करें</button>' +
+      '</div>';
+    ov.onclick = function (e) { if (e.target === ov && ov.parentNode) ov.parentNode.removeChild(ov); };
+    document.body.appendChild(ov);
+    document.getElementById("fbGeCloseBtn").onclick = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    ov.querySelectorAll(".fb-ge-chip").forEach(function (b) {
+      b.onclick = function () {
+        document.getElementById("fbGeInp").value = b.getAttribute("data-n");
+        ov.querySelectorAll(".fb-ge-chip").forEach(function (x) { x.classList.remove("active"); });
+        b.classList.add("active");
+      };
+    });
+    document.getElementById("fbGeSaveBtn").onclick = function () {
+      var val = parseInt(document.getElementById("fbGeInp").value, 10);
+      if (!val || val < 5) val = 5;
+      if (val > 200) val = 200;
+      g.st.target = val;
+      try {
+        var rawSet = window.__fbOrigLsSet ? window.__fbOrigLsSet.bind(localStorage) : localStorage.setItem.bind(localStorage);
+        rawSet(g.gKey, JSON.stringify(g.st));
+      } catch (e) {}
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+      renderProfileBody();
+    };
+  }
+
   function getProfileData() {
     var name = "Guest Student";
     var cls = "12th Arts";
@@ -144,10 +305,18 @@
       }
     } catch (e) {}
 
+    var clsKey = getActiveClassKey();
     var streak = 0;
+    var bestStreak = 0;
+    var streakHistory = {};
     try {
-      var st = JSON.parse(localStorage.getItem("fb_study_streak_v1") || "{}");
+      var rawGet = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+      var skey = clsKey === "10" ? "fb_study_streak_v1__c10" : "fb_study_streak_v1";
+      var st = JSON.parse(rawGet(skey) || "{}");
       if (st && typeof st.streak === "number") streak = st.streak;
+      if (st && typeof st.bestStreak === "number") bestStreak = st.bestStreak;
+      if (st && st.history && typeof st.history === "object") streakHistory = st.history;
+      if (streak > bestStreak) bestStreak = streak;
     } catch (e) {}
 
     var solved = 0;
@@ -171,7 +340,7 @@
       var lbLvl = parseInt(window.fbLeaderboardLevel || localStorage.getItem("fb_leaderboard_level_v1") || "1", 10);
       if (lbLvl >= 1) level = lbLvl;
     } catch (e) {}
-    return { xp: xp, level: level, streak: streak, solved: solved, acc: acc };
+    return { xp: xp, level: level, streak: streak, bestStreak: bestStreak, streakHistory: streakHistory, solved: solved, acc: acc };
   }
 
   function injectStyles() {
@@ -196,6 +365,81 @@
       ".fb-prof-screen.open { display:flex; }",
       "body.light-mode .fb-prof-screen { background:#f8fafc; color:#0f172a; }",
 
+      /* Motion-Style Daily Goal, Streak, Week Effort & Milestones */,
+      ".fb-mot-card{width:100%;max-width:440px;box-sizing:border-box;background:rgba(17,24,39,0.92);border:1px solid rgba(148,163,184,0.2);border-radius:18px;padding:15px 15px 14px;margin:0 0 12px;text-align:left;box-shadow:0 8px 24px rgba(0,0,0,0.25);}",
+      "body.light-mode .fb-mot-card{background:#ffffff;border-color:#e2e8f0;box-shadow:0 6px 18px rgba(15,23,42,0.06);}",
+      ".fb-mot-goal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;}",
+      ".fb-mot-goal-lbl{font-size:11.5px;font-weight:700;color:#94a3b8;margin-bottom:2px;}",
+      "body.light-mode .fb-mot-goal-lbl{color:#64748b;}",
+      ".fb-mot-goal-big{font-size:21px;font-weight:900;color:#f8fafc;line-height:1.1;}",
+      "body.light-mode .fb-mot-goal-big{color:#0f172a;}",
+      ".fb-mot-edit-btn{border:1px solid rgba(148,163,184,0.28);background:rgba(30,41,59,0.7);color:#e2e8f0;border-radius:9px;padding:5px 10px;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap;}",
+      "body.light-mode .fb-mot-edit-btn{background:#f1f5f9;border-color:#cbd5e1;color:#334155;}",
+      ".fb-mot-seg-row{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;color:#94a3b8;margin:4px 0 6px;}",
+      ".fb-mot-segs{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin-bottom:9px;}",
+      ".fb-mot-seg{height:7px;border-radius:999px;background:rgba(148,163,184,0.2);overflow:hidden;}",
+      ".fb-mot-seg-fill{height:100%;background:linear-gradient(90deg,#f59e0b,#f97316);border-radius:999px;}",
+      ".fb-mot-pts{font-size:12px;font-weight:700;color:#cbd5e1;margin-bottom:8px;}",
+      "body.light-mode .fb-mot-pts{color:#334155;}",
+      ".fb-mot-nudge{font-size:11.5px;color:#fda4af;background:rgba(244,63,94,0.12);border:1px solid rgba(244,63,94,0.24);border-radius:10px;padding:7px 10px;font-weight:600;}",
+      "body.light-mode .fb-mot-nudge{color:#be123c;background:#fff1f2;border-color:#fecdd3;}",
+      ".fb-mot-nudge.done{color:#86efac;background:rgba(34,197,94,0.14);border-color:rgba(34,197,94,0.3);}",
+      "body.light-mode .fb-mot-nudge.done{color:#15803d;background:#ecfdf5;border-color:#a7f3d0;}",
+      ".fb-mot-st-top{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px dashed rgba(148,163,184,0.24);margin-bottom:12px;}",
+      ".fb-mot-st-left{display:flex;align-items:center;gap:10px;}",
+      ".fb-mot-flame{width:42px;height:42px;border-radius:14px;background:rgba(249,115,22,0.18);border:1px solid rgba(251,146,60,0.4);display:flex;align-items:center;justify-content:center;font-size:23px;flex-shrink:0;}",
+      ".fb-mot-st-num{font-size:19px;font-weight:900;color:#fb923c;line-height:1.15;}",
+      ".fb-mot-st-sub{font-size:11.5px;color:#94a3b8;font-weight:600;}",
+      ".fb-mot-best-pill{font-size:11px;font-weight:800;color:#fcd34d;background:rgba(245,158,11,0.16);border:1px solid rgba(251,191,36,0.35);padding:5px 9px;border-radius:999px;white-space:nowrap;}",
+      "body.light-mode .fb-mot-best-pill{color:#b45309;background:#fef3c7;border-color:#fcd34d;}",
+      ".fb-mot-wk-title{font-size:11.5px;font-weight:800;color:#cbd5e1;margin-bottom:8px;}",
+      "body.light-mode .fb-mot-wk-title{color:#334155;}",
+      ".fb-mot-wk-row{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding-bottom:12px;border-bottom:1px dashed rgba(148,163,184,0.24);margin-bottom:12px;}",
+      ".fb-mot-day{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:10.5px;font-weight:700;color:#94a3b8;}",
+      ".fb-mot-day-dot{width:30px;height:30px;border-radius:50%;border:1.8px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.5);display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;color:transparent;}",
+      "body.light-mode .fb-mot-day-dot{background:#f8fafc;border-color:#cbd5e1;}",
+      ".fb-mot-day.done .fb-mot-day-dot{background:#16a34a;border-color:#4ade80;color:#ffffff;box-shadow:0 0 10px rgba(34,197,94,0.35);}",
+      ".fb-mot-day.today .fb-mot-day-dot{border-color:#fb923c;box-shadow:0 0 0 2px rgba(251,146,60,0.28);}",
+      ".fb-mot-day.today{color:#fb923c;}",
+      ".fb-mot-ms-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}",
+      ".fb-mot-ms-title{font-size:12.5px;font-weight:800;color:#f8fafc;}",
+      "body.light-mode .fb-mot-ms-title{color:#0f172a;}",
+      ".fb-mot-ms-count{font-size:11.5px;font-weight:800;color:#38bdf8;}",
+      ".fb-mot-ms-track{height:9px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;margin:6px 0 6px;}",
+      ".fb-mot-ms-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#f97316,#eab308);transition:width .35s ease;}",
+      ".fb-mot-ms-ends{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:800;color:#cbd5e1;margin-bottom:9px;}",
+      "body.light-mode .fb-mot-ms-ends{color:#475569;}",
+      ".fb-mot-ms-btn{width:100%;border:1px solid rgba(251,146,60,0.42);background:rgba(249,115,22,0.14);color:#fdba74;border-radius:12px;padding:9px 12px;font-size:12.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;}",
+      "body.light-mode .fb-mot-ms-btn{background:#fff7ed;border-color:#fdba74;color:#c2410c;}",
+      ".fb-mot-ms-btn:active{transform:scale(0.98);}",
+      /* Milestones Modal */,
+      ".fb-ms-backdrop{position:fixed;inset:0;z-index:100120;background:rgba(2,6,23,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;}",
+      ".fb-ms-sheet{width:100%;max-width:410px;background:#0f172a;border:1px solid rgba(148,163,184,0.25);border-radius:20px;padding:16px;color:#f8fafc;box-shadow:0 18px 44px rgba(0,0,0,0.55);animation:fbMsPop .2s ease-out;}",
+      "body.light-mode .fb-ms-sheet{background:#ffffff;color:#0f172a;border-color:#e2e8f0;}",
+      "@keyframes fbMsPop{from{opacity:0;transform:scale(0.93) translateY(8px);}to{opacity:1;transform:scale(1) translateY(0);}}",
+      ".fb-ms-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;}",
+      ".fb-ms-head h3{margin:0 0 2px;font-size:17px;font-weight:900;}",
+      ".fb-ms-head p{margin:0;font-size:12px;color:#94a3b8;}",
+      ".fb-ms-close{width:32px;height:32px;border-radius:50%;border:1px solid rgba(148,163,184,0.28);background:rgba(30,41,59,0.7);color:#f8fafc;font-size:19px;line-height:1;cursor:pointer;flex-shrink:0;}",
+      "body.light-mode .fb-ms-close{background:#f1f5f9;color:#0f172a;border-color:#cbd5e1;}",
+      ".fb-ms-list{display:flex;flex-direction:column;gap:9px;}",
+      ".fb-ms-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:14px;background:rgba(30,41,59,0.55);border:1px solid rgba(148,163,184,0.18);}",
+      "body.light-mode .fb-ms-item{background:#f8fafc;border-color:#e2e8f0;}",
+      ".fb-ms-item.done{background:rgba(22,163,74,0.14);border-color:rgba(74,222,128,0.45);}",
+      "body.light-mode .fb-ms-item.done{background:#ecfdf5;border-color:#86efac;}",
+      ".fb-ms-ico{width:40px;height:40px;border-radius:12px;background:rgba(15,23,42,0.55);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;}",
+      "body.light-mode .fb-ms-ico{background:#ffffff;border:1px solid #e2e8f0;}",
+      ".fb-ms-info{flex:1;min-width:0;}",
+      ".fb-ms-name-row{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:13.5px;margin-bottom:2px;}",
+      ".fb-ms-chip{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;white-space:nowrap;}",
+      ".fb-ms-chip.ok{background:#16a34a;color:#fff;}",
+      ".fb-ms-chip.lock{background:rgba(148,163,184,0.2);color:#cbd5e1;}",
+      "body.light-mode .fb-ms-chip.lock{background:#e2e8f0;color:#475569;}",
+      ".fb-ms-sub{font-size:11px;color:#94a3b8;margin-bottom:6px;}",
+      ".fb-ms-bar{height:6px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;}",
+      ".fb-ms-bar-fill{height:100%;border-radius:999px;background:linear-gradient(90deg,#f59e0b,#22c55e);}",
+      ".fb-ge-chip{border:1px solid rgba(148,163,184,0.3);background:rgba(30,41,59,0.65);color:#e2e8f0;border-radius:999px;padding:6px 12px;font-size:12px;font-weight:800;cursor:pointer;}",
+      ".fb-ge-chip.active{background:#f97316;border-color:#fdba74;color:#fff;}",
       ".fb-prof-topbar { position:sticky; top:0; z-index:10; display:flex; align-items:center; gap:12px; padding:calc(env(safe-area-inset-top, 0px) + 14px) 16px 14px; background:#0d1323; border-bottom:1px solid rgba(148,163,184,0.18); }",
       "body.light-mode .fb-prof-topbar { background:#ffffff; border-bottom-color:#e2e8f0; }",
       ".fb-prof-back { width:36px; height:36px; border-radius:10px; border:1px solid rgba(148,163,184,0.25); background:rgba(30,41,59,0.8); color:#f8fafc; font-size:20px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }",
@@ -499,6 +743,69 @@
           '<div class="fb-prof-detail-val">Bihar Board • ' + escapeHtml(prof.cls) + '</div>' +
         '</div>';
 
+    var goalState = getDailyGoalState(stats);
+    var weekDays = getWeekDaysData(stats.streakHistory);
+    var msBase = Math.max(stats.streak || 0, stats.bestStreak || 0);
+    var achievedCount = STREAK_MILESTONES.filter(function (m) { return msBase >= m.days; }).length;
+    var legendPct = Math.min(100, Math.round((msBase / 100) * 100));
+    var nextMs = null;
+    for (var mi = 0; mi < STREAK_MILESTONES.length; mi++) {
+      if (msBase < STREAK_MILESTONES[mi].days) { nextMs = STREAK_MILESTONES[mi]; break; }
+    }
+    var segHtml = [0, 1, 2, 3, 4].map(function (si) {
+      var segStart = si * 20;
+      var segFill = Math.max(0, Math.min(100, Math.round(((goalState.pct - segStart) / 20) * 100)));
+      return '<div class="fb-mot-seg"><div class="fb-mot-seg-fill" style="width:' + segFill + '%;"></div></div>';
+    }).join("");
+    var weekHtml = weekDays.map(function (wd) {
+      return '<div class="fb-mot-day' + (wd.done ? ' done' : '') + (wd.isToday ? ' today' : '') + '">' +
+        '<div class="fb-mot-day-dot">' + (wd.done ? '✓' : '') + '</div>' +
+        '<span>' + wd.label + '</span>' +
+      '</div>';
+    }).join("");
+    var doneGoal = goalState.doneToday >= goalState.target;
+    var goalCardHtml =
+      '<div class="fb-mot-card">' +
+        '<div class="fb-mot-goal-head">' +
+          '<div>' +
+            '<div class="fb-mot-goal-lbl">Today&rsquo;s Goal</div>' +
+            '<div class="fb-mot-goal-big">' + (goalState.doneToday < 10 ? "0" : "") + goalState.doneToday + '/' + goalState.target + ' Qs</div>' +
+          '</div>' +
+          '<button type="button" class="fb-mot-edit-btn" id="fbMotEditGoalBtn">✏️ Edit Goal</button>' +
+        '</div>' +
+        '<div class="fb-mot-seg-row"><span>' + (doneGoal ? 'Completed!' : 'In progress') + '</span><span>' + goalState.pct + '%</span></div>' +
+        '<div class="fb-mot-segs">' + segHtml + '</div>' +
+        '<div class="fb-mot-pts">⚡ Points Earned Today : <b>' + goalState.xpToday + '</b></div>' +
+        '<div class="fb-mot-nudge' + (doneGoal ? ' done' : '') + '">' +
+          (doneGoal ? '🎉 शाबाश! आज का टारगेट पूरा हो गया।' : '🎯 स्ट्रीक जारी रखो — आज का टारगेट पूरा करो!') +
+        '</div>' +
+      '</div>';
+    var streakMsCardHtml =
+      '<div class="fb-mot-card">' +
+        '<div class="fb-mot-st-top">' +
+          '<div class="fb-mot-st-left">' +
+            '<div class="fb-mot-flame">🔥</div>' +
+            '<div>' +
+              '<div class="fb-mot-st-num">' + stats.streak + ' Day</div>' +
+              '<div class="fb-mot-st-sub">Daily Goal Streak</div>' +
+            '</div>' +
+          '</div>' +
+          '<span class="fb-mot-best-pill">🏆 Best: ' + stats.bestStreak + ' दिन</span>' +
+        '</div>' +
+        '<div class="fb-mot-wk-title">This Week&rsquo;s Effort</div>' +
+        '<div class="fb-mot-wk-row">' + weekHtml + '</div>' +
+        '<div class="fb-mot-ms-head">' +
+          '<span class="fb-mot-ms-title">🏅 Streak Milestones Achieved</span>' +
+          '<span class="fb-mot-ms-count">' + achievedCount + '/4</span>' +
+        '</div>' +
+        '<div class="fb-mot-ms-track"><div class="fb-mot-ms-fill" style="width:' + legendPct + '%;"></div></div>' +
+        '<div class="fb-mot-ms-ends">' +
+          '<span>' + msBase + ' Days</span>' +
+          '<span>' + (nextMs ? ('अगला: ' + nextMs.name + ' (' + nextMs.days + 'd)') : '👑 Legend!') + '</span>' +
+        '</div>' +
+        '<button type="button" class="fb-mot-ms-btn" id="fbMotViewMsBtn">View Milestones →</button>' +
+      '</div>';
+
     body.innerHTML =
       '<div class="fb-prof-av-wrap" id="fbProfAvPick">' +
         '<div class="fb-prof-av-circle">' + av.svg + '</div>' +
@@ -527,6 +834,8 @@
           '<div class="fb-prof-stat-val">🎯 ' + escapeHtml(stats.acc) + '</div>' +
         '</div>' +
       '</div>' +
+      goalCardHtml +
+      streakMsCardHtml +
       '<div class="fb-prof-card" id="fbProfCard">' +
         '<div class="fb-prof-card-head">' +
           '<h3>Personal Details</h3>' +
@@ -536,6 +845,11 @@
       '</div>';
 
     document.getElementById("fbProfAvPick").onclick = openAvatarPicker;
+    var editGoalBtn = document.getElementById("fbMotEditGoalBtn");
+    if (editGoalBtn) editGoalBtn.onclick = function () { openEditGoalPrompt(stats); };
+    var viewMsBtn = document.getElementById("fbMotViewMsBtn");
+    if (viewMsBtn) viewMsBtn.onclick = function () { openMilestonesModal(stats.streak, stats.bestStreak); };
+
     document.getElementById("fbProfEditToggle").onclick = function () {
       editMode = !editMode;
       renderProfileBody();
