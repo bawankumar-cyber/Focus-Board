@@ -44,6 +44,32 @@
     return 12;
   }
 
+
+  function getAiGuruLogoSrc() {
+    var img = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
+    return img && img.src ? img.src : "";
+  }
+  function aiGuruIconHtml(sizePx) {
+    var src = getAiGuruLogoSrc();
+    if (src) {
+      return '<img src="' + src + '" alt="AI Guru" class="fb-ai-logo-img" style="width:' + sizePx + 'px;height:' + sizePx + 'px;border-radius:50%;object-fit:cover;display:block;pointer-events:none;" />';
+    }
+    return '<span class="fb-ai-logo-slot" data-size="' + sizePx + '" style="width:' + sizePx + 'px;height:' + sizePx + 'px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;">AI</span>';
+  }
+  function hydrateAiGuruIcons(root) {
+    var src = getAiGuruLogoSrc();
+    if (!src) return;
+    (root || document).querySelectorAll(".fb-ai-logo-slot").forEach(function (el) {
+      var sz = el.getAttribute("data-size") || "38";
+      var img = document.createElement("img");
+      img.src = src;
+      img.alt = "AI Guru";
+      img.className = "fb-ai-logo-img";
+      img.style.cssText = "width:" + sz + "px;height:" + sz + "px;border-radius:50%;object-fit:cover;display:block;pointer-events:none;";
+      el.parentNode.replaceChild(img, el);
+    });
+  }
+
   function esc(str) {
     return String(str == null ? "" : str)
       .replace(/&/g, "&amp;")
@@ -423,7 +449,7 @@
           '<span class="fb-rq-rail-lbl">Save</span>' +
         '</button>' +
         '<button type="button" class="fb-rq-rail-btn" data-act="ai">' +
-          '<span class="fb-rq-rail-ico">🤖</span>' +
+          '<span class="fb-rq-rail-ico" style="padding:0;overflow:hidden;">' + aiGuruIconHtml(42) + '</span>' +
           '<span class="fb-rq-rail-lbl">AI से समझें</span>' +
         '</button>' +
         '<button type="button" class="fb-rq-rail-btn" data-act="share">' +
@@ -480,6 +506,7 @@
     var shBtn = card.querySelector('[data-act="share"]');
     if (shBtn) shBtn.addEventListener("click", function () { shareReelQuestion(item); });
 
+    hydrateAiGuruIcons(card);
     return card;
   }
 
