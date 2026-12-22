@@ -1,9 +1,10 @@
-/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v6 — Fixed qbank overwrite bug)
+/* Focus Board — Class 10th & Class 12th Arts Switcher (class_switcher.js v7 — Added Hindi Gadya/Padya folders)
  * - Adds BSEB/NCERT Class 10th (6 subjects) + Class 12th Arts English (Rainbow + Story of English) & Home Science
  * - Sub-book picker inside Chapters screen for:
  *     • Class 10 Science: Physics | Chemistry | Biology
  *     • Class 10 Social Science: History | Geography | Political Science | Economics
  *     • Class 12 English: Prose | Poetry | Story of English
+ *     • Class 12 Hindi: गद्य खण्ड | पद्य खण्ड
  * - Keeps ALL existing 12th Arts Firebase data (History, Geography, Political Science, Hindi) 100% safe
  * - Profile Name & Class Switcher lives inside the top-left 3-line Side Drawer
  */
@@ -47,6 +48,10 @@
       { id: "prose", label: "Prose (गद्य)", icon: "📖", match: function (ch) { return ch.indexOf("Prose ") === 0; } },
       { id: "poetry", label: "Poetry (कविता)", icon: "✍️", match: function (ch) { return ch.indexOf("Poetry ") === 0; } },
       { id: "story", label: "Story of English", icon: "📚", match: function (ch) { return ch.indexOf("Story of English ") === 0; } }
+    ],
+    "Hindi": [
+      { id: "gadya", label: "गद्य खण्ड (कहानी / निबंध)", icon: "📖", match: function (ch, idx) { return idx < 13; } },
+      { id: "padya", label: "पद्य खण्ड (कविता / काव्य)", icon: "✍️", match: function (ch, idx) { return idx >= 13; } }
     ]
   };
 
