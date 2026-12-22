@@ -823,7 +823,7 @@
       modal.id = MODAL_ID;
       var adminHtml =
         '<div class="fb-idm-admin">' +
-          '<div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:4px;">🤖 Automatic Special Badges</div>' +
+          '<div style="font-size:12px;font-weight:900;color:#fde047;margin-bottom:4px;">✨ Automatic Special Badges</div>' +
           '<div style="font-size:11.5px;color:#cbd5e1;line-height:1.5;">' +
             '👑 <strong>Topper of the Week:</strong> XP Rank #1<br/>' +
             '🏆 <strong>Quiz Champion:</strong> XP Rank #2–#3<br/>' +
