@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v156";
+const CACHE_NAME = "focus-board-v158";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,13 +10,13 @@ const APP_SHELL = [
   "./class_isolation.js?v=2",
   "./script.js?v=9",
   "./result.js?v=15",
-  "./nav_ai.js?v=22",
+  "./nav_ai.js?v=23",
   "./offline_dl.js?v=6",
   "./ai_bubble.js?v=30",
   "./admin_manage.js?v=2",
   "./admin_auth.js?v=4",
   "./theme_toggle.js?v=2",
-  "./ai_tracker.js?v=1",
+  "./ai_tracker.js?v=2",
   "./doubt_alerts.js?v=8",
   "./push_onesignal.js?v=6",
   "./class_switcher.js?v=6",
@@ -74,15 +74,15 @@ const APP_SHELL = [
   "./profile_page.js?v=5",
   "./back_resume.js?v=13",
   "./battle_1v1.js?v=3",
-  "./student_card.js?v=10",
+  "./student_card.js?v=11",
   "./refer_coins.js?v=5",
   "./power_hub.js?v=8",
-  "./reels_quiz.js?v=2",
+  "./reels_quiz.js?v=3",
   "./study_pro.js?v=3",
   "./ui_polish.js?v=1",
   "./doubt_forum_ui.js?v=2",
   "./omr_mode.js?v=3",
-  "./model_papers.js?v=4"
+  "./model_papers.js?v=5"
 ];
 
 function fetchWithTimeout(req, ms) {
