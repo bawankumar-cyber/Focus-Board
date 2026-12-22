@@ -85,12 +85,27 @@
     var stats = { correct: 0, wrong: 0, skipped: 0 };
     if (typeof getStats === "function") stats = getStats();
 
+    var myStreakDays = 0;
+    try {
+      var rawGetS = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+      var isC10 = String((prof && prof.cls) || "").indexOf("10") !== -1;
+      var stObj = JSON.parse(rawGetS(isC10 ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
+      if (stObj && typeof stObj.streak === "number") myStreakDays = Math.max(0, stObj.streak);
+    } catch (e) {}
+    var myLvlNum = 1;
+    try {
+      var ln = parseInt(window.fbLeaderboardLevel || localStorage.getItem("fb_leaderboard_level_v1") || "1", 10);
+      if (ln >= 1) myLvlNum = ln;
+    } catch (e) {}
+
     var xpPayload = {
       id: uid,
       name: prof.name || "Guest Student",
       cls: prof.cls || "12th Arts",
       xp: xpVal,
       level: getLevelInfo(xpVal),
+      lvlNum: myLvlNum,
+      streak: myStreakDays,
       updatedAt: Date.now()
     };
 
@@ -110,6 +125,8 @@
           cls: prof.cls || "12th Arts",
           xp: xpVal,
           level: getLevelInfo(xpVal),
+          lvlNum: myLvlNum,
+          streak: myStreakDays,
           stats: stats,
           updatedAt: Date.now()
         };
@@ -992,6 +1009,11 @@
         /* Skip completely empty / corrupt nodes */
         if (!rname && rxp === 0) return;
 
+        var rstreak = parseInt(item.streak, 10);
+        if (isNaN(rstreak) || rstreak < 0) rstreak = 0;
+        var rlvl = parseInt(item.lvlNum, 10);
+        if (isNaN(rlvl) || rlvl < 1) rlvl = 1;
+
         var existing = merged[rid];
         if (!existing) {
           merged[rid] = {
@@ -999,10 +1021,15 @@
             name: rname || "Student",
             cls: rcls,
             xp: rxp,
+            streak: rstreak,
+            lvlNum: rlvl,
             updatedAt: item.updatedAt || 0
           };
         } else {
           if (rxp > existing.xp) existing.xp = rxp;
+          if (item.streak !== undefined && (item.updatedAt || 0) >= (existing.updatedAt || 0)) existing.streak = rstreak;
+          else if (rstreak > (existing.streak || 0)) existing.streak = rstreak;
+          if (rlvl > (existing.lvlNum || 1)) existing.lvlNum = rlvl;
           if (item.cls) existing.cls = rcls;
           if (rname && rname !== "Guest Student" && rname !== "Student") {
             existing.name = rname;
@@ -1038,11 +1065,19 @@
       /* Ensure current user is ALWAYS present with real name & highest XP */
       var myEntry = merged[uid];
       if (!myEntry) {
+        var liveMySt = 0;
+        try {
+          var rg = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+          var so = JSON.parse(rg(myCls === "10th" ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
+          if (so && typeof so.streak === "number") liveMySt = Math.max(0, so.streak);
+        } catch (e) {}
         merged[uid] = {
           id: uid,
           name: (myProf.name && myProf.name.trim()) ? myProf.name.trim() : "Guest Student",
           cls: myCls,
           xp: myXP,
+          streak: liveMySt,
+          lvlNum: Math.max(1, parseInt(window.fbLeaderboardLevel || "1", 10) || 1),
           updatedAt: Date.now()
         };
       } else {
@@ -1147,9 +1182,25 @@
           ? '<span class="xp-rank-hex xp-hex-' + rank + '">' + rank + '</span>'
           : '<span class="xp-rank-sq">' + rank + '</span>';
 
+        var rowLvl = Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
+        if (isMe) rowLvl = myLevel;
+        var rowStreak = Math.max(0, parseInt(item.streak || 0, 10) || 0);
+        if (isMe) {
+          try {
+            var rgm = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+            var som = JSON.parse(rgm(myCls === "10th" ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
+            if (som && typeof som.streak === "number") rowStreak = Math.max(0, som.streak);
+          } catch (e) {}
+        }
         row.innerHTML =
           '<div class="xp-pw-rleft">' + badgeHtml +
-          '  <span class="xp-pw-name"></span>' +
+          '  <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">' +
+          '    <span class="xp-pw-name"></span>' +
+          '    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
+          '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.4);color:#fde047;line-height:1.35;">🏅 Lv ' + rowLvl + '</span>' +
+          '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(249,115,22,0.16);border:1px solid rgba(251,146,60,0.4);color:#fdba74;line-height:1.35;">🔥 ' + rowStreak + ' दिन</span>' +
+          '    </div>' +
+          '  </div>' +
           '</div>' +
           '<div class="xp-pw-rright">' +
           '  <span class="xp-pw-pts">' + (item.xp || 0) + '</span>' +
