@@ -13,7 +13,7 @@
   var lastBackExitTs = 0;
   var guardReady = false;
   var depth = 0;
-  var MAX_DEPTH = 6;
+  var MAX_DEPTH = 10;
   var MAX_STACK = 20;
   var navStack = [];
   var isRestoring = false;
@@ -316,7 +316,7 @@
     });
     document.getElementById("fbAppExitNo").onclick = function () {
       bd.remove();
-      pushTrustedGuard();
+      while (depth < 6) pushTrustedGuard();
     };
     document.getElementById("fbAppExitYes").onclick = function () {
       bd.remove();
@@ -335,8 +335,8 @@
 
   function ensureGuardOnInteraction() {
     var bump = function () {
-      /* Keep at least 3 trusted history entries ready on every real tap/touch */
-      if (depth < 3) {
+      /* Keep a deep buffer of trusted history entries so 2nd Back closes Exit modal instead of app */
+      while (depth < 6) {
         pushTrustedGuard();
       }
     };
@@ -434,7 +434,9 @@
       window.history.pushState({ fbGuard: true, d: 1 }, "");
       window.history.pushState({ fbGuard: true, d: 2 }, "");
       window.history.pushState({ fbGuard: true, d: 3 }, "");
-      depth = 3;
+      window.history.pushState({ fbGuard: true, d: 4 }, "");
+      window.history.pushState({ fbGuard: true, d: 5 }, "");
+      depth = 5;
     } catch (e) {}
 
     ensureGuardOnInteraction();
@@ -452,7 +454,8 @@
       var appExitModal = document.getElementById("fbAppExitModal");
       if (appExitModal) {
         appExitModal.remove();
-        pushTrustedGuard();
+        lastBackExitTs = 0;
+        if (depth < 2) pushTrustedGuard();
         return;
       }
 
