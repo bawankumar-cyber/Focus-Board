@@ -740,7 +740,7 @@
       }
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=166").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=167").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
@@ -846,5 +846,77 @@
     font-size: 16px !important;
   }
 </style>
+<script id="fbChapterNumberingFix">
+(function () {
+  "use strict";
+  var TARGET_SUBJECTS = {
+    "History": true,
+    "Geography": true,
+    "Political Science": true,
+    "Hindi": true
+  };
+  var ALREADY_NUM_RE = /^(\d+\s*[\.\):\-]|(Prose|Poetry|Story|Unit|Ch|Chapter|अध्याय|पाठ)\s*\d+)/i;
+  var activeSubj = "";
+
+  function applyChapterNumbers(subject) {
+    var listDiv = document.getElementById("chapterList");
+    if (!listDiv) return;
+    var subj = subject || activeSubj || (typeof window.currentSubject === "string" ? window.currentSubject : "");
+    if (!subj || !TARGET_SUBJECTS[subj]) return;
+
+    var num = 0;
+    var kids = listDiv.children;
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      if (!el) continue;
+      if (el.tagName === "H3") {
+        num = 0;
+        continue;
+      }
+      if (!el.classList || !el.classList.contains("chapter-card")) continue;
+      var strong = el.querySelector("strong");
+      if (!strong || strong.dataset.fbNumbered === "1") continue;
+      var raw = (strong.textContent || "").trim();
+      if (!raw) continue;
+      num++;
+      if (!ALREADY_NUM_RE.test(raw)) {
+        strong.textContent = num + ". " + raw;
+      }
+      strong.dataset.fbNumbered = "1";
+    }
+  }
+
+  function hook() {
+    if (typeof window.openChapters === "function" && !window.openChapters._fbNumWrapped) {
+      var prev = window.openChapters;
+      var wrapped = function (subject) {
+        activeSubj = subject || "";
+        var res = prev.apply(this, arguments);
+        setTimeout(function () { applyChapterNumbers(activeSubj); }, 0);
+        setTimeout(function () { applyChapterNumbers(activeSubj); }, 180);
+        return res;
+      };
+      wrapped._fbNumWrapped = true;
+      wrapped._fbWrapped = prev._fbWrapped;
+      window.openChapters = wrapped;
+    }
+    var listDiv = document.getElementById("chapterList");
+    if (listDiv && !listDiv.dataset.fbNumObs && typeof MutationObserver !== "undefined") {
+      listDiv.dataset.fbNumObs = "1";
+      new MutationObserver(function () {
+        applyChapterNumbers(activeSubj);
+      }).observe(listDiv, { childList: true });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hook);
+  } else {
+    hook();
+  }
+  window.addEventListener("load", hook);
+  window.fbApplyChapterNumbers = applyChapterNumbers;
+})();
+</script>
 </body>
 </html>
