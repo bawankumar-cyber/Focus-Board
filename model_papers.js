@@ -1,4 +1,4 @@
-/* Focus Board — Model Papers Module (model_papers.js v4)
+/* Focus Board — Model Papers Module (model_papers.js v5)
  * - Adds a matching "Model Paper" card directly on #homeScreen:
  *     BELOW #homeScreen .subject-grid (below English/subject cards)
  *     ABOVE .doubt-main-btn (Ask a Doubt)
@@ -136,6 +136,33 @@
     if (cls === "10th" && SUBJECTS_12_ONLY[sub]) return false;
     if (cls === "12th" && SUBJECTS_10_ONLY[sub]) return false;
     return true;
+  }
+
+
+  function getAiGuruLogoSrc() {
+    var img = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
+    return img && img.src ? img.src : "";
+  }
+  function aiGuruIconHtml(sizePx) {
+    var sz = sizePx || 20;
+    var src = getAiGuruLogoSrc();
+    if (src) {
+      return '<img src="' + src + '" alt="AI Guru" class="fb-mp-ai-logo" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;flex-shrink:0;pointer-events:none;" />';
+    }
+    return '<span class="fb-mp-ai-slot" data-size="' + sz + '" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:' + Math.max(9, Math.round(sz * 0.44)) + 'px;font-weight:900;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;flex-shrink:0;vertical-align:middle;">AI</span>';
+  }
+  function hydrateAiGuruIcons(root) {
+    var src = getAiGuruLogoSrc();
+    if (!src) return;
+    (root || document).querySelectorAll(".fb-mp-ai-slot").forEach(function (el) {
+      var sz = el.getAttribute("data-size") || "20";
+      var img = document.createElement("img");
+      img.src = src;
+      img.alt = "AI Guru";
+      img.className = "fb-mp-ai-logo";
+      img.style.cssText = "width:" + sz + "px;height:" + sz + "px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;flex-shrink:0;pointer-events:none;";
+      el.parentNode.replaceChild(img, el);
+    });
   }
 
   function esc(str) {
@@ -567,11 +594,12 @@
           '</div>' +
           '<div class="fb-mp-actions">' +
             '<button type="button" class="fb-mp-act pdf" data-act="pdf" data-id="' + esc(p.id) + '">📄 पेपर खोलें</button>' +
-            '<button type="button" class="fb-mp-act ai" data-act="ai" data-id="' + esc(p.id) + '">🤖 AI Guru हल</button>' +
+            '<button type="button" class="fb-mp-act ai" data-act="ai" data-id="' + esc(p.id) + '">' + aiGuruIconHtml(20) + ' AI Guru हल</button>' +
           '</div>' +
         '</div>';
     });
     body.innerHTML = html;
+    hydrateAiGuruIcons(body);
 
     body.querySelectorAll("button[data-act]").forEach(function (btn) {
       btn.addEventListener("click", function () {
@@ -639,10 +667,11 @@
         '</div>' +
         '<div class="fb-mp-pdf-bar">' +
           '<a class="fb-mp-pdf-ext" href="' + esc(rawUrl) + '" target="_blank" rel="noopener">↗ बाहर खोलें / डाउनलोड</a>' +
-          '<button type="button" class="fb-mp-pdf-ai" id="fbMpPdfToAi">' + (paper.isAnswerPdf ? "💬 AI Guru से पूछें" : "🤖 AI Guru हल") + '</button>' +
+          '<button type="button" class="fb-mp-pdf-ai" id="fbMpPdfToAi">' + (paper.isAnswerPdf ? "💬 AI Guru से पूछें" : aiGuruIconHtml(18) + ' AI Guru हल') + '</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(bg);
+    hydrateAiGuruIcons(bg);
 
     bg.querySelector("#fbMpPdfClose").addEventListener("click", function () { bg.remove(); });
     bg.addEventListener("click", function (ev) { if (ev.target === bg) bg.remove(); });
@@ -667,7 +696,7 @@
     if (ansRaw) {
       bodyHtml =
         '<div class="fb-mp-ai-card">' +
-          '<div class="fb-mp-ai-av">🤖</div>' +
+          '<div class="fb-mp-ai-av" style="padding:0;overflow:hidden;border-radius:50%;">' + aiGuruIconHtml(54) + '</div>' +
           '<div class="fb-mp-ai-t">AI Guru: इस मॉडल पेपर का पूरा हल तैयार है!</div>' +
           '<div class="fb-mp-ai-d">' +
             '<strong>' + esc(paper.title) + '</strong> के सभी <strong>Objective, Short (लघु) और Long (दीर्घ)</strong> प्रश्नों का पूरा हल PDF में उपलब्ध है। नीचे क्लिक करके तुरंत खोलें या डाउनलोड करें।' +
@@ -679,7 +708,7 @@
     } else {
       bodyHtml =
         '<div class="fb-mp-ai-card">' +
-          '<div class="fb-mp-ai-av">🤖</div>' +
+          '<div class="fb-mp-ai-av" style="padding:0;overflow:hidden;border-radius:50%;">' + aiGuruIconHtml(54) + '</div>' +
           '<div class="fb-mp-ai-t">Solved PDF लिंक अभी नहीं जुड़ा है</div>' +
           '<div class="fb-mp-ai-d">' +
             'जल्द ही इस मॉडल पेपर का पूरा हल PDF यहाँ जोड़ा जाएगा। तब तक नीचे बटन दबाकर सीधे <strong>AI Guru</strong> से किसी भी प्रश्न का हल पूछ सकते हैं।' +
@@ -694,12 +723,13 @@
     bg.innerHTML =
       '<div class="fb-mp-modal">' +
         '<div class="fb-mp-mhead">' +
-          '<div class="fb-mp-mtitle">🤖 AI Guru हल — ' + esc(paper.title) + '</div>' +
+          '<div class="fb-mp-mtitle">' + aiGuruIconHtml(20) + ' AI Guru हल — ' + esc(paper.title) + '</div>' +
           '<button type="button" class="fb-mp-mclose" id="fbMpSolClose">✕</button>' +
         '</div>' +
         '<div class="fb-mp-mbody">' + bodyHtml + '</div>' +
       '</div>';
     document.body.appendChild(bg);
+    hydrateAiGuruIcons(bg);
 
     bg.querySelector("#fbMpSolClose").addEventListener("click", function () { bg.remove(); });
     bg.addEventListener("click", function (ev) { if (ev.target === bg) bg.remove(); });
@@ -815,6 +845,7 @@
         '</div>' +
       '</div>';
     document.body.appendChild(bg);
+    hydrateAiGuruIcons(bg);
 
     var clsSel = bg.querySelector("#fbMpFClass");
     var subSel = bg.querySelector("#fbMpFSub");
@@ -928,6 +959,7 @@
     var lastCls = homeCls;
     setInterval(function () {
       ensureHomeCard();
+      hydrateAiGuruIcons(document);
       var curCls = getActiveClass();
       if (curCls !== lastCls) {
         lastCls = curCls;
