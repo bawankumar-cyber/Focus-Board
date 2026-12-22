@@ -1,23 +1,20 @@
-/* Focus Board — Smart Back Button, True Screen History Stack & Quiz Auto-Resume (back_resume.js v8)
+/* Focus Board — Smart Back Button, True Screen History Stack & Quiz Auto-Resume (back_resume.js v13 — Exit app modal removed)
  * - Records REAL previous screen/overlay onto navStack before EVERY navigation button click
  * - Accidental tap on Downloads, Study, XP Rank, Power Hub, Reels, Profile, Home, etc.
  *   NEVER wipes your active Quiz or current screen: 1 Back press restores the EXACT screen you were on!
  * - Closes open popups/modals/choosers first without losing your underlying screen
- * - Double-back on Home screen shows toast before exiting
  * - Shows a Resume banner if an unfinished quiz was interrupted (reload/close)
  */
 (function () {
   "use strict";
 
   var ACTIVE_QUIZ_KEY = "fb_active_quiz_v1";
-  var lastBackExitTs = 0;
   var guardReady = false;
   var depth = 0;
   var MAX_DEPTH = 10;
   var MAX_STACK = 20;
   var navStack = [];
   var isRestoring = false;
-  var isExitingApp = false;
 
   var ALL_MAIN_SCREENS = [
     "homeScreen",
@@ -277,54 +274,6 @@
     };
   }
 
-  function showAppExitConfirm(onExit) {
-    var old = document.getElementById("fbAppExitModal");
-    if (old) {
-      old.remove();
-      return;
-    }
-    var bd = document.createElement("div");
-    bd.id = "fbAppExitModal";
-    bd.style.cssText =
-      "position:fixed;inset:0;z-index:999995;background:rgba(2,6,23,0.72);backdrop-filter:blur(5px);" +
-      "-webkit-backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;" +
-      "padding:22px;box-sizing:border-box;opacity:0;transition:opacity 0.2s ease;";
-    bd.innerHTML =
-      '<div id="fbAppExitCard" style="width:100%;max-width:340px;background:#161e2e;color:#f8fafc;' +
-        'border:1px solid rgba(148,163,184,0.18);border-radius:22px;padding:24px 20px 18px 20px;' +
-        'box-shadow:0 24px 48px rgba(0,0,0,0.55);text-align:left;transform:scale(0.93) translateY(10px);' +
-        'transition:transform 0.22s cubic-bezier(0.22,1,0.36,1);">' +
-        '<h3 style="margin:0 0 8px 0;font-size:21px;font-weight:800;color:#ffffff;letter-spacing:0.2px;">Exit app?</h3>' +
-        '<p style="margin:0 0 22px 0;font-size:14.5px;color:#cbd5e1;line-height:1.45;">Do you want to close Focus Board?</p>' +
-        '<div style="height:1px;background:rgba(148,163,184,0.14);margin:0 -20px 18px -20px;"></div>' +
-        '<button id="fbAppExitYes" type="button" style="width:100%;padding:14px 16px;border:none;border-radius:14px;' +
-          'background:linear-gradient(90deg,#2563eb 0%,#0d9488 100%);color:#ffffff;font-size:16px;font-weight:800;' +
-          'cursor:pointer;box-shadow:0 8px 22px rgba(13,148,136,0.32);">Exit</button>' +
-        '<button id="fbAppExitNo" type="button" style="width:100%;margin-top:10px;padding:12px 16px;border:none;' +
-          'background:transparent;color:#38bdf8;font-size:15.5px;font-weight:700;cursor:pointer;">Cancel</button>' +
-      '</div>';
-    document.body.appendChild(bd);
-    requestAnimationFrame(function () {
-      bd.style.opacity = "1";
-      var card = document.getElementById("fbAppExitCard");
-      if (card) card.style.transform = "scale(1) translateY(0)";
-    });
-    bd.addEventListener("click", function (ev) {
-      if (ev.target === bd) {
-        bd.remove();
-        pushTrustedGuard();
-      }
-    });
-    document.getElementById("fbAppExitNo").onclick = function () {
-      bd.remove();
-      while (depth < 6) pushTrustedGuard();
-    };
-    document.getElementById("fbAppExitYes").onclick = function () {
-      bd.remove();
-      if (typeof onExit === "function") onExit();
-    };
-  }
-
   /* Called inside real user gestures (click/touchstart) so Chrome NEVER ignores it */
   function pushTrustedGuard() {
     try {
@@ -335,13 +284,8 @@
   }
 
   function ensureGuardOnInteraction() {
-    var bump = function (e) {
-      if (isExitingApp) return;
-      if (e && e.target && e.target.closest && e.target.closest("#fbAppExitYes")) return;
-      /* Keep a deep buffer of trusted history entries so 2nd Back closes Exit modal instead of app */
-      while (depth < 6) {
-        pushTrustedGuard();
-      }
+    var bump = function () {
+      if (depth < 2) pushTrustedGuard();
     };
     document.addEventListener("pointerdown", bump, { passive: true, capture: true });
     document.addEventListener("touchend", bump, { passive: true, capture: true });
@@ -435,11 +379,7 @@
     try {
       window.history.replaceState({ fbRoot: true, d: 0 }, "");
       window.history.pushState({ fbGuard: true, d: 1 }, "");
-      window.history.pushState({ fbGuard: true, d: 2 }, "");
-      window.history.pushState({ fbGuard: true, d: 3 }, "");
-      window.history.pushState({ fbGuard: true, d: 4 }, "");
-      window.history.pushState({ fbGuard: true, d: 5 }, "");
-      depth = 5;
+      depth = 1;
     } catch (e) {}
 
     ensureGuardOnInteraction();
@@ -449,24 +389,9 @@
     setTimeout(wrapNavFunctions, 2500);
 
     window.addEventListener("popstate", function (ev) {
-      if (isExitingApp) {
-        if (ev && ev.state && ev.state.fbRoot) {
-          try { window.history.back(); } catch (e) {}
-        }
-        return;
-      }
       if (depth > 0) depth--;
-      var _curActive = getActiveStateId();
-      if (_curActive !== "homeScreen") lastBackExitTs = 0;
 
       /* 1. Close temporary popups / modals / drawers FIRST (keeps current screen intact!) */
-      var appExitModal = document.getElementById("fbAppExitModal");
-      if (appExitModal) {
-        appExitModal.remove();
-        lastBackExitTs = 0;
-        if (depth < 2) pushTrustedGuard();
-        return;
-      }
 
       var cwDoubtBd = document.getElementById("fbCwDoubtModalBackdrop");
       if (cwDoubtBd && cwDoubtBd.classList.contains("open")) {
@@ -664,36 +589,8 @@
         }
       }
 
-      /* 7. On Home screen with empty stack: SINGLE Back press opens "Exit app?" modal */
-      lastBackExitTs = 0;
-      showAppExitConfirm(function () {
-        isExitingApp = true;
-        try {
-          if (window.Android && typeof window.Android.exitApp === "function") {
-            window.Android.exitApp();
-            return;
-          }
-        } catch (e) {}
-        try { window.close(); } catch (e) {}
-        try {
-          var steps = Math.min(depth, Math.max(0, window.history.length - 1));
-          if (steps > 0) {
-            window.history.go(-steps);
-          } else {
-            window.history.back();
-          }
-        } catch (e) {}
-        setTimeout(function () {
-          if (isExitingApp) {
-            try { window.history.back(); } catch (e) {}
-          }
-        }, 120);
-        setTimeout(function () {
-          isExitingApp = false;
-        }, 800);
-      });
-      pushTrustedGuard();
-      if (depth < 2) pushTrustedGuard();
+      /* 7. On Home screen with empty stack: allow normal browser/system Back (no Exit popup) */
+      return;
     });
   }
 
