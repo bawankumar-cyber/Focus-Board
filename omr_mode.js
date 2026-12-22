@@ -535,19 +535,36 @@
     // 1) Inside .side-drawer-panel (NEVER on #sideDrawer backdrop!)
     var drawer = document.getElementById("sideDrawer");
     var panel = drawer ? drawer.querySelector(".side-drawer-panel") : null;
-    if (panel && !document.getElementById("fbOmrDrawerBtn")) {
-      var btn = document.createElement("button");
-      btn.id = "fbOmrDrawerBtn";
-      btn.type = "button";
-      btn.className = "drawer-menu-item";
-      btn.innerHTML = '<span>📝 OMR शीट प्रैक्टिस</span><span>→</span>';
-      btn.onclick = function () {
-        if (typeof window.closeSideMenu === "function") window.closeSideMenu();
-        window.openOmrMode();
-      };
-      var alertBar = document.getElementById("fbDaDrawerBar");
-      if (alertBar && alertBar.parentNode === panel) panel.insertBefore(btn, alertBar);
-      else panel.appendChild(btn);
+    if (panel) {
+      var omrBtn = document.getElementById("fbOmrDrawerBtn");
+      if (!omrBtn) {
+        omrBtn = document.createElement("button");
+        omrBtn.id = "fbOmrDrawerBtn";
+        omrBtn.type = "button";
+        omrBtn.className = "drawer-menu-item";
+        omrBtn.innerHTML = '<span>📝 OMR शीट प्रैक्टिस</span><span>→</span>';
+        omrBtn.onclick = function () {
+          if (typeof window.closeSideMenu === "function") window.closeSideMenu();
+          window.openOmrMode();
+        };
+      }
+      var alertBar = panel.querySelector("#fbDaDrawerBar");
+      var switchBtn = panel.querySelector('button[onclick*="openLoginModal"]');
+      var logoutBtn = panel.querySelector("#fbStuLogoutDrawerBtn");
+      if (alertBar && alertBar.parentNode === panel) {
+        panel.insertBefore(omrBtn, alertBar);
+      } else if (switchBtn && switchBtn.parentNode === panel) {
+        panel.insertBefore(omrBtn, switchBtn);
+      } else if (logoutBtn && logoutBtn.parentNode === panel) {
+        panel.insertBefore(omrBtn, logoutBtn);
+      } else if (omrBtn.parentNode !== panel) {
+        panel.appendChild(omrBtn);
+      }
+      // Always keep Switch / Login Account and Logout Account paired at the very bottom
+      switchBtn = panel.querySelector('button[onclick*="openLoginModal"]');
+      logoutBtn = panel.querySelector("#fbStuLogoutDrawerBtn");
+      if (switchBtn && switchBtn.parentNode === panel) panel.appendChild(switchBtn);
+      if (logoutBtn && logoutBtn.parentNode === panel) panel.appendChild(logoutBtn);
     }
 
     // 2) Inside #chapterScreen below #chapterTitle
