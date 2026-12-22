@@ -588,14 +588,18 @@
     // Place Alert Sound chooser cleanly inside .side-drawer-panel (NEVER on backdrop!)
     var drawer = document.getElementById("sideDrawer");
     var panel = drawer ? drawer.querySelector(".side-drawer-panel") : null;
+    var switchBtn = panel ? panel.querySelector('button[onclick*="openLoginModal"]') : null;
+    var logoutBtn = panel ? panel.querySelector("#fbStuLogoutDrawerBtn") : null;
+    var anchor = (switchBtn && switchBtn.parentNode === panel) ? switchBtn : (logoutBtn && logoutBtn.parentNode === panel ? logoutBtn : null);
     var existingDrawerBar = document.getElementById("fbDaDrawerBar");
-    if (existingDrawerBar && panel && existingDrawerBar.parentNode !== panel) {
-      panel.appendChild(existingDrawerBar);
+    if (existingDrawerBar && panel) {
+      if (anchor) panel.insertBefore(existingDrawerBar, anchor);
+      else if (existingDrawerBar.parentNode !== panel) panel.appendChild(existingDrawerBar);
     }
     if (panel && !document.getElementById("fbDaDrawerBar")) {
       var bar = createControlBar("fbDaDrawer");
       bar.style.cssText =
-        "width:100%;box-sizing:border-box;margin:12px 0 6px 0;padding:10px 12px;" +
+        "width:100%;box-sizing:border-box;margin:8px 0 10px 0;padding:10px 12px;" +
         "border-radius:14px;display:flex;flex-direction:column;gap:8px;align-items:stretch;";
       // Keep inner buttons compact & stacked nicely inside narrow drawer
       var btns = bar.querySelectorAll("button, select");
@@ -604,7 +608,15 @@
         btns[i].style.boxSizing = "border-box";
         btns[i].style.justifyContent = "center";
       }
-      panel.appendChild(bar);
+      if (anchor) panel.insertBefore(bar, anchor);
+      else panel.appendChild(bar);
+    }
+    // Always keep Switch / Login Account and Logout Account paired at the very bottom
+    if (panel) {
+      switchBtn = panel.querySelector('button[onclick*="openLoginModal"]');
+      logoutBtn = panel.querySelector("#fbStuLogoutDrawerBtn");
+      if (switchBtn && switchBtn.parentNode === panel) panel.appendChild(switchBtn);
+      if (logoutBtn && logoutBtn.parentNode === panel) panel.appendChild(logoutBtn);
     }
 
     var notifScreen = document.getElementById("notifScreen");
