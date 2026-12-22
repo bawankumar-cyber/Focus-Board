@@ -341,7 +341,7 @@
   <!-- AI GURU SCREEN (BOTTOM TAB) -->
   <div id="aiGuruScreen" class="hidden">
     <div class="ai-header-box">
-      <h2>🤖 AI Guru</h2>
+      <h2 style="display:flex;align-items:center;gap:8px;"><span id="fbAiGuruHdrLogo" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:11px;font-weight:900;flex-shrink:0;">AI</span><span>AI Guru</span></h2>
       <p>Class 12 Arts ke kisi bhi topic, sawal ya chapter ke baare mein poochhein!</p>
     </div>
     <div class="ai-chips">
@@ -642,13 +642,13 @@
 <script src="class_isolation.js?v=2"></script>
 <script src="script.js?v=9"></script>
 <script src="result.js?v=15"></script>
-<script src="nav_ai.js?v=22"></script>
+<script src="nav_ai.js?v=23"></script>
 <script src="offline_dl.js?v=6"></script>
 <script src="ai_bubble.js?v=30"></script>
 <script src="admin_manage.js?v=2"></script>
 <script src="admin_auth.js?v=4"></script>
 <script src="theme_toggle.js?v=2"></script>
-<script src="ai_tracker.js?v=1"></script>
+<script src="ai_tracker.js?v=2"></script>
 <script src="doubt_alerts.js?v=8"></script>
 <script src="push_onesignal.js?v=6"></script>
 <script src="class_switcher.js?v=6"></script>
@@ -706,19 +706,26 @@
 <script src="profile_page.js?v=5"></script>
 <script src="back_resume.js?v=13"></script>
 <script src="battle_1v1.js?v=3"></script>
-<script src="student_card.js?v=10"></script>
+<script src="student_card.js?v=11"></script>
 <script src="refer_coins.js?v=5"></script>
 <script src="power_hub.js?v=8"></script>
-<script src="reels_quiz.js?v=2"></script>
+<script src="reels_quiz.js?v=3"></script>
 <script src="study_pro.js?v=3"></script>
 <script src="ui_polish.js?v=1"></script>
 <script src="doubt_forum_ui.js?v=2"></script>
 <script src="omr_mode.js?v=3"></script>
-<script src="model_papers.js?v=4"></script>
+<script src="model_papers.js?v=5"></script>
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=156").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=158").catch(function () {});
+      setTimeout(function () {
+        var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
+        var hl = document.getElementById("fbAiGuruHdrLogo");
+        if (im && im.src && hl) {
+          hl.innerHTML = '<img src="' + im.src + '" alt="AI Guru" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />';
+        }
+      }, 700);
     });
   }
 </script>
