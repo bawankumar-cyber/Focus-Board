@@ -1,15 +1,15 @@
-/* Focus Board — Model Papers Module (model_papers.js v1)
+/* Focus Board — Model Papers Module (model_papers.js v3)
  * - Adds a matching "Model Paper" card directly on #homeScreen:
  *     BELOW #homeScreen .subject-grid (below English/subject cards)
  *     ABOVE .doubt-main-btn (Ask a Doubt)
  * - Does NOT modify the 3-line side drawer menu at all.
  * - Class 12 Arts & Class 10 separated cleanly:
- *     Firebase RTDB: /model_papers_12 and /model_papers_10
+ *     Firebase RTDB: /notes/_model_papers_12 and /notes/_model_papers_10
  *     Local Cache:   fb_model_papers_v1_12 and fb_model_papers_v1_10
  * - Supports Google Drive PDF links (in-app /preview modal + open externally)
  * - Every paper has two buttons:
  *     1) 📄 पेपर खोलें
- *     2) 🤖 AI Guru हल (3 tabs: Objective | Short Q&A | Long Q&A + direct AI Guru chat button)
+ *     2) 🤖 AI Guru हल (Solved Answer PDF link card + in-app preview + AI Guru chat button)
  * - Verified Admin (focusBoardIsAdmin === "1") can Add / Edit / Delete model papers & save solutions.
  */
 (function () {
@@ -68,7 +68,7 @@
   }
 
   function getDbNode() {
-    return getActiveClass() === "10th" ? "model_papers_10" : "model_papers_12";
+    return getActiveClass() === "10th" ? "notes/_model_papers_10" : "notes/_model_papers_12";
   }
 
   function getCacheKey() {
@@ -122,7 +122,7 @@
 
   function hasAnySolution(p) {
     if (!p) return false;
-    return !!(String(p.solObjective || "").trim() || String(p.solShort || "").trim() || String(p.solLong || "").trim());
+    return !!String(p.answerPdfUrl || "").trim();
   }
 
   function loadCache() {
@@ -287,6 +287,15 @@
       ".fb-mp-pdf-ext{background:#0284c7;color:#fff;}" +
       ".fb-mp-pdf-ai{background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;}" +
 
+      ".fb-mp-ai-card{background:linear-gradient(145deg,rgba(99,102,241,0.16),rgba(14,165,233,0.12));border:1px solid rgba(129,140,248,0.38);border-radius:16px;padding:16px;margin-top:4px;text-align:center;}" +
+      "body.light-mode .fb-mp-ai-card,body.light-theme .fb-mp-ai-card,[data-theme='light'] .fb-mp-ai-card{background:linear-gradient(145deg,#eef2ff,#e0f2fe);border-color:#c7d2fe;}" +
+      ".fb-mp-ai-av{width:54px;height:54px;border-radius:16px;background:linear-gradient(135deg,#6366f1,#0284c7);color:#fff;font-size:28px;display:flex;align-items:center;justify-content:center;margin:0 auto 10px auto;box-shadow:0 6px 16px rgba(79,70,229,0.35);}" +
+      ".fb-mp-ai-t{font-size:15.5px;font-weight:800;margin-bottom:6px;line-height:1.35;}" +
+      ".fb-mp-ai-d{font-size:13px;color:#cbd5e1;line-height:1.58;margin-bottom:14px;}" +
+      "body.light-mode .fb-mp-ai-d,body.light-theme .fb-mp-ai-d,[data-theme='light'] .fb-mp-ai-d{color:#334155;}" +
+      ".fb-mp-open-ans{width:100%;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:13.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;box-shadow:0 6px 16px rgba(16,185,129,0.3);}" +
+      ".fb-mp-ext-ans{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;box-sizing:border-box;margin-top:9px;padding:11px;border-radius:12px;background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.36);font-size:13px;font-weight:800;text-decoration:none;}" +
+      "body.light-mode .fb-mp-ext-ans,body.light-theme .fb-mp-ext-ans,[data-theme='light'] .fb-mp-ext-ans{background:#e0f2fe;color:#0369a1;border-color:#7dd3fc;}" +
       ".fb-mp-sol-tabs{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:10px 14px 0 14px;flex-shrink:0;}" +
       ".fb-mp-sol-tab{padding:9px 6px;border-radius:10px;border:1px solid rgba(148,163,184,0.26);background:rgba(30,41,59,0.7);color:#cbd5e1;font-size:12px;font-weight:800;cursor:pointer;}" +
       "body.light-mode .fb-mp-sol-tab,body.light-theme .fb-mp-sol-tab,[data-theme='light'] .fb-mp-sol-tab{background:#f1f5f9;color:#334155;border-color:#cbd5e1;}" +
@@ -417,7 +426,7 @@
           '<div class="fb-mp-empty-t">' + (state.loading ? "मॉडल पेपर लोड हो रहे हैं..." : "अभी कोई मॉडल पेपर नहीं है") + '</div>' +
           '<div class="fb-mp-empty-d">' +
             (adm
-              ? 'ऊपर "+ Add Paper" दबाकर Google Drive लिंक और AI Guru हल जोड़ें।'
+              ? 'ऊपर "+ Add Paper" दबाकर प्रश्न PDF और पूरा हल PDF (Google Drive) लिंक जोड़ें।'
               : 'जल्द ही यहाँ सभी विषयों के Bihar Board मॉडल पेपर और AI Guru हल उपलब्ध होंगे।') +
           '</div>' +
         '</div>';
@@ -435,7 +444,7 @@
               '<div class="fb-mp-tags">' +
                 '<span class="fb-mp-tag">' + meta.icon + " " + esc(p.subject) + '</span>' +
                 (p.year ? '<span class="fb-mp-tag yr">' + esc(p.year) + '</span>' : "") +
-                '<span class="fb-mp-tag' + (solved ? " ok" : "") + '">' + (solved ? "✓ AI हल तैयार" : "AI चैट तैयार") + '</span>' +
+                '<span class="fb-mp-tag' + (solved ? " ok" : "") + '">' + (solved ? "✓ हल PDF तैयार" : "AI चैट तैयार") + '</span>' +
               '</div>' +
               '<div class="fb-mp-title">' + esc(p.title || "Model Paper") + '</div>' +
             '</div>' +
@@ -516,7 +525,7 @@
         '</div>' +
         '<div class="fb-mp-pdf-bar">' +
           '<a class="fb-mp-pdf-ext" href="' + esc(rawUrl) + '" target="_blank" rel="noopener">↗ बाहर खोलें / डाउनलोड</a>' +
-          '<button type="button" class="fb-mp-pdf-ai" id="fbMpPdfToAi">🤖 AI Guru हल</button>' +
+          '<button type="button" class="fb-mp-pdf-ai" id="fbMpPdfToAi">' + (paper.isAnswerPdf ? "💬 AI Guru से पूछें" : "🤖 AI Guru हल") + '</button>' +
         '</div>' +
       '</div>';
     document.body.appendChild(bg);
@@ -525,87 +534,81 @@
     bg.addEventListener("click", function (ev) { if (ev.target === bg) bg.remove(); });
     bg.querySelector("#fbMpPdfToAi").addEventListener("click", function () {
       bg.remove();
-      openSolutionModal(paper);
+      if (paper.isAnswerPdf) {
+        askAiGuruForPaper(paper, "पूरा मॉडल पेपर");
+      } else {
+        openSolutionModal(paper);
+      }
     });
   }
 
-  /* ---------- AI GURU SOLUTION MODAL (3 TABS: OBJECTIVE / SHORT / LONG) ---------- */
+  /* ---------- AI GURU SOLVED PDF MODAL ---------- */
   function openSolutionModal(paper) {
     state.activeSolPaper = paper;
-    state.activeSolTab = "objective";
     var old = document.getElementById("fbMpSolModal");
     if (old) old.remove();
+
+    var ansRaw = toDriveOpenUrl(paper.answerPdfUrl);
+    var bodyHtml = "";
+    if (ansRaw) {
+      bodyHtml =
+        '<div class="fb-mp-ai-card">' +
+          '<div class="fb-mp-ai-av">🤖</div>' +
+          '<div class="fb-mp-ai-t">AI Guru: इस मॉडल पेपर का पूरा हल तैयार है!</div>' +
+          '<div class="fb-mp-ai-d">' +
+            '<strong>' + esc(paper.title) + '</strong> के सभी <strong>Objective, Short (लघु) और Long (दीर्घ)</strong> प्रश्नों का पूरा हल PDF में उपलब्ध है। नीचे क्लिक करके तुरंत खोलें या डाउनलोड करें।' +
+          '</div>' +
+          '<button type="button" class="fb-mp-open-ans" id="fbMpOpenAnsPdfBtn">📄 पूरा हल PDF खोलें</button>' +
+          '<a class="fb-mp-ext-ans" href="' + esc(ansRaw) + '" target="_blank" rel="noopener">↗ Google Drive में खोलें / डाउनलोड</a>' +
+          '<button type="button" class="fb-mp-ask-ai" id="fbMpAskAiGuruBtn">💬 AI Guru से अलग सवाल पूछें</button>' +
+        '</div>';
+    } else {
+      bodyHtml =
+        '<div class="fb-mp-ai-card">' +
+          '<div class="fb-mp-ai-av">🤖</div>' +
+          '<div class="fb-mp-ai-t">Solved PDF लिंक अभी नहीं जुड़ा है</div>' +
+          '<div class="fb-mp-ai-d">' +
+            'जल्द ही इस मॉडल पेपर का पूरा हल PDF यहाँ जोड़ा जाएगा। तब तक नीचे बटन दबाकर सीधे <strong>AI Guru</strong> से किसी भी प्रश्न का हल पूछ सकते हैं।' +
+          '</div>' +
+          '<button type="button" class="fb-mp-ask-ai" id="fbMpAskAiGuruBtn">💬 AI Guru से सवाल पूछें</button>' +
+        '</div>';
+    }
 
     var bg = document.createElement("div");
     bg.id = "fbMpSolModal";
     bg.className = "fb-mp-modal-bg";
     bg.innerHTML =
-      '<div class="fb-mp-modal full">' +
+      '<div class="fb-mp-modal">' +
         '<div class="fb-mp-mhead">' +
-          '<div class="fb-mp-mtitle">🤖 ' + esc(paper.title) + '</div>' +
+          '<div class="fb-mp-mtitle">🤖 AI Guru हल — ' + esc(paper.title) + '</div>' +
           '<button type="button" class="fb-mp-mclose" id="fbMpSolClose">✕</button>' +
         '</div>' +
-        '<div class="fb-mp-sol-tabs">' +
-          '<button type="button" class="fb-mp-sol-tab active" data-tab="objective">Objective</button>' +
-          '<button type="button" class="fb-mp-sol-tab" data-tab="short">लघु (Short)</button>' +
-          '<button type="button" class="fb-mp-sol-tab" data-tab="long">दीर्घ (Long)</button>' +
-        '</div>' +
-        '<div class="fb-mp-mbody" id="fbMpSolBody"></div>' +
+        '<div class="fb-mp-mbody">' + bodyHtml + '</div>' +
       '</div>';
     document.body.appendChild(bg);
 
     bg.querySelector("#fbMpSolClose").addEventListener("click", function () { bg.remove(); });
     bg.addEventListener("click", function (ev) { if (ev.target === bg) bg.remove(); });
-    bg.querySelectorAll(".fb-mp-sol-tab").forEach(function (t) {
-      t.addEventListener("click", function () {
-        state.activeSolTab = t.getAttribute("data-tab") || "objective";
-        bg.querySelectorAll(".fb-mp-sol-tab").forEach(function (x) {
-          x.classList.toggle("active", x === t);
+
+    var openAnsBtn = bg.querySelector("#fbMpOpenAnsPdfBtn");
+    if (openAnsBtn) {
+      openAnsBtn.addEventListener("click", function () {
+        bg.remove();
+        openPdfModal({
+          id: paper.id,
+          subject: paper.subject,
+          year: paper.year,
+          title: paper.title + " — पूरा हल",
+          driveUrl: paper.answerPdfUrl,
+          isAnswerPdf: true
         });
-        renderSolutionBody();
       });
-    });
-    renderSolutionBody();
-  }
-
-  function renderSolutionBody() {
-    var body = document.getElementById("fbMpSolBody");
-    var p = state.activeSolPaper;
-    if (!body || !p) return;
-
-    var tab = state.activeSolTab;
-    var text = "";
-    var tabLabel = "Objective";
-    if (tab === "objective") {
-      text = String(p.solObjective || "").trim();
-      tabLabel = "Objective (वस्तुनिष्ठ प्रश्न)";
-    } else if (tab === "short") {
-      text = String(p.solShort || "").trim();
-      tabLabel = "Short Question-Answer (लघु उत्तरीय प्रश्न)";
-    } else {
-      text = String(p.solLong || "").trim();
-      tabLabel = "Long Question-Answer (दीर्घ उत्तरीय प्रश्न)";
     }
 
-    var html = "";
-    if (text) {
-      html += '<div class="fb-mp-sol-text">' + esc(text) + '</div>';
-    } else {
-      html +=
-        '<div class="fb-mp-empty" style="margin-top:10px;">' +
-          '<div class="fb-mp-empty-ico">🤖</div>' +
-          '<div class="fb-mp-empty-t">इस भाग का सेव हल अभी नहीं जुड़ा है</div>' +
-          '<div class="fb-mp-empty-d">नीचे बटन दबाकर सीधे AI Guru से <strong>' + esc(tabLabel) + '</strong> का हल पूछें — या प्रश्न की फोटो भेजकर तुरंत पूरा उत्तर पाएं।</div>' +
-        '</div>';
-    }
-
-    html += '<button type="button" class="fb-mp-ask-ai" id="fbMpAskAiGuruBtn">🤖 AI Guru से ' + esc(tabLabel.split(" ")[0]) + ' हल पूछें</button>';
-    body.innerHTML = html;
-
-    var askBtn = body.querySelector("#fbMpAskAiGuruBtn");
+    var askBtn = bg.querySelector("#fbMpAskAiGuruBtn");
     if (askBtn) {
       askBtn.addEventListener("click", function () {
-        askAiGuruForPaper(p, tabLabel);
+        askAiGuruForPaper(paper, "पूरा मॉडल पेपर");
       });
     }
   }
@@ -675,17 +678,11 @@
           '<label class="fb-mp-lbl">साल / सेट (Optional)</label>' +
           '<input class="fb-mp-inp" id="fbMpFYear" placeholder="जैसे: 2026 • Set 1" value="' + esc(paper ? (paper.year || "") : "") + '">' +
 
-          '<label class="fb-mp-lbl">Google Drive PDF लिंक</label>' +
+          '<label class="fb-mp-lbl">प्रश्न पेपर PDF लिंक (Google Drive)</label>' +
           '<input class="fb-mp-inp" id="fbMpFUrl" placeholder="https://drive.google.com/file/d/.../view" value="' + esc(paper ? (paper.driveUrl || "") : "") + '">' +
 
-          '<label class="fb-mp-lbl">Objective हल (Optional — बच्चों को तुरंत दिखेगा)</label>' +
-          '<textarea class="fb-mp-ta" id="fbMpFObj" placeholder="1. (B) ...&#10;2. (A) ...">' + esc(paper ? (paper.solObjective || "") : "") + '</textarea>' +
-
-          '<label class="fb-mp-lbl">लघु उत्तरीय (Short Q&A) हल (Optional)</label>' +
-          '<textarea class="fb-mp-ta" id="fbMpFShort" placeholder="प्र.1 ...&#10;उत्तर: ...">' + esc(paper ? (paper.solShort || "") : "") + '</textarea>' +
-
-          '<label class="fb-mp-lbl">दीर्घ उत्तरीय (Long Q&A) हल (Optional)</label>' +
-          '<textarea class="fb-mp-ta" id="fbMpFLong" placeholder="प्र.1 ...&#10;उत्तर: ...">' + esc(paper ? (paper.solLong || "") : "") + '</textarea>' +
+          '<label class="fb-mp-lbl">Solved Answer PDF लिंक — पूरा हल (Google Drive, Optional)</label>' +
+          '<input class="fb-mp-inp" id="fbMpFAnsUrl" placeholder="https://drive.google.com/file/d/.../view" value="' + esc(paper ? (paper.answerPdfUrl || "") : "") + '">' +
 
           '<button type="button" class="fb-mp-save-btn" id="fbMpFSave">💾 सेव करें</button>' +
         '</div>' +
@@ -704,9 +701,7 @@
     var title = bg.querySelector("#fbMpFTitle").value.trim();
     var year = bg.querySelector("#fbMpFYear").value.trim();
     var driveUrl = bg.querySelector("#fbMpFUrl").value.trim();
-    var solObjective = bg.querySelector("#fbMpFObj").value.trim();
-    var solShort = bg.querySelector("#fbMpFShort").value.trim();
-    var solLong = bg.querySelector("#fbMpFLong").value.trim();
+    var answerPdfUrl = bg.querySelector("#fbMpFAnsUrl").value.trim();
 
     if (!title) { toast("कृपया मॉडल पेपर का नाम लिखें।"); return; }
     if (!driveUrl) { toast("कृपया Google Drive PDF लिंक डालें।"); return; }
@@ -718,9 +713,7 @@
       title: title,
       year: year,
       driveUrl: driveUrl,
-      solObjective: solObjective,
-      solShort: solShort,
-      solLong: solLong,
+      answerPdfUrl: answerPdfUrl,
       createdAt: state.editingId ? (findPaper(id) && findPaper(id).createdAt) || Date.now() : Date.now(),
       updatedAt: Date.now()
     };
@@ -742,9 +735,10 @@
         toast("✓ मॉडल पेपर सेव हो गया!");
         fetchPapers(true);
       })
-      .catch(function () {
+      .catch(function (err) {
         if (btn) { btn.disabled = false; btn.textContent = "💾 सेव करें"; }
-        toast("सेव नहीं हो पाया — Admin लॉगिन और इंटरनेट चेक करें।");
+        var code = err && err.message ? err.message : "";
+        toast(code.indexOf("401") !== -1 || code.indexOf("403") !== -1 ? "Admin Google लॉगिन दोबारा करें (Permission denied)." : "सेव नहीं हो पाया (" + (code || "network error") + ")।");
       });
   }
 
