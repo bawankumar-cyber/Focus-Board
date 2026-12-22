@@ -1962,9 +1962,11 @@
     nMatches.sort(function (a, b) { return b.score - a.score; });
     nMatches = nMatches.slice(0, 2);
 
+var __aigImg = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
+    var __aigIco = (__aigImg && __aigImg.src) ? '<img src="' + __aigImg.src + '" alt="AI Guru" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;display:inline-block;" />' : "";
     var replyHtml = "";
     if (qMatches.length > 0 || nMatches.length > 0) {
-      replyHtml += "<strong>🤖 AI Guru:</strong> Aapke Class 12 Arts syllabus se yeh jawab mile hain:";
+      replyHtml += "<strong>" + __aigIco + "AI Guru:</strong> Aapke Class 12 Arts syllabus se yeh jawab mile hain:";
       qMatches.forEach(function (m) {
         replyHtml +=
           '<div class="ai-match-item">' +
@@ -1983,7 +1985,7 @@
       });
     } else {
       replyHtml +=
-        "<strong>🤖 AI Guru:</strong> Yeh sawal abhi hamare built-in 420 sawalon ya Notes mein nahi mila. " +
+        "<strong>" + __aigIco + "AI Guru:</strong> Yeh sawal abhi hamare built-in 420 sawalon ya Notes mein nahi mila. " +
         "Aap ise neeche Google par dekh sakte hain ya <b>Ask a Doubt</b> mein post kar sakte hain!";
     }
 
