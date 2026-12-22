@@ -38,6 +38,15 @@
     return d.getFullYear() + "-" + m + "-" + day;
   }
 
+
+  function aiGuruIconHtml(sizePx) {
+    var img = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
+    if (img && img.src) {
+      return '<img src="' + img.src + '" alt="AI Guru" style="width:' + sizePx + 'px;height:' + sizePx + 'px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;" />';
+    }
+    return '<span class="ait-ai-slot" data-size="' + sizePx + '" style="display:inline-flex;align-items:center;justify-content:center;width:' + sizePx + 'px;height:' + sizePx + 'px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:10px;font-weight:900;vertical-align:middle;margin-right:6px;">AI</span>';
+  }
+
   function escapeHtml(s) {
     return String(s || "")
       .replace(/&/g, "&amp;")
@@ -300,7 +309,7 @@
     card.id = "aiUsageAdminCard";
     card.className = "card";
     card.innerHTML =
-      '<h3>🤖 AI Guru Usage &amp; Q&amp;A Review</h3>' +
+      '<h3 style="display:flex;align-items:center;">' + aiGuruIconHtml(24) + 'AI Guru Usage &amp; Q&amp;A Review</h3>' +
       '<div class="ait-kpi-grid">' +
       '  <div class="ait-kpi"><span id="aitUniqueStudents" class="ait-kpi-num">0</span><span class="ait-kpi-lbl">कुल छात्र</span></div>' +
       '  <div class="ait-kpi"><span id="aitTodayCount" class="ait-kpi-num">0</span><span class="ait-kpi-lbl">आज के सवाल</span></div>' +
@@ -315,6 +324,7 @@
       '<div id="aitFeed" class="ait-feed"><div style="text-align:center;color:#94a3b8;font-size:12px;padding:12px;">रिपोर्ट देखने के लिए <b>↻ Load</b> दबाएँ।</div></div>';
 
     adminSc.appendChild(card);
+    setTimeout(function () { var im = document.querySelector('#aiGuruFloat img'); var sl = card.querySelector('.ait-ai-slot'); if (im && im.src && sl) { var e = document.createElement('img'); e.src = im.src; e.alt = 'AI Guru'; e.style.cssText = 'width:24px;height:24px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:6px;'; sl.parentNode.replaceChild(e, sl); } }, 600);
 
     var filterEl = document.getElementById("aitStudentFilter");
     if (filterEl) filterEl.onchange = renderUsageList;
