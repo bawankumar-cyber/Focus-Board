@@ -17,6 +17,7 @@
   var MAX_STACK = 20;
   var navStack = [];
   var isRestoring = false;
+  var isExitingApp = false;
 
   var ALL_MAIN_SCREENS = [
     "homeScreen",
@@ -334,7 +335,9 @@
   }
 
   function ensureGuardOnInteraction() {
-    var bump = function () {
+    var bump = function (e) {
+      if (isExitingApp) return;
+      if (e && e.target && e.target.closest && e.target.closest("#fbAppExitYes")) return;
       /* Keep a deep buffer of trusted history entries so 2nd Back closes Exit modal instead of app */
       while (depth < 6) {
         pushTrustedGuard();
@@ -446,6 +449,12 @@
     setTimeout(wrapNavFunctions, 2500);
 
     window.addEventListener("popstate", function (ev) {
+      if (isExitingApp) {
+        if (ev && ev.state && ev.state.fbRoot) {
+          try { window.history.back(); } catch (e) {}
+        }
+        return;
+      }
       if (depth > 0) depth--;
       var _curActive = getActiveStateId();
       if (_curActive !== "homeScreen") lastBackExitTs = 0;
@@ -658,11 +667,30 @@
       /* 7. On Home screen with empty stack: SINGLE Back press opens "Exit app?" modal */
       lastBackExitTs = 0;
       showAppExitConfirm(function () {
+        isExitingApp = true;
+        try {
+          if (window.Android && typeof window.Android.exitApp === "function") {
+            window.Android.exitApp();
+            return;
+          }
+        } catch (e) {}
         try { window.close(); } catch (e) {}
         try {
-          if (depth > 0) window.history.go(-(depth + 1));
-          else window.history.back();
+          var steps = Math.min(depth, Math.max(0, window.history.length - 1));
+          if (steps > 0) {
+            window.history.go(-steps);
+          } else {
+            window.history.back();
+          }
         } catch (e) {}
+        setTimeout(function () {
+          if (isExitingApp) {
+            try { window.history.back(); } catch (e) {}
+          }
+        }, 120);
+        setTimeout(function () {
+          isExitingApp = false;
+        }, 800);
       });
       pushTrustedGuard();
       if (depth < 2) pushTrustedGuard();
