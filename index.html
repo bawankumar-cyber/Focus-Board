@@ -247,7 +247,7 @@
         <div class="brand-row" onclick="secretTap()">
           <img src="./logo.png?v=2" alt="Focus Board" class="fb-logo" style="border-radius:50%;object-fit:cover;background:#fff;" />
           <div class="brand-text">
-            <h1 id="appTitle">Focus Board</h1>
+            <h1 id="appTitle"><span class="fb-t-focus">Focus</span> <span class="fb-t-board">Board</span></h1>
             <p class="subtitle">Class 12 Arts • Bihar Board</p>
           </div>
         </div>
@@ -740,7 +740,7 @@
       }
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=163").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=164").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
@@ -752,7 +752,7 @@
   }
 </script>
 <style id="fbQuickBalanceFix">
-  /* 1) Focus Board Logo & Name thoda bada aur bold */
+  /* 1) Focus Board Logo & Name — genuinely thick BOLD + classy White & Gold (no rainbow gradient) */
   html body .app-header .fb-live-logo-wrap {
     width: 52px !important;
     height: 52px !important;
@@ -769,10 +769,44 @@
   }
   html body .app-header .brand-text h1,
   html body .app-header #appTitle {
+    font-family: "Roboto", "Noto Sans", system-ui, -apple-system, sans-serif !important;
     font-size: 22px !important;
     font-weight: 900 !important;
-    line-height: 1.15 !important;
-    letter-spacing: -0.2px !important;
+    line-height: 1.12 !important;
+    letter-spacing: -0.35px !important;
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    -webkit-text-fill-color: #f8fafc !important;
+    color: #f8fafc !important;
+    -webkit-text-stroke: 0.45px currentColor !important;
+    paint-order: stroke fill !important;
+    text-shadow: none !important;
+  }
+  html body .app-header #appTitle .fb-t-focus {
+    color: #f8fafc !important;
+    -webkit-text-fill-color: #f8fafc !important;
+    font-weight: 900 !important;
+  }
+  html body .app-header #appTitle .fb-t-board {
+    color: #f59e0b !important;
+    -webkit-text-fill-color: #f59e0b !important;
+    font-weight: 900 !important;
+  }
+  html body.light-mode .app-header #appTitle,
+  html body.light-theme .app-header #appTitle,
+  html[data-theme="light"] body .app-header #appTitle,
+  html body.light-mode .app-header #appTitle .fb-t-focus,
+  html body.light-theme .app-header #appTitle .fb-t-focus,
+  html[data-theme="light"] body .app-header #appTitle .fb-t-focus {
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a !important;
+  }
+  html body.light-mode .app-header #appTitle .fb-t-board,
+  html body.light-theme .app-header #appTitle .fb-t-board,
+  html[data-theme="light"] body .app-header #appTitle .fb-t-board {
+    color: #d97706 !important;
+    -webkit-text-fill-color: #d97706 !important;
   }
 
   /* 2) Model Paper card thoda compact aur balanced */
