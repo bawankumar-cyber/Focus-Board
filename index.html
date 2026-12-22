@@ -732,8 +732,15 @@
 <script src="model_papers.js?v=5"></script>
 <script>
   if ("serviceWorker" in navigator) {
+    var __fbHadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (__fbHadCtrl && !window.__fbSwReloaded) {
+        window.__fbSwReloaded = true;
+        window.location.reload();
+      }
+    });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=161").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=162").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
