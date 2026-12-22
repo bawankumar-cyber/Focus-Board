@@ -210,10 +210,25 @@
   (function(){
     var ov = document.getElementById("fbSplashOverlay");
     if (!ov) return;
-    setTimeout(function(){
+    var hidden = false;
+    var minDone = false;
+    var loadDone = document.readyState === "complete";
+    function hideSplash(){
+      if (hidden) return;
+      hidden = true;
       ov.classList.add("fb-splash-hide");
       setTimeout(function(){ if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }, 480);
-    }, 2350);
+    }
+    function tryHide(){
+      if (minDone && loadDone) {
+        setTimeout(hideSplash, 120);
+      }
+    }
+    setTimeout(function(){ minDone = true; tryHide(); }, 2350);
+    if (!loadDone) {
+      window.addEventListener("load", function(){ loadDone = true; tryHide(); }, { once: true });
+    }
+    setTimeout(hideSplash, 6500);
   })();
 </script>
 
@@ -718,7 +733,7 @@
 <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=158").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=159").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
