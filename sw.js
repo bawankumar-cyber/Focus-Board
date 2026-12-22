@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v158";
+const CACHE_NAME = "focus-board-v159";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -102,15 +102,24 @@ function fetchWithTimeout(req, ms) {
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      Promise.allSettled(
-        APP_SHELL.map((url) =>
-          fetch(url, { cache: "reload" })
-            .then((res) => (res && res.ok ? cache.put(url, res) : null))
-            .catch(() => null)
-        )
-      )
-    ).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const core = APP_SHELL.filter((u) => !u.includes("qbank_") && !u.includes("mindmaps_"));
+      const rest = APP_SHELL.filter((u) => u.includes("qbank_") || u.includes("mindmaps_"));
+      const saveAll = async (list) => {
+        for (let i = 0; i < list.length; i += 6) {
+          const batch = list.slice(i, i + 6);
+          await Promise.allSettled(
+            batch.map((url) =>
+              fetch(url, { cache: "reload" })
+                .then((res) => (res && res.ok ? cache.put(url, res) : null))
+                .catch(() => null)
+            )
+          );
+        }
+      };
+      await saveAll(core);
+      saveAll(rest);
+    }).then(() => self.skipWaiting())
   );
 });
 
@@ -133,25 +142,30 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   if (!req.url.startsWith("http")) return;
 
-  // 1) Navigation (index.html): fast 2.5s timeout -> instant cached shell on slow net
+  // 1) Navigation (index.html): instant cache-first (0ms) + silent background refresh
   if (req.mode === "navigate") {
     event.respondWith(
-      fetchWithTimeout(req, 2500)
-        .then((res) => {
-          if (res && res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((c) => {
-              c.put("./index.html", clone.clone()).catch(() => {});
-              c.put(req, clone).catch(() => {});
-            });
+      caches.match("./index.html", { ignoreSearch: true })
+        .then((m) => m || caches.match(req, { ignoreSearch: true }))
+        .then((cached) => {
+          const netUpdate = fetchWithTimeout(req, 4000)
+            .then((res) => {
+              if (res && res.ok) {
+                const clone = res.clone();
+                caches.open(CACHE_NAME).then((c) => {
+                  c.put("./index.html", clone.clone()).catch(() => {});
+                  c.put(req, clone).catch(() => {});
+                });
+              }
+              return res;
+            })
+            .catch(() => cached);
+          if (cached) {
+            event.waitUntil(netUpdate);
+            return cached;
           }
-          return res;
+          return netUpdate;
         })
-        .catch(() =>
-          caches.match(req, { ignoreSearch: true })
-            .then((m) => m || caches.match("./index.html", { ignoreSearch: true }))
-            .then((m) => m || caches.match("./", { ignoreSearch: true }))
-        )
     );
     return;
   }
