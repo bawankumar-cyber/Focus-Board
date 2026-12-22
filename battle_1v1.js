@@ -102,6 +102,9 @@
       ".fbb-player{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;}",
       ".fbb-av-img,.fbb-av-txt{width:54px;height:54px;border-radius:50%;object-fit:cover;border:2.5px solid #fbbf24;box-shadow:0 4px 14px rgba(251,191,36,0.28);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:19px;color:#fff;}",
       ".fbb-p-name{font-size:13px;font-weight:900;color:#fff;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".fbb-p-meta{display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap;margin:1px 0;}",
+      ".fbb-lv-pill{font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(250,204,21,0.18);border:1px solid rgba(250,204,21,0.45);color:#fde047;white-space:nowrap;}",
+      ".fbb-st-pill{font-size:9.5px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(249,115,22,0.18);border:1px solid rgba(251,146,60,0.45);color:#fdba74;white-space:nowrap;}",
       ".fbb-p-score{font-size:18px;font-weight:900;color:#fde047;line-height:1.1;}",
       ".fbb-p-status{font-size:10px;font-weight:800;padding:2px 8px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;}",
       ".fbb-st-online{background:rgba(34,197,94,0.18);color:#86efac;border:1px solid rgba(74,222,128,0.35);}",
@@ -225,6 +228,42 @@
     return a;
   }
 
+  function getMyLiveLevel() {
+    try {
+      var l = parseInt(window.fbLeaderboardLevel || localStorage.getItem("fb_leaderboard_level_v1") || "1", 10);
+      if (l >= 1) return l;
+    } catch (e) {}
+    return 1;
+  }
+
+  function getMyLiveStreak() {
+    try {
+      var cls = "12";
+      if (typeof window.fbGetActiveClass === "function") cls = String(window.fbGetActiveClass()) === "10" ? "10" : "12";
+      else {
+        var c = String(localStorage.getItem("fb_active_class_v1") || "");
+        if (c === "10") cls = "10";
+      }
+      var rawGet = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+      var st = JSON.parse(rawGet(cls === "10" ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
+      if (st && typeof st.streak === "number") return Math.max(0, st.streak);
+    } catch (e) {}
+    return 0;
+  }
+
+  function playerMetaHtml(p, isMe) {
+    var lvl = parseInt((p && p.level) || 0, 10);
+    if (isMe && (!lvl || lvl < 1)) lvl = getMyLiveLevel();
+    if (!lvl || lvl < 1) lvl = 1;
+    var st = (p && typeof p.streak === "number") ? Math.max(0, p.streak) : (isMe ? getMyLiveStreak() : 0);
+    return (
+      '<div class="fbb-p-meta">' +
+        '<span class="fbb-lv-pill">🏅 Lv ' + lvl + '</span>' +
+        '<span class="fbb-st-pill">🔥 ' + st + ' दिन</span>' +
+      '</div>'
+    );
+  }
+
   /* ---- Create a New 1v1 Battle Room ---- */
   window.fbBattleCreate = async function (opts) {
     var me = getMe();
@@ -276,11 +315,13 @@
       players: {
         from: {
           id: me.fbId, name: me.name, avatar: me.avatar || "",
+          level: getMyLiveLevel(), streak: getMyLiveStreak(),
           status: "lobby", score: 0, correct: 0, wrong: 0, skipped: 0,
           answered: 0, timeSec: 0, lastSeen: Date.now()
         },
         to: {
           id: toId, name: toName, avatar: toAvatar,
+          level: 1, streak: 0,
           status: "waiting", score: 0, correct: 0, wrong: 0, skipped: 0,
           answered: 0, timeSec: 0, lastSeen: 0
         }
@@ -308,6 +349,8 @@
       id: state.myId,
       name: state.myName,
       avatar: state.myAvatar || "",
+      level: getMyLiveLevel(),
+      streak: getMyLiveStreak(),
       score: state.score,
       correct: state.correct,
       wrong: state.wrong,
@@ -361,6 +404,7 @@
           '<div class="fbb-player">' +
             avatarHtml(pair.me.name || state.myName, pair.me.avatar || state.myAvatar, "linear-gradient(135deg,#0ea5e9,#2563eb)") +
             '<div class="fbb-p-name">' + esc(pair.me.name || state.myName) + ' (आप)</div>' +
+            playerMetaHtml(pair.me, true) +
             '<div class="fbb-p-score">' + esc(pair.me.score || 0) + '</div>' +
             statusBadge(pair.me) +
           '</div>' +
@@ -371,6 +415,7 @@
           '<div class="fbb-player">' +
             avatarHtml(pair.opp.name || "Friend", pair.opp.avatar || "", "linear-gradient(135deg,#f59e0b,#db2777)") +
             '<div class="fbb-p-name">' + esc(pair.opp.name || "Friend") + '</div>' +
+            playerMetaHtml(pair.opp, false) +
             '<div class="fbb-p-score">' + esc(pair.opp.score || 0) + '</div>' +
             statusBadge(pair.opp) +
           '</div>' +
