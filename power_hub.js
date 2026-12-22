@@ -832,6 +832,106 @@
     if (nb) nb.addEventListener("click", function () { renderFlashcardTab(body); });
   }
 
+  function getActiveClassForPower() {
+    try {
+      if (typeof window.fbGetActiveClassKey === "function") {
+        return String(window.fbGetActiveClassKey()) === "10" ? "10" : "12";
+      }
+      var ls = String(localStorage.getItem("fb_active_class_v1") || "");
+      if (ls === "10") return "10";
+    } catch (e) {}
+    return "12";
+  }
+
+  function daysUntilDate(isoDate) {
+    var now = new Date();
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    var parts = isoDate.split("-");
+    var target = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10)).getTime();
+    return Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  }
+
+  function renderExamCountdownBanner() {
+    var host = document.getElementById("fbPhExamBanner");
+    if (!host) return;
+    var cls = getActiveClassForPower();
+    var is10 = cls === "10";
+
+    var cfg = is10
+      ? {
+          label: "Bihar Board 10th (Matric) 2027",
+          theoryStart: "2027-02-17",
+          theoryRange: "17–26 Feb 2027",
+          practicalText: "प्रैक्टिकल: 20–22 Jan 2027",
+          subjects: [
+            { name: "Hindi", hi: "हिंदी", date: "2027-02-17", dateLbl: "17 Feb" },
+            { name: "Mathematics", hi: "गणित", date: "2027-02-18", dateLbl: "18 Feb" },
+            { name: "Sanskrit", hi: "संस्कृत", date: "2027-02-19", dateLbl: "19 Feb" },
+            { name: "Social Science", hi: "सामाजिक विज्ञान", date: "2027-02-22", dateLbl: "22 Feb" },
+            { name: "Science", hi: "विज्ञान", date: "2027-02-23", dateLbl: "23 Feb" },
+            { name: "English", hi: "अंग्रेज़ी", date: "2027-02-24", dateLbl: "24 Feb" }
+          ]
+        }
+      : {
+          label: "Bihar Board 12th Arts (Inter) 2027",
+          theoryStart: "2027-02-01",
+          theoryRange: "1–12 Feb 2027",
+          practicalText: "प्रैक्टिकल: 11–21 Jan 2027",
+          subjects: [
+            { name: "Political Science", hi: "राजनीति विज्ञान", date: "2027-02-02", dateLbl: "2 Feb" },
+            { name: "Geography", hi: "भूगोल", date: "2027-02-03", dateLbl: "3 Feb" },
+            { name: "Hindi", hi: "हिंदी", date: "2027-02-04", dateLbl: "4 Feb" },
+            { name: "English", hi: "अंग्रेज़ी", date: "2027-02-05", dateLbl: "5 Feb" },
+            { name: "History", hi: "इतिहास", date: "2027-02-06", dateLbl: "6 Feb" },
+            { name: "Home Science", hi: "गृह विज्ञान", date: "2027-02-09", dateLbl: "9 Feb" }
+          ]
+        };
+
+    var dLeft = daysUntilDate(cfg.theoryStart);
+    var countText = dLeft > 0 ? dLeft + " दिन बाकी" : (dLeft === 0 ? "आज परीक्षा है!" : "परीक्षा शुरू हो चुकी है");
+    var urgencyColor = dLeft <= 15 ? "#f87171" : (dLeft <= 45 ? "#fbbf24" : "#4ade80");
+
+    // Smart daily focus subject (rotates each day across subjects)
+    var daySeed = Math.floor(Date.now() / (1000 * 60 * 60 * 24));
+    var pick = cfg.subjects[daySeed % cfg.subjects.length];
+    var pickDays = daysUntilDate(pick.date);
+    var pickSub = pickDays > 0 ? pick.dateLbl + " (" + pickDays + " दिन बाकी)" : pick.dateLbl;
+
+    host.innerHTML =
+      '<div style="margin:0 0 11px;padding:11px 12px;border-radius:14px;' +
+        'background:linear-gradient(135deg,rgba(15,23,42,0.92),rgba(30,41,59,0.85));' +
+        'border:1px solid rgba(251,191,36,0.38);">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div style="min-width:0;">' +
+            '<div style="font-size:10.5px;font-weight:800;color:#fde047;letter-spacing:0.3px;">📅 ' + escHtml(cfg.label) + '</div>' +
+            '<div style="font-size:11px;color:#cbd5e1;margin-top:2px;">' + escHtml(cfg.theoryRange) + ' • ' + escHtml(cfg.practicalText) + '</div>' +
+          '</div>' +
+          '<div style="flex-shrink:0;text-align:center;padding:5px 10px;border-radius:10px;background:rgba(15,23,42,0.75);border:1px solid ' + urgencyColor + ';">' +
+            '<div style="font-size:13px;font-weight:900;color:' + urgencyColor + ';line-height:1.1;">' + escHtml(countText) + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div style="margin-top:8px;padding-top:8px;border-top:1px dashed rgba(148,163,184,0.22);display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+          '<div style="font-size:11.5px;color:#e2e8f0;min-width:0;">' +
+            '<span style="color:#94a3b8;">आज का फोकस:</span> <strong>' + escHtml(pick.hi) + '</strong> <span style="color:#93c5fd;">(' + escHtml(pickSub) + ')</span>' +
+          '</div>' +
+          '<button type="button" id="fbPhFocusGoBtn" style="flex-shrink:0;border:none;border-radius:9px;padding:6px 10px;' +
+            'background:linear-gradient(135deg,#f59e0b,#d97706);color:#0f172a;font-size:11px;font-weight:900;cursor:pointer;">' +
+            'पढ़ें →' +
+          '</button>' +
+        '</div>' +
+      '</div>';
+
+    var goBtn = document.getElementById("fbPhFocusGoBtn");
+    if (goBtn) {
+      goBtn.addEventListener("click", function () {
+        closePowerHub();
+        if (typeof window.openChapters === "function") {
+          window.openChapters(pick.name);
+        }
+      });
+    }
+  }
+
   function switchTab(tab) {
     currentTab = tab;
     if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
@@ -861,6 +961,7 @@
           '<div class="fb-ph-title">⚡ Focus Power Hub</div>' +
           '<button type="button" class="fb-ph-close" id="fbPhClose" aria-label="Close">✕</button>' +
         '</div>' +
+        '<div id="fbPhExamBanner"></div>' +
         '<div class="fb-ph-tabs">' +
           '<button type="button" class="fb-ph-tab active" data-tab="scratch">🎁 Scratch</button>' +
           '<button type="button" class="fb-ph-tab" data-tab="fire">⚡ 60s Fire</button>' +
@@ -955,6 +1056,7 @@
   function openPowerHub() {
     var ov = ensureModal();
     ov.classList.remove("hidden");
+    renderExamCountdownBanner();
     switchTab(currentTab || "scratch");
   }
 
