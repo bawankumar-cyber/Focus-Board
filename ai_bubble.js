@@ -1055,7 +1055,7 @@
 
   var loadedClassKey = getCurrentClassKey();
   var sessions = loadSessions(loadedClassKey);
-  var activeSessionId = loadActiveSessionId(loadedClassKey, sessions);
+  var activeSessionId = null; // Always open a fresh chat tab on app reopen; old tabs stay saved in History
 
   function setActiveSessionId(id, cls) {
     var targetCls = cls || loadedClassKey || getCurrentClassKey();
@@ -1073,7 +1073,7 @@
     if (typeof window.clearPendingAiImage === "function") window.clearPendingAiImage();
     loadedClassKey = curCls;
     sessions = loadSessions(curCls);
-    activeSessionId = loadActiveSessionId(curCls, sessions);
+    activeSessionId = null;
     renderAllHistory();
     var drawer = document.getElementById("aigHistoryDrawer");
     if (drawer && drawer.classList.contains("open")) {
@@ -2740,6 +2740,11 @@
     document.body.classList.remove("ai-full-open");
     if (typeof window.toggleAiSettingsPanel === "function") window.toggleAiSettingsPanel(false);
     window.toggleAiHistoryDrawer(false);
+    if (!isBusy && activeSessionId) {
+      saveSessions(sessions, loadedClassKey);
+      setActiveSessionId(null, loadedClassKey);
+      renderAllHistory();
+    }
     if (window.fbReturnToReelsAfterAi && typeof window.fbResumeReelsQuiz === "function") {
       window.fbReturnToReelsAfterAi = false;
       var aiScR = document.getElementById("aiGuruScreen");
