@@ -488,7 +488,42 @@
       "body.light-mode .fb-prof-back { background:#f1f5f9; border-color:#cbd5e1; color:#0f172a; }",
       ".fb-prof-topbar h2 { margin:0; font-size:18px; font-weight:800; }",
 
-      ".fb-prof-body { padding:22px 16px 36px; max-width:480px; width:100%; margin:0 auto; box-sizing:border-box; }",
+      /* Two-Tone Split Profile (Top Royal Indigo-Navy -> Bottom Deep Obsidian Slate) */
+      ".fb-prof-screen { background:#070b14 !important; }",
+      "body.light-mode .fb-prof-screen { background:#f1f5f9 !important; }",
+      ".fb-prof-topbar { background:linear-gradient(90deg,#252068 0%,#172554 100%) !important; border-bottom:1px solid rgba(165,180,252,0.16) !important; justify-content:space-between !important; }",
+      "body.light-mode .fb-prof-topbar { background:linear-gradient(90deg,#e0e7ff 0%,#dbeafe 100%) !important; border-bottom-color:#c7d2fe !important; }",
+      ".fb-prof-tb-left { display:flex; align-items:center; gap:10px; min-width:0; }",
+      ".fb-prof-tb-right { display:flex; align-items:center; gap:7px; flex-shrink:0; }",
+      ".fb-prof-tb-btn { display:inline-flex; align-items:center; gap:5px; padding:7px 11px; border-radius:11px; background:rgba(255,255,255,0.11); border:1px solid rgba(255,255,255,0.22); color:#f8fafc; font-size:11.5px; font-weight:800; cursor:pointer; white-space:nowrap; }",
+      ".fb-prof-tb-btn:active { transform:scale(0.95); }",
+      ".fb-prof-tb-btn.scan { background:rgba(245,158,11,0.18); border-color:rgba(251,191,36,0.58); color:#fde047; }",
+      "body.light-mode .fb-prof-tb-btn { background:#ffffff; border-color:#cbd5e1; color:#1e293b; }",
+      "body.light-mode .fb-prof-tb-btn.scan { background:#fef3c7; border-color:#f59e0b; color:#92400e; }",
+      ".fb-prof-body { padding:0 0 42px; max-width:480px; width:100%; margin:0 auto; box-sizing:border-box; }",
+      ".fb-prof-top-zone { background:linear-gradient(165deg,#252068 0%,#172554 58%,#111c3a 100%); padding:20px 16px 22px; border-radius:0 0 28px 28px; border-bottom:1.5px solid rgba(251,191,36,0.38); box-shadow:0 12px 30px rgba(0,0,0,0.35); margin-bottom:16px; }",
+      "body.light-mode .fb-prof-top-zone { background:linear-gradient(165deg,#e0e7ff 0%,#dbeafe 65%,#eff6ff 100%); border-bottom-color:#93c5fd; box-shadow:0 8px 20px rgba(15,23,42,0.08); }",
+      ".fb-prof-top-zone .fb-prof-grid { margin-bottom:0 !important; }",
+      ".fb-prof-top-zone .fb-prof-stat { background:rgba(255,255,255,0.08) !important; border:1px solid rgba(199,210,254,0.24) !important; backdrop-filter:blur(6px); }",
+      ".fb-prof-top-zone .fb-prof-stat-lbl { color:#c7d2fe !important; }",
+      ".fb-prof-top-zone .fb-prof-stat-val { color:#ffffff !important; }",
+      "body.light-mode .fb-prof-top-zone .fb-prof-stat { background:rgba(255,255,255,0.86) !important; border-color:#bfdbfe !important; }",
+      "body.light-mode .fb-prof-top-zone .fb-prof-stat-lbl { color:#475569 !important; }",
+      "body.light-mode .fb-prof-top-zone .fb-prof-stat-val { color:#0f172a !important; }",
+      ".fb-prof-bot-zone { padding:0 16px; }",
+      ".fb-prof-name-row { display:flex; align-items:center; justify-content:center; gap:7px; margin:0 0 10px; }",
+      ".fb-prof-name-row .fb-prof-name { margin:0 !important; }",
+      ".fb-prof-vtick { display:inline-block; vertical-align:middle; flex-shrink:0; filter:drop-shadow(0 2px 5px rgba(14,165,233,0.45)); }",
+      /* Privacy Permission & QR Share Modal */
+      ".fb-qr-box { background:#ffffff; border-radius:16px; padding:14px; display:inline-flex; align-items:center; justify-content:center; margin:12px auto; box-shadow:0 8px 24px rgba(0,0,0,0.28); }",
+      ".fb-qr-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0; text-align:left; }",
+      ".fb-qr-st { background:rgba(30,41,59,0.75); border:1px solid rgba(148,163,184,0.22); border-radius:11px; padding:8px 10px; }",
+      ".fb-qr-st small { display:block; font-size:10px; color:#94a3b8; font-weight:700; }",
+      ".fb-qr-st strong { font-size:14px; color:#f8fafc; font-weight:900; }",
+      ".fb-priv-note { font-size:11px; line-height:1.5; color:#86efac; background:rgba(20,83,45,0.28); border:1px solid rgba(74,222,128,0.35); border-radius:11px; padding:8px 10px; margin-top:8px; text-align:left; }",
+      ".fb-perm-actions { display:flex; gap:10px; margin-top:14px; }",
+      ".fb-perm-btn { flex:1; padding:11px 12px; border-radius:12px; font-size:13px; font-weight:800; cursor:pointer; border:1px solid rgba(148,163,184,0.3); background:rgba(30,41,59,0.85); color:#e2e8f0; }",
+      ".fb-perm-btn.allow { background:linear-gradient(135deg,#0ea5e9,#2563eb); border-color:#7dd3fc; color:#ffffff; }",
 
       /* Big Avatar + Purple Camera Badge */
       ".fb-prof-av-wrap { position:relative; width:116px; height:116px; margin:0 auto 14px; cursor:pointer; }",
@@ -681,12 +716,26 @@
     scr.className = "fb-prof-screen";
     scr.innerHTML =
       '<div class="fb-prof-topbar">' +
-        '<button type="button" class="fb-prof-back" id="fbProfBackBtn" aria-label="Back">←</button>' +
-        '<h2>My Profile</h2>' +
+        '<div class="fb-prof-tb-left">' +
+          '<button type="button" class="fb-prof-back" id="fbProfBackBtn" aria-label="Back">←</button>' +
+          '<h2>My Profile</h2>' +
+        '</div>' +
+        '<div class="fb-prof-tb-right">' +
+          '<button type="button" class="fb-prof-tb-btn" id="fbProfQrBtn" aria-label="My QR Code">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3v2M14 19h2v2"/></svg>' +
+            'QR' +
+          '</button>' +
+          '<button type="button" class="fb-prof-tb-btn scan" id="fbProfScanBtn" aria-label="Scan QR">' +
+            '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><line x1="4" y1="12" x2="20" y2="12"/></svg>' +
+            'Scan' +
+          '</button>' +
+        '</div>' +
       '</div>' +
       '<div class="fb-prof-body" id="fbProfBody"></div>';
     document.body.appendChild(scr);
     document.getElementById("fbProfBackBtn").onclick = closeProfilePage;
+    document.getElementById("fbProfQrBtn").onclick = openProfileQrModal;
+    document.getElementById("fbProfScanBtn").onclick = function () { askCameraPermissionThenScan(); };
 
     var bd = document.createElement("div");
     bd.id = "fbAvatarBackdrop";
@@ -756,6 +805,90 @@
     return String(s || "").replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+
+  function getPublicStudentId(cls) {
+    try {
+      var acct = (localStorage.getItem("fb_acct_fbid_v1") || "").trim().toUpperCase();
+      if (acct.indexOf("FB-") === 0) return acct;
+      var savedCode = (localStorage.getItem("fb_perm_id_code_v1") || "").trim();
+      var codeCls = String(cls || "").indexOf("10") !== -1 ? "10" : "12A";
+      if (/^\d{6}$/.test(savedCode)) {
+        return "FB-" + codeCls + "-" + savedCode.slice(0, 3) + "-" + savedCode.slice(3);
+      }
+    } catch (e) {}
+    return "FB-STUDENT";
+  }
+
+  function openProfileQrModal() {
+    var old = document.getElementById("fbProfQrModal");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var prof = getProfileData();
+    var stats = getRealStats();
+    var fbId = getPublicStudentId(prof.cls);
+    var verifyUrl = "https://bawankumar-cyber.github.io/Focus-Board/?verify=" + encodeURIComponent(fbId);
+    var qrImg = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=" + encodeURIComponent(verifyUrl);
+
+    var ov = document.createElement("div");
+    ov.id = "fbProfQrModal";
+    ov.className = "fb-ms-backdrop";
+    ov.innerHTML =
+      '<div class="fb-ms-sheet" style="max-width:360px;text-align:center;">' +
+        '<div class="fb-ms-head" style="text-align:left;">' +
+          '<div><h3>📲 My Profile QR</h3><p>' + escapeHtml(prof.name) + ' • ' + escapeHtml(prof.cls) + '</p></div>' +
+          '<button type="button" class="fb-ms-close" id="fbQrCloseBtn">×</button>' +
+        '</div>' +
+        '<div class="fb-qr-box"><img src="' + qrImg + '" alt="Student QR" width="180" height="180" style="display:block;border-radius:8px;" /></div>' +
+        '<div style="font-size:12px;font-weight:800;color:#93c5fd;letter-spacing:0.6px;">' + escapeHtml(fbId) + '</div>' +
+        '<div class="fb-qr-stats">' +
+          '<div class="fb-qr-st"><small>Total XP</small><strong>⚡ ' + stats.xp + '</strong></div>' +
+          '<div class="fb-qr-st"><small>Current Streak</small><strong>🔥 ' + stats.streak + ' दिन</strong></div>' +
+          '<div class="fb-qr-st"><small>Questions Solved</small><strong>📝 ' + stats.solved + '</strong></div>' +
+          '<div class="fb-qr-st"><small>Accuracy</small><strong>🎯 ' + escapeHtml(stats.acc) + '</strong></div>' +
+        '</div>' +
+        '<div class="fb-priv-note">🔒 <b>Privacy Safe:</b> इस QR कोड में केवल आपकी पब्लिक पढ़ाई (XP, Streak, Solved, Accuracy) दिखती है। आपका फ़ोन नंबर, ईमेल, पासवर्ड या गैलरी की कोई फ़ोटो कभी शेयर नहीं होती।</div>' +
+      '</div>';
+    ov.onclick = function (e) { if (e.target === ov && ov.parentNode) ov.parentNode.removeChild(ov); };
+    document.body.appendChild(ov);
+    document.getElementById("fbQrCloseBtn").onclick = function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+  }
+
+  function askCameraPermissionThenScan() {
+    var old = document.getElementById("fbCamPermModal");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var ov = document.createElement("div");
+    ov.id = "fbCamPermModal";
+    ov.className = "fb-ms-backdrop";
+    ov.innerHTML =
+      '<div class="fb-ms-sheet" style="max-width:350px;">' +
+        '<div class="fb-ms-head">' +
+          '<div><h3>📷 कैमरा अनुमति (Permission)</h3><p>Focus Board Privacy Protection</p></div>' +
+          '<button type="button" class="fb-ms-close" id="fbPermCloseBtn">×</button>' +
+        '</div>' +
+        '<div style="font-size:13px;line-height:1.55;color:#e2e8f0;margin-bottom:8px;">' +
+          'दूसरे छात्र का <b>Profile QR कोड</b> स्कैन करने के लिए कैमरा खोलने की अनुमति चाहिए।' +
+        '</div>' +
+        '<div class="fb-priv-note">🔒 <b>100% सुरक्षित:</b> कैमरा केवल QR कोड पढ़ने के लिए इस्तेमाल होगा। आपकी <b>गैलरी, निजी फ़ोटो या पर्सनल डेटा</b> को कभी एक्सेस या अपलोड नहीं किया जाएगा।</div>' +
+        '<div class="fb-perm-actions">' +
+          '<button type="button" class="fb-perm-btn" id="fbPermDenyBtn">रद्द करें</button>' +
+          '<button type="button" class="fb-perm-btn allow" id="fbPermAllowBtn">अनुमति दें →</button>' +
+        '</div>' +
+      '</div>';
+    ov.onclick = function (e) { if (e.target === ov && ov.parentNode) ov.parentNode.removeChild(ov); };
+    document.body.appendChild(ov);
+    var closeIt = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    document.getElementById("fbPermCloseBtn").onclick = closeIt;
+    document.getElementById("fbPermDenyBtn").onclick = closeIt;
+    document.getElementById("fbPermAllowBtn").onclick = function () {
+      closeIt();
+      if (typeof window.fbOpenStudentIdModal === "function") {
+        window.fbOpenStudentIdModal("verify");
+      } else {
+        alert("QR Scanner लोड हो रहा है — कृपया थोड़ी देर बाद फिर टैप करें।");
+      }
+    };
   }
 
   function renderProfileBody() {
@@ -849,41 +982,56 @@
       '</div>';
 
     body.innerHTML =
-      '<div class="fb-prof-av-wrap" id="fbProfAvPick">' +
-        '<div class="fb-prof-av-circle">' + av.svg + '</div>' +
-        '<div class="fb-prof-cam-badge" title="कैरेक्टर बदलें">📷</div>' +
+      '<div class="fb-prof-top-zone">' +
+        '<div class="fb-prof-av-wrap" id="fbProfAvPick">' +
+          '<div class="fb-prof-av-circle">' + av.svg + '</div>' +
+          '<div class="fb-prof-cam-badge" title="कैरेक्टर बदलें">📷</div>' +
+        '</div>' +
+        '<div class="fb-prof-name-row">' +
+          '<h1 class="fb-prof-name">' + escapeHtml(prof.name) + '</h1>' +
+          '<svg class="fb-prof-vtick" width="23" height="23" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" title="Focus Board Verified Student" aria-label="Verified"><defs><linearGradient id="fbVTickBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="52%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M 24.00,2.60 L 25.75,3.98 L 27.04,6.77 L 28.19,8.35 L 29.99,7.56 L 32.49,5.78 L 34.70,5.47 L 35.53,7.54 L 35.25,10.59 L 35.46,12.54 L 37.41,12.75 L 40.46,12.47 L 42.53,13.30 L 42.22,15.51 L 40.44,18.01 L 39.65,19.81 L 41.23,20.96 L 44.02,22.25 L 45.40,24.00 L 44.02,25.75 L 41.23,27.04 L 39.65,28.19 L 40.44,29.99 L 42.22,32.49 L 42.53,34.70 L 40.46,35.53 L 37.41,35.25 L 35.46,35.46 L 35.25,37.41 L 35.53,40.46 L 34.70,42.53 L 32.49,42.22 L 29.99,40.44 L 28.19,39.65 L 27.04,41.23 L 25.75,44.02 L 24.00,45.40 L 22.25,44.02 L 20.96,41.23 L 19.81,39.65 L 18.01,40.44 L 15.51,42.22 L 13.30,42.53 L 12.47,40.46 L 12.75,37.41 L 12.54,35.46 L 10.59,35.25 L 7.54,35.53 L 5.47,34.70 L 5.78,32.49 L 7.56,29.99 L 8.35,28.19 L 6.77,27.04 L 3.98,25.75 L 2.60,24.00 L 3.98,22.25 L 6.77,20.96 L 8.35,19.81 L 7.56,18.01 L 5.78,15.51 L 5.47,13.30 L 7.54,12.47 L 10.59,12.75 L 12.54,12.54 L 12.75,10.59 L 12.47,7.54 L 13.30,5.47 L 15.51,5.78 L 18.01,7.56 L 19.81,8.35 L 20.96,6.77 L 22.25,3.98 Z" fill="url(#fbVTickBlue)" stroke="#bae6fd" stroke-width="1.4"/><path d="M16 24.5 L21.6 30.2 L32.8 18.4" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '</div>' +
+        (function () {
+          var tier = (typeof window.fbGetStreakTier === "function") ? window.fbGetStreakTier(msBase) : null;
+          var badgeSvg = (tier && typeof window.fbRenderStreakBadge === "function") ? window.fbRenderStreakBadge(tier.id, 18) : "";
+          var streakChip = tier
+            ? '<span class="fb-prof-badge" style="background:rgba(250,204,21,0.16);border:1px solid rgba(251,191,36,0.55);color:#fef08a;gap:6px;" title="' + tier.title + '">' + badgeSvg + ' ' + tier.name + '</span>'
+            : '';
+          return '<div class="fb-prof-badges">' +
+            '<span class="fb-prof-badge lvl">🏅 Level ' + stats.level + '</span>' +
+            '<span class="fb-prof-badge cls">✅ ' + escapeHtml(prof.cls) + '</span>' +
+            streakChip +
+          '</div>';
+        })() +
+        '<div class="fb-prof-grid">' +
+          '<div class="fb-prof-stat">' +
+            '<div class="fb-prof-stat-lbl">Total XP</div>' +
+            '<div class="fb-prof-stat-val">⚡ ' + stats.xp + '</div>' +
+          '</div>' +
+          '<div class="fb-prof-stat">' +
+            '<div class="fb-prof-stat-lbl">Current Streak</div>' +
+            '<div class="fb-prof-stat-val">🔥 ' + stats.streak + ' दिन</div>' +
+          '</div>' +
+          '<div class="fb-prof-stat">' +
+            '<div class="fb-prof-stat-lbl">Questions Solved</div>' +
+            '<div class="fb-prof-stat-val">📝 ' + stats.solved + '</div>' +
+          '</div>' +
+          '<div class="fb-prof-stat">' +
+            '<div class="fb-prof-stat-lbl">Accuracy</div>' +
+            '<div class="fb-prof-stat-val">🎯 ' + escapeHtml(stats.acc) + '</div>' +
+          '</div>' +
+        '</div>' +
       '</div>' +
-      '<h1 class="fb-prof-name">' + escapeHtml(prof.name) + '</h1>' +
-      '<div class="fb-prof-badges">' +
-        '<span class="fb-prof-badge lvl">🏅 Level ' + stats.level + '</span>' +
-        '<span class="fb-prof-badge cls">✅ ' + escapeHtml(prof.cls) + '</span>' +
-      '</div>' +
-      '<div class="fb-prof-grid">' +
-        '<div class="fb-prof-stat">' +
-          '<div class="fb-prof-stat-lbl">Total XP</div>' +
-          '<div class="fb-prof-stat-val">⚡ ' + stats.xp + '</div>' +
+      '<div class="fb-prof-bot-zone">' +
+        goalCardHtml +
+        streakMsCardHtml +
+        '<div class="fb-prof-card" id="fbProfCard">' +
+          '<div class="fb-prof-card-head">' +
+            '<h3>Personal Details</h3>' +
+            '<button type="button" class="fb-prof-edit-btn" id="fbProfEditToggle">' + (editMode ? "Cancel" : "✏️ Edit") + '</button>' +
+          '</div>' +
+          detailsHtml +
         '</div>' +
-        '<div class="fb-prof-stat">' +
-          '<div class="fb-prof-stat-lbl">Current Streak</div>' +
-          '<div class="fb-prof-stat-val">🔥 ' + stats.streak + ' दिन</div>' +
-        '</div>' +
-        '<div class="fb-prof-stat">' +
-          '<div class="fb-prof-stat-lbl">Questions Solved</div>' +
-          '<div class="fb-prof-stat-val">📝 ' + stats.solved + '</div>' +
-        '</div>' +
-        '<div class="fb-prof-stat">' +
-          '<div class="fb-prof-stat-lbl">Accuracy</div>' +
-          '<div class="fb-prof-stat-val">🎯 ' + escapeHtml(stats.acc) + '</div>' +
-        '</div>' +
-      '</div>' +
-      goalCardHtml +
-      streakMsCardHtml +
-      '<div class="fb-prof-card" id="fbProfCard">' +
-        '<div class="fb-prof-card-head">' +
-          '<h3>Personal Details</h3>' +
-          '<button type="button" class="fb-prof-edit-btn" id="fbProfEditToggle">' + (editMode ? "Cancel" : "✏️ Edit") + '</button>' +
-        '</div>' +
-        detailsHtml +
       '</div>';
 
     document.getElementById("fbProfAvPick").onclick = openAvatarPicker;
@@ -953,7 +1101,65 @@
       window.addEventListener("pagehide", syncDailyGoalInBackground);
       window.addEventListener("beforeunload", syncDailyGoalInBackground);
     }
-    window.fbOpenProfilePage = openProfilePage;
+  
+  /* Global Privacy Permission Guard for AI Guru Camera & Gallery (no edits to ai_bubble.js) */
+  var _fbAllowOnceInputId = "";
+  function showAiMediaPermissionModal(targetInput) {
+    var old = document.getElementById("fbAiPermModal");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var isCam = targetInput.id === "aiGuruCameraInput";
+    var titleTxt = isCam ? "📷 AI Guru कैमरा अनुमति" : "🖼️ AI Guru गैलरी अनुमति";
+    var descTxt = isCam
+      ? "सवाल की फोटो खींचकर <b>AI Guru</b> को भेजने के लिए कैमरा खोलने की अनुमति चाहिए।"
+      : "सवाल की फोटो चुनकर <b>AI Guru</b> को भेजने के लिए गैलरी खोलने की अनुमति चाहिए।";
+    var noteTxt = isCam
+      ? "🔒 <b>100% सुरक्षित:</b> कैमरा केवल इस सवाल की फोटो खींचने के लिए खुलेगा। आपकी गैलरी या बाकी निजी फोटो को कभी एक्सेस या सेव नहीं किया जाएगा।"
+      : "🔒 <b>100% सुरक्षित:</b> केवल वही एक फोटो AI Guru को भेजी जाएगी जिसे आप खुद चुनेंगे। बाकी कोई भी फोटो या निजी डेटा कभी एक्सेस नहीं होगा।";
+
+    var ov = document.createElement("div");
+    ov.id = "fbAiPermModal";
+    ov.className = "fb-ms-backdrop";
+    ov.style.zIndex = "100120";
+    ov.innerHTML =
+      '<div class="fb-ms-sheet" style="max-width:350px;">' +
+        '<div class="fb-ms-head">' +
+          '<div><h3>' + titleTxt + '</h3><p>Focus Board Privacy Protection</p></div>' +
+          '<button type="button" class="fb-ms-close" id="fbAiPermCloseBtn">×</button>' +
+        '</div>' +
+        '<div style="font-size:13px;line-height:1.55;color:#e2e8f0;margin-bottom:8px;">' + descTxt + '</div>' +
+        '<div class="fb-priv-note">' + noteTxt + '</div>' +
+        '<div class="fb-perm-actions">' +
+          '<button type="button" class="fb-perm-btn" id="fbAiPermDenyBtn">रद्द करें</button>' +
+          '<button type="button" class="fb-perm-btn allow" id="fbAiPermAllowBtn">अनुमति दें →</button>' +
+        '</div>' +
+      '</div>';
+    var closeIt = function () { if (ov.parentNode) ov.parentNode.removeChild(ov); };
+    ov.onclick = function (e) { if (e.target === ov) closeIt(); };
+    document.body.appendChild(ov);
+    document.getElementById("fbAiPermCloseBtn").onclick = closeIt;
+    document.getElementById("fbAiPermDenyBtn").onclick = closeIt;
+    document.getElementById("fbAiPermAllowBtn").onclick = function () {
+      closeIt();
+      _fbAllowOnceInputId = targetInput.id;
+      try { targetInput.click(); } catch (e) {}
+      setTimeout(function () { if (_fbAllowOnceInputId === targetInput.id) _fbAllowOnceInputId = ""; }, 600);
+    };
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target;
+    if (!t || (t.id !== "aiGuruCameraInput" && t.id !== "aiGuruGalleryInput")) return;
+    if (_fbAllowOnceInputId === t.id) {
+      _fbAllowOnceInputId = "";
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    if (typeof e.stopImmediatePropagation === "function") e.stopImmediatePropagation();
+    showAiMediaPermissionModal(t);
+  }, true);
+
+  window.fbOpenProfilePage = openProfilePage;
   }
 
   if (document.readyState === "loading") {
