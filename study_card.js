@@ -1,4 +1,4 @@
-/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v2)
+/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v3)
  * Generates magazine-grade, notebook-style visual Study Cards for any topic/chapter
  * directly inside AI Guru, using the existing Focus Board AI worker with offline fallback.
  * Zero modifications required to ai_bubble.js, script.js, or result.js.
@@ -201,8 +201,8 @@
       '.fb-sc-conc{background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #fcd34d;border-left:4px solid #d97706;border-radius:11px;padding:10px 12px;margin-bottom:10px;}' +
       '.fb-sc-ctitle{font-size:11.5px;font-weight:900;color:#92400e;margin-bottom:2px;}' +
       '.fb-sc-ctxt{font-size:12.5px;line-height:1.5;color:#78350f;font-weight:600;}' +
-      '.fb-sc-chips{display:flex;flex-wrap:wrap;gap:5px;}' +
-      '.fb-sc-chip{font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:999px;background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;}' +
+      '#fbStudyCardOverlay .fb-sc-chips{display:flex!important;flex-wrap:wrap!important;gap:6px!important;align-items:center!important;margin-top:8px!important;}' +
+      '#fbStudyCardOverlay .fb-sc-chip{display:inline-flex!important;align-items:center!important;width:auto!important;height:auto!important;min-height:0!important;max-width:none!important;font-size:11px!important;font-weight:700!important;line-height:1.35!important;padding:4px 10px!important;border-radius:999px!important;background:#f1f5f9!important;background-image:none!important;color:#1e293b!important;border:1px solid #cbd5e1!important;box-shadow:none!important;text-shadow:none!important;white-space:nowrap!important;margin:0!important;transform:none!important;}' +
       '.fb-sc-foot{display:flex;justify-content:space-between;margin-top:12px;padding-top:8px;border-top:1px dashed #cbd5e1;font-size:10px;font-weight:700;color:#64748b;}' +
       '.fb-sc-foot span:first-child{color:#4338ca;}' +
       '.fb-sc-load{padding:28px 16px;text-align:center;color:#e2e8f0;font-size:14px;font-weight:700;}' +
@@ -275,17 +275,148 @@
     );
   }
 
-  function extractJson(text) {
-    var s = String(text || "").trim();
-    s = s.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
-    var first = s.indexOf("{");
-    var last = s.lastIndexOf("}");
-    if (first === -1 || last === -1 || last <= first) return null;
-    try {
-      return JSON.parse(s.slice(first, last + 1));
-    } catch (e) {
+  function cleanField(val) {
+    return String(val || "")
+      .replace(/^```[a-z]*\s*/i, "")
+      .replace(/```$/g, "")
+      .replace(/\*\*/g, "")
+      .replace(/^["'\s]+|["',\s]+$/g, "")
+      .trim();
+  }
+
+  function parseStudyCardReply(rawText, fallbackTopic, clsLabel) {
+    var txt = String(rawText || "").replace(/```(?:json|text|md|markdown)?/gi, "").replace(/```/g, "").trim();
+    if (!txt) return null;
+
+    var badge = "Topper Short Notes";
+    var pyq = "VVI • 2027";
+    var title = fallbackTopic;
+    var subtitle = clsLabel + " • Bihar Board";
+    var stats = [];
+    var points = [];
+    var conclusion = "";
+    var chips = [];
+
+    // 1) Try full JSON first
+    var first = txt.indexOf("{");
+    var last = txt.lastIndexOf("}");
+    if (first !== -1 && last > first) {
+      try {
+        var obj = JSON.parse(txt.slice(first, last + 1));
+        if (obj && Array.isArray(obj.points) && obj.points.length >= 2) {
+          return {
+            badge: cleanField(obj.badge || badge),
+            pyq: cleanField(obj.pyq || pyq),
+            title: cleanField(obj.title || title),
+            subtitle: cleanField(obj.subtitle || subtitle),
+            stats: Array.isArray(obj.stats) ? obj.stats.slice(0, 3) : [],
+            points: obj.points.slice(0, 4).map(function (p) {
+              return { head: cleanField(p.head), body: cleanField(p.body) };
+            }).filter(function (p) { return p.head || p.body; }),
+            conclusion: cleanField(obj.conclusion),
+            chips: Array.isArray(obj.chips) ? obj.chips.map(cleanField).filter(Boolean).slice(0, 4) : []
+          };
+        }
+      } catch (e) {}
+    }
+
+    // 2) Try line-based structured tags (TITLE:, STAT1:, P1:, CONC:, CHIP1:)
+    var lines = txt.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var line = lines[i].trim();
+      if (!line) continue;
+      var m;
+      if ((m = line.match(/^BADGE\s*:\s*(.+)$/i))) badge = cleanField(m[1]);
+      else if ((m = line.match(/^PYQ\s*:\s*(.+)$/i))) pyq = cleanField(m[1]);
+      else if ((m = line.match(/^TITLE\s*:\s*(.+)$/i))) title = cleanField(m[1]);
+      else if ((m = line.match(/^SUB(?:TITLE)?\s*:\s*(.+)$/i))) subtitle = cleanField(m[1]);
+      else if ((m = line.match(/^STAT\s*\d*\s*:\s*([^|]+)\|\s*(.+)$/i))) {
+        stats.push({ label: cleanField(m[1]), val: cleanField(m[2]) });
+      } else if ((m = line.match(/^P\s*\d+\s*:\s*([^|]+)\|\s*(.+)$/i))) {
+        points.push({ head: cleanField(m[1]), body: cleanField(m[2]) });
+      } else if ((m = line.match(/^CONC(?:LUSION)?\s*:\s*(.+)$/i))) {
+        conclusion = cleanField(m[1]);
+      } else if ((m = line.match(/^CHIPS?\s*\d*\s*:\s*(.+)$/i))) {
+        var parts = m[1].split(/[|,]/);
+        for (var k = 0; k < parts.length; k++) {
+          var c = cleanField(parts[k]);
+          if (c && c.length <= 32) chips.push(c);
+        }
+      }
+    }
+    if (points.length >= 2) {
+      return {
+        badge: badge,
+        pyq: pyq,
+        title: title,
+        subtitle: subtitle,
+        stats: stats.slice(0, 3),
+        points: points.slice(0, 4),
+        conclusion: conclusion || (fallbackTopic + " के इन मुख्य बिंदुओं का संक्षिप्त अभ्यास परीक्षा के लिए अत्यंत उपयोगी है।"),
+        chips: chips.slice(0, 4)
+      };
+    }
+
+    // 3) Partial JSON regex recovery (if worker cut off JSON mid-way)
+    if (/"head"\s*:/.test(txt)) {
+      var statRe = /"label"\s*:\s*"([^"]+)"\s*,\s*"val"\s*:\s*"([^"]+)"/g;
+      var sm;
+      while ((sm = statRe.exec(txt)) !== null && stats.length < 3) {
+        stats.push({ label: cleanField(sm[1]), val: cleanField(sm[2]) });
+      }
+      var ptRe = /"head"\s*:\s*"([^"]+)"\s*,\s*"body"\s*:\s*"([^"]+)"/g;
+      var pm;
+      while ((pm = ptRe.exec(txt)) !== null && points.length < 4) {
+        points.push({ head: cleanField(pm[1]), body: cleanField(pm[2]) });
+      }
+      var cm = txt.match(/"conclusion"\s*:\s*"([^"]+)"/);
+      if (cm) conclusion = cleanField(cm[1]);
+      if (points.length >= 1) {
+        return {
+          badge: badge, pyq: pyq, title: title, subtitle: subtitle,
+          stats: stats, points: points,
+          conclusion: conclusion || (fallbackTopic + " के ये बिंदु बोर्ड परीक्षा के लिए मुख्य सार हैं।"),
+          chips: chips.slice(0, 4)
+        };
+      }
+    }
+
+    // 4) Never leak raw JSON/code — return null so UI shows clean retry message
+    if (/^\s*[\{\[]/.test(txt) || /"badge"\s*:|"subtitle"\s*:|"stats"\s*:/.test(txt)) {
       return null;
     }
+
+    // 5) Plain Hindi bullet-point fallback (clean prose/bullets, zero code)
+    var cleanLines = txt.split(/\r?\n/).map(function (l) {
+      return l.replace(/^[\-\*•\d\.\)]+\s*/, "").replace(/\*\*/g, "").trim();
+    }).filter(function (l) { return l.length > 10 && !/[\{\}"]/.test(l); });
+
+    if (cleanLines.length >= 2) {
+      var parsedPts = cleanLines.slice(0, 4).map(function (l, idx) {
+        var ci = l.indexOf(":");
+        if (ci > 2 && ci < 28) {
+          return { head: l.slice(0, ci + 1).trim(), body: l.slice(ci + 1).trim() };
+        }
+        return { head: "बिंदु " + (idx + 1) + ":", body: l };
+      });
+      return {
+        badge: badge,
+        pyq: pyq,
+        title: fallbackTopic,
+        subtitle: subtitle,
+        stats: [
+          { label: "कक्षा", val: clsLabel },
+          { label: "बोर्ड", val: "Bihar Board" },
+          { label: "प्रकार", val: "शॉर्ट नोट्स" }
+        ],
+        points: parsedPts,
+        conclusion: cleanLines[cleanLines.length - 1] !== cleanLines[0] && cleanLines.length > 4
+          ? cleanLines[cleanLines.length - 1]
+          : (fallbackTopic + " का यह संक्षिप्त सार बोर्ड परीक्षा रिवीजन के लिए अत्यंत उपयोगी है।"),
+        chips: []
+      };
+    }
+    return null;
   }
 
   function generateStudyCard(topic) {
@@ -308,12 +439,20 @@
 
     var cls = getActiveClassLabel();
     var prompt =
-      "तुम Focus Board के अनुभवी Bihar Board (" + cls + ") शिक्षक हो। विषय '" + clean + "' के लिए एक संक्षिप्त, उच्च-स्तरीय Topper Short Notes Study Card तैयार करो। " +
-      "केवल valid JSON (बिना किसी अतिरिक्त टिप्पणी के) लौटाओ जिसमें ये keys हों:\n" +
-      '{"badge":"Topper Short Notes","pyq":"VVI • 2027","title":"' + clean + '","subtitle":"' + cls + ' • Bihar Board",' +
-      '"stats":[{"label":"...","val":"..."},{"label":"...","val":"..."},{"label":"...","val":"..."}],' +
-      '"points":[{"head":"...","body":"..."},{"head":"...","body":"..."},{"head":"...","body":"..."},{"head":"...","body":"..."}],' +
-      '"conclusion":"2 पंक्तियों में परीक्षा उपयोगी सार","chips":["तथ्य 1","तथ्य 2","तथ्य 3","तथ्य 4"]}';
+      "तुम Bihar Board (" + cls + ") के अनुभवी शिक्षक हो। '" + clean + "' टॉपिक/अध्याय के लिए संक्षिप्त, सटीक Topper Quick Revision Card बनाओ। " +
+      "कोई JSON, backticks या अतिरिक्त बात मत लिखना। केवल इसी फॉर्मेट में छोटी-छोटी लाइनें लिखो:\n" +
+      "TITLE: " + clean + "\n" +
+      "SUB: अध्याय का हिंदी नाम • " + cls + "\n" +
+      "PYQ: VVI • 2027\n" +
+      "STAT1: लेबल | छोटा मान\n" +
+      "STAT2: लेबल | छोटा मान\n" +
+      "STAT3: लेबल | छोटा मान\n" +
+      "P1: मुख्य शीर्षक: | 1 संक्षिप्त तथ्यपूर्ण वाक्य\n" +
+      "P2: मुख्य शीर्षक: | 1 संक्षिप्त तथ्यपूर्ण वाक्य\n" +
+      "P3: मुख्य शीर्षक: | 1 संक्षिप्त तथ्यपूर्ण वाक्य\n" +
+      "P4: मुख्य शीर्षक: | 1 संक्षिप्त तथ्यपूर्ण वाक्य\n" +
+      "CONC: 1-2 लाइनों में परीक्षा उपयोगी निष्कर्ष\n" +
+      "CHIPS: तथ्य1 | तथ्य2 | तथ्य3 | तथ्य4";
 
     fetch(WORKER_URL, {
       method: "POST",
@@ -330,27 +469,14 @@
           (json && json.text) ||
           (json && json.candidates && json.candidates[0] && json.candidates[0].content && json.candidates[0].content.parts && json.candidates[0].content.parts[0] && json.candidates[0].content.parts[0].text) ||
           "";
-        var parsed = extractJson(reply);
-        if (!parsed || !Array.isArray(parsed.points) || !parsed.points.length) {
-          ov.innerHTML = renderCardHtml({
-            badge: "Topper Short Notes",
-            pyq: "VVI • 2027",
-            title: clean,
-            subtitle: cls + " • Bihar Board",
-            stats: [
-              { label: "कक्षा", val: cls },
-              { label: "बोर्ड", val: "Bihar Board" },
-              { label: "प्रकार", val: "शॉर्ट नोट्स" }
-            ],
-            points: [
-              { head: "मुख्य परिचय:", body: reply ? reply.slice(0, 220) : (clean + " के महत्वपूर्ण तथ्य और परिभाषा अपनी पाठ्यपुस्तक से दोहराएँ।") },
-              { head: "परीक्षा रणनीति:", body: "प्रमुख तिथियाँ, नाम, और स्थानों को अलग-अलग बॉक्स में याद रखें।" },
-              { head: "उत्तर लेखन:", body: "पहले परिभाषा, फिर 3–4 बिंदु और अंत में निष्कर्ष लिखें।" },
-              { head: "रिवीजन टिप:", body: "MCQ व 2-अंक वाले प्रश्नों के लिए मुख्य कीवर्ड्स हाईलाइट करें।" }
-            ],
-            conclusion: clean + " का संक्षिप्त बिंदुवार अभ्यास करने से बोर्ड परीक्षा में पूरे अंक पाने की संभावना बढ़ जाती है।",
-            chips: ["शीघ्र रिवीजन", "मुख्य कीवर्ड", "VVI प्रश्न", "निष्कर्ष लिखें"]
-          });
+        var parsed = parseStudyCardReply(reply, clean, cls);
+        if (!parsed) {
+          ov.innerHTML =
+            '<div class="fb-sc-prompt-box">' +
+            '  <div class="fb-sc-prompt-head"><span class="fb-sc-prompt-title">दोबारा प्रयास करें</span><button type="button" class="fb-sc-close" onclick="window.closeFbStudyCard()">×</button></div>' +
+            '  <p style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">“' + esc(clean) + '” का कार्ड पूरा तैयार नहीं हो सका। कृपया अध्याय का नाम हिंदी में लिखकर दोबारा बनाएं।</p>' +
+            '  <button type="button" class="fb-sc-gen-btn" onclick="window.generateFbStudyCard(' + JSON.stringify(clean).replace(/"/g, "&quot;") + ')">↻ दोबारा बनाएं</button>' +
+            '</div>';
           return;
         }
         ov.innerHTML = renderCardHtml(parsed);
@@ -359,8 +485,8 @@
         ov.innerHTML =
           '<div class="fb-sc-prompt-box">' +
           '  <div class="fb-sc-prompt-head"><span class="fb-sc-prompt-title">कनेक्शन समस्या</span><button type="button" class="fb-sc-close" onclick="window.closeFbStudyCard()">×</button></div>' +
-          '  <p style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">इंटरनेट उपलब्ध नहीं होने के कारण अभी कार्ड नहीं बन सका। आप नीचे हड़प्पा सभ्यता का ऑफलाइन सैंपल कार्ड देख सकते हैं।</p>' +
-          '  <button type="button" class="fb-sc-gen-btn" onclick="window.generateFbStudyCard(\'हड़प्पा सभ्यता\')">★ हड़प्पा सभ्यता सैंपल कार्ड देखें</button>' +
+          '  <p style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">इंटरनेट उपलब्ध नहीं होने के कारण अभी कार्ड नहीं बन सका।</p>' +
+          '  <button type="button" class="fb-sc-gen-btn" onclick="window.openFbStudyCardModal()">← वापस जाएं</button>' +
           '</div>';
       });
   }
