@@ -1,4 +1,4 @@
-/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v15)
+/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v16)
  * - Places a circular Profile Avatar button on the right corner of Row 1 (opposite Focus Board logo/name)
  * - Removes/hides the old "Edit Profile" card inside the 3-line side menu
  * - Tapping the avatar/camera badge opens Boys & Girls illustrated SVG character picker (NO gallery upload)
@@ -53,6 +53,11 @@
     }
     return AVATARS.boys[0];
   }
+  window.fbGetMyAvatarId = getSavedAvatarId;
+  window.fbGetAvatarHtml = function (id) {
+    var av = findAvatar(id || getSavedAvatarId());
+    return av ? av.svg : "";
+  };
 
   function getActiveClassKey() {
     try {
@@ -747,6 +752,11 @@
       btn.onclick = function () {
         var id = btn.getAttribute("data-av-id");
         try { localStorage.setItem(AVATAR_KEY, id); } catch (e) {}
+        try {
+          var _p = getProfileData();
+          var _s = getRealStats();
+          syncPublicQrProfile(getPublicStudentId(_p.cls), _p, _s);
+        } catch (e) {}
         injectHeaderProfileButton();
         renderProfileBody();
         closeAvatarPicker();
@@ -809,6 +819,7 @@
         xp: Math.max(0, parseInt(stats.xp || 0, 10) || 0),
         streak: Math.max(0, parseInt(stats.streak || 0, 10) || 0),
         bestStreak: Math.max(parseInt(stats.streak || 0, 10) || 0, parseInt(stats.bestStreak || 0, 10) || 0),
+        avatarId: getSavedAvatarId(),
         lvlNum: Math.max(1, parseInt(stats.level || 1, 10) || 1),
         updatedAt: Date.now()
       };
