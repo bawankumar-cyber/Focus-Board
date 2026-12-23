@@ -141,7 +141,16 @@
     var rawGet = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
     var rawSet = window.__fbOrigLsSet ? window.__fbOrigLsSet.bind(localStorage) : localStorage.setItem.bind(localStorage);
     var today = todayIso();
-    var st = { target: 15, date: today, baseSolved: stats.solved, baseXp: stats.xp };
+    var curSolved = Math.max(0, Number(stats && stats.solved) || 0);
+    var curXp = Math.max(0, Number(stats && stats.xp) || 0);
+    var st = {
+      target: 15,
+      date: today,
+      baseSolved: curSolved,
+      baseXp: curXp,
+      lastSolved: curSolved,
+      lastXp: curXp
+    };
     try {
       var saved = JSON.parse(rawGet(gKey) || "null");
       if (saved && typeof saved === "object") {
@@ -150,16 +159,35 @@
         if (saved.date === today) {
           st.baseSolved = Number(saved.baseSolved);
           st.baseXp = Number(saved.baseXp);
-          if (isNaN(st.baseSolved) || stats.solved < st.baseSolved) st.baseSolved = stats.solved;
-          if (isNaN(st.baseXp) || stats.xp < st.baseXp) st.baseXp = stats.xp;
+          if (isNaN(st.baseSolved) || curSolved < st.baseSolved) st.baseSolved = curSolved;
+          if (isNaN(st.baseXp) || curXp < st.baseXp) st.baseXp = curXp;
+        } else {
+          // New day: start from yesterday's closing total (never lose questions solved before opening Profile!)
+          var prevSolved = Number(saved.lastSolved);
+          var prevXp = Number(saved.lastXp);
+          if (!isNaN(prevSolved) && prevSolved >= 0 && prevSolved <= curSolved) {
+            st.baseSolved = prevSolved;
+          }
+          if (!isNaN(prevXp) && prevXp >= 0 && prevXp <= curXp) {
+            st.baseXp = prevXp;
+          }
         }
       }
+      st.lastSolved = curSolved;
+      st.lastXp = curXp;
       rawSet(gKey, JSON.stringify(st));
     } catch (e) {}
-    var doneToday = Math.max(0, stats.solved - st.baseSolved);
-    var xpToday = Math.max(0, stats.xp - st.baseXp);
+    var doneToday = Math.max(0, curSolved - st.baseSolved);
+    var xpToday = Math.max(0, curXp - st.baseXp);
     var pct = Math.min(100, Math.round((doneToday / Math.max(1, st.target)) * 100));
     return { target: st.target, doneToday: doneToday, xpToday: xpToday, pct: pct, gKey: gKey, st: st };
+  }
+
+  function syncDailyGoalInBackground() {
+    try {
+      var stats = getRealStats();
+      getDailyGoalState(stats);
+    } catch (e) {}
   }
 
   var STREAK_MILESTONES = [
@@ -917,6 +945,14 @@
       hideSideMenuProfileCard();
       patchOpenSideMenu();
     }, 800);
+    syncDailyGoalInBackground();
+    setTimeout(syncDailyGoalInBackground, 1500);
+    if (!window.__fbDailyGoalSyncTimer) {
+      window.__fbDailyGoalSyncTimer = setInterval(syncDailyGoalInBackground, 5000);
+      document.addEventListener("visibilitychange", syncDailyGoalInBackground);
+      window.addEventListener("pagehide", syncDailyGoalInBackground);
+      window.addEventListener("beforeunload", syncDailyGoalInBackground);
+    }
     window.fbOpenProfilePage = openProfilePage;
   }
 
