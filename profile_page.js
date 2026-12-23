@@ -808,16 +808,52 @@
   }
 
   function getPublicStudentId(cls) {
+    var codeCls = String(cls || "").indexOf("10") !== -1 ? "10" : "12A";
     try {
-      var acct = (localStorage.getItem("fb_acct_fbid_v1") || "").trim().toUpperCase();
+      var acct = (localStorage.getItem("fb_account_fbid_v1") || "").trim().toUpperCase();
       if (acct.indexOf("FB-") === 0) return acct;
-      var savedCode = (localStorage.getItem("fb_perm_id_code_v1") || "").trim();
-      var codeCls = String(cls || "").indexOf("10") !== -1 ? "10" : "12A";
-      if (/^\d{6}$/.test(savedCode)) {
-        return "FB-" + codeCls + "-" + savedCode.slice(0, 3) + "-" + savedCode.slice(3);
+      var savedCode = (localStorage.getItem("fb_permanent_id_v1") || "").trim();
+      if (!/^\d{6}$/.test(savedCode)) {
+        var r = 0;
+        if (window.crypto && window.crypto.getRandomValues) {
+          var a = new Uint32Array(1);
+          window.crypto.getRandomValues(a);
+          r = a[0];
+        } else {
+          r = Math.floor(Math.random() * 4294967295) ^ Date.now();
+        }
+        savedCode = String((Math.abs(r) % 900000) + 100000);
+        localStorage.setItem("fb_permanent_id_v1", savedCode);
       }
+      return "FB-" + codeCls + "-" + savedCode.slice(0, 3) + "-" + savedCode.slice(3);
     } catch (e) {}
-    return "FB-STUDENT";
+    return "FB-" + codeCls + "-100-001";
+  }
+
+  function syncPublicQrProfile(fbId, prof, stats) {
+    try {
+      if (typeof window.fbSyncStudentCard === "function") {
+        window.fbSyncStudentCard();
+      }
+      var accNum = parseInt(String(stats.acc || "0").replace(/[^\d]/g, ""), 10) || 0;
+      var payload = {
+        fbId: fbId,
+        name: prof.name || "Focus Board Student",
+        cls: prof.cls || "12th Arts",
+        xp: Math.max(0, parseInt(stats.xp || 0, 10) || 0),
+        streak: Math.max(0, parseInt(stats.streak || 0, 10) || 0),
+        bestStreak: Math.max(parseInt(stats.streak || 0, 10) || 0, parseInt(stats.bestStreak || 0, 10) || 0),
+        solved: Math.max(0, parseInt(stats.solved || 0, 10) || 0),
+        acc: accNum,
+        lvlNum: Math.max(1, parseInt(stats.level || 1, 10) || 1),
+        updatedAt: Date.now()
+      };
+      fetch("https://class-12th-quiz-8a614-default-rtdb.firebaseio.com/student_ids/" + encodeURIComponent(fbId) + ".json", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(function () {});
+    } catch (e) {}
   }
 
   function openProfileQrModal() {
@@ -826,6 +862,7 @@
     var prof = getProfileData();
     var stats = getRealStats();
     var fbId = getPublicStudentId(prof.cls);
+    syncPublicQrProfile(fbId, prof, stats);
     var verifyUrl = "https://bawankumar-cyber.github.io/Focus-Board/?verify=" + encodeURIComponent(fbId);
     var qrImg = "https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=" + encodeURIComponent(verifyUrl);
 
