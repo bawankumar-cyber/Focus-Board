@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v176";
+const CACHE_NAME = "focus-board-v177";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -107,7 +107,8 @@ const APP_SHELL = [
   "./omr_mode.js?v=3",
   "./model_papers.js?v=5",
   "./wrong_copy.js?v=2",
-  "./daily_sets.js?v=2"
+  "./daily_sets.js?v=2",
+  "./study_card.js?v=1"
 ];
 
 function fetchWithTimeout(req, ms) {
