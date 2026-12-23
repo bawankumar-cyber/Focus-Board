@@ -755,7 +755,7 @@
 <script src="model_papers.js?v=5"></script>
 <script src="wrong_copy.js?v=2"></script>
 <script src="daily_sets.js?v=2"></script>
-<script src="study_card.js?v=2"></script>
+<script src="study_card.js?v=3"></script>
 <script>
   if ("serviceWorker" in navigator) {
     var __fbHadCtrl = !!navigator.serviceWorker.controller;
@@ -766,7 +766,955 @@
       }
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=178").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=179").catch(function () {});
+      setTimeout(function () {
+        var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
+        var hl = document.getElementById("fbAiGuruHdrLogo");
+        if (im && im.src && hl) {
+          hl.innerHTML = '<img src="' + im.src + '" alt="AI Guru" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />';
+        }
+      }, 700);
+    });
+  }
+</script>
+<style id="fbQuickBalanceFix">
+  /* 1) Focus Board Logo & Name — genuinely thick BOLD + classy White & Gold (no rainbow gradient) */
+  html body .app-header .fb-live-logo-wrap {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  html body .app-header .fb-live-logo-disc {
+    width: 50px !important;
+    height: 50px !important;
+  }
+  html body .app-header .fb-logo {
+    width: 50px !important;
+    height: 50px !important;
+    min-width: 50px !important;
+  }
+  html body .app-header .fb-live-logo-disc .fb-logo {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    transform: scale(1.14) !important;
+  }
+  html body .app-header .brand-text h1,
+  html body .app-header #appTitle {
+    font-family: "Roboto", "Noto Sans", system-ui, -apple-system, sans-serif !important;
+    font-size: 22px !important;
+    font-weight: 900 !important;
+    line-height: 1.12 !important;
+    letter-spacing: -0.35px !important;
+    background: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    -webkit-text-fill-color: #f8fafc !important;
+    color: #f8fafc !important;
+    -webkit-text-stroke: 0.45px currentColor !important;
+    paint-order: stroke fill !important;
+    text-shadow: none !important;
+  }
+  html body .app-header #appTitle .fb-t-focus {
+    color: #f8fafc !important;
+    -webkit-text-fill-color: #f8fafc !important;
+    font-weight: 900 !important;
+  }
+  html body .app-header #appTitle .fb-t-board {
+    color: #f59e0b !important;
+    -webkit-text-fill-color: #f59e0b !important;
+    font-weight: 900 !important;
+  }
+  html body.light-mode .app-header #appTitle,
+  html body.light-theme .app-header #appTitle,
+  html[data-theme="light"] body .app-header #appTitle,
+  html body.light-mode .app-header #appTitle .fb-t-focus,
+  html body.light-theme .app-header #appTitle .fb-t-focus,
+  html[data-theme="light"] body .app-header #appTitle .fb-t-focus {
+    color: #0f172a !important;
+    -webkit-text-fill-color: #0f172a !important;
+  }
+  html body.light-mode .app-header #appTitle .fb-t-board,
+  html body.light-theme .app-header #appTitle .fb-t-board,
+  html[data-theme="light"] body .app-header #appTitle .fb-t-board {
+    color: #d97706 !important;
+    -webkit-text-fill-color: #d97706 !important;
+  }
+
+  /* 2) Model Paper card thoda compact aur balanced */
+  html body #fbModelPaperHomeCard {
+    padding: 10px 13px !important;
+    margin: 8px 0 10px 0 !important;
+    border-radius: 13px !important;
+    gap: 10px !important;
+  }
+  html body #fbModelPaperHomeCard .fb-mp-hc-left {
+    gap: 10px !important;
+  }
+  html body #fbModelPaperHomeCard .fb-mp-hc-ico {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    font-size: 19px !important;
+  }
+  html body #fbModelPaperHomeCard .fb-mp-hc-title {
+    font-size: 14.5px !important;
+    line-height: 1.2 !important;
+  }
+  html body #fbModelPaperHomeCard .fb-mp-hc-sub {
+    font-size: 11px !important;
+    margin-top: 2px !important;
+  }
+  html body #fbModelPaperHomeCard .fb-mp-hc-badge {
+    font-size: 10.5px !important;
+    padding: 3px 8px !important;
+  }
+  html body #fbModelPaperHomeCard .fb-mp-hc-arrow {
+    font-size: 16px !important;
+  }
+</style>
+<script id="fbChapterNumberingFix">
+(function () {
+  "use strict";
+  var TARGET_SUBJECTS = {
+    "History": true,
+    "Geography": true,
+    "Political Science": true,
+    "Hindi": true
+  };
+  var ALREADY_NUM_RE = /^(\d+\s*[\.\):\-]|(Prose|Poetry|Story|Unit|Ch|Chapter|अध्याय|पाठ)\s*\d+)/i;
+  var activeSubj = "";
+
+  function applyChapterNumbers(subject) {
+    var listDiv = document.getElementById("chapterList");
+    if (!listDiv) return;
+    var subj = subject || activeSubj || (typeof window.currentSubject === "string" ? window.currentSubject : "");
+    if (!subj || !TARGET_SUBJECTS[subj]) return;
+
+    var num = 0;
+    var kids = listDiv.children;
+    for (var i = 0; i < kids.length; i++) {
+      var el = kids[i];
+      if (!el) continue;
+      if (el.tagName === "H3") {
+        num = 0;
+        continue;
+      }
+      if (!el.classList || !el.classList.contains("chapter-card")) continue;
+      var strong = el.querySelector("strong");
+      if (!strong || strong.dataset.fbNumbered === "1") continue;
+      var raw = (strong.textContent || "").trim();
+      if (!raw) continue;
+      num++;
+      if (!ALREADY_NUM_RE.test(raw)) {
+        strong.textContent = num + ". " + raw;
+      }
+      strong.dataset.fbNumbered = "1";
+    }
+  }
+
+  function hook() {
+    if (typeof window.openChapters === "function" && !window.openChapters._fbNumWrapped) {
+      var prev = window.openChapters;
+      var wrapped = function (subject) {
+        activeSubj = subject || "";
+        var res = prev.apply(this, arguments);
+        setTimeout(function () { applyChapterNumbers(activeSubj); }, 0);
+        setTimeout(function () { applyChapterNumbers(activeSubj); }, 180);
+        return res;
+      };
+      wrapped._fbNumWrapped = true;
+      wrapped._fbWrapped = prev._fbWrapped;
+      window.openChapters = wrapped;
+    }
+    var listDiv = document.getElementById("chapterList");
+    if (listDiv && !listDiv.dataset.fbNumObs && typeof MutationObserver !== "undefined") {
+      listDiv.dataset.fbNumObs = "1";
+      new MutationObserver(function () {
+        applyChapterNumbers(activeSubj);
+      }).observe(listDiv, { childList: true });
+    }
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", hook);
+  } else {
+    hook();
+  }
+  window.addEventListener("load", hook);
+  window.fbApplyChapterNumbers = applyChapterNumbers;
+})();
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#070b14" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Focus Board" />
+  <title>Focus Board - Class 12th Arts</title>
+
+  <link rel="icon" type="image/png" href="./logo.png?v=2" />
+  <link rel="apple-touch-icon" href="./logo.png?v=2" />
+  <link rel="manifest" href="./manifest.json?v=13" />
+  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="result.css?v=9" />
+  <link rel="stylesheet" href="nav_ai.css?v=9" />
+  <style>html,body{overscroll-behavior-y:none;}#aiChatFeed{overscroll-behavior-y:contain;}.brand-row,.brand-row *{-webkit-tap-highlight-color:transparent!important;user-select:none!important;-webkit-user-select:none!important;outline:none!important;cursor:default!important;}.brand-row:active,.brand-row:focus{background:transparent!important;box-shadow:none!important;transform:none!important;}</style>
+  <style id="fbHideDrawerProfileCss">#sideDrawer .card:has(#drawerStudentName),#sideDrawer .card:has(#drawerStudentClass),#sideDrawer .card:has(button[onclick*="saveProfileFromDrawer"]){display:none!important;}</style>
+  <style id="fbSplashInlineCss">
+    html, body { background: #070b14; }
+    #fbSplashOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      opacity: 1;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: auto;
+      overflow: hidden;
+    }
+    #fbSplashOverlay.fb-splash-hide {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+    .fb-sp-svg-wrap {
+      position: relative;
+      width: 240px;
+      height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .fb-sp-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .fb-sp-letters {
+      transform-origin: 256px 218px;
+      animation: fbSpZoomOut 0.68s cubic-bezier(0.18, 0.92, 0.24, 1) 0.04s both;
+    }
+    .fb-sp-ring-stroke {
+      stroke-dasharray: 1433;
+      stroke-dashoffset: 1433;
+      transform-origin: 256px 256px;
+      transform: rotate(-90deg);
+      animation: fbSpRingDraw 1.05s cubic-bezier(0.32, 0.9, 0.35, 1) 0.35s forwards;
+    }
+    .fb-sp-clip-y {
+      animation: fbSpSwipeRight 0.68s cubic-bezier(0.22, 0.9, 0.32, 1) 0.42s both;
+    }
+    .fb-sp-clip-k {
+      animation: fbSpSwipeRight 0.68s cubic-bezier(0.22, 0.9, 0.32, 1) 0.64s both;
+    }
+    .fb-sp-sheen {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      overflow: hidden;
+      pointer-events: none;
+    }
+    .fb-sp-sheen::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      left: -80%;
+      width: 48%;
+      height: 140%;
+      background: linear-gradient(108deg, transparent 0%, rgba(255,255,255,0.0) 20%, rgba(255,255,255,0.72) 50%, rgba(255,255,255,0.0) 80%, transparent 100%);
+      transform: skewX(-20deg);
+      animation: fbSpSheenSweep 0.72s ease-in-out 1.32s both;
+    }
+    .fb-sp-brand {
+      margin-top: 18px;
+      font-size: 21px;
+      font-weight: 800;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: #0f172a;
+      opacity: 0;
+      transform: translateY(10px);
+      animation: fbSpBrandIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1.05s forwards;
+    }
+    .fb-sp-brand span {
+      color: #f59e0b;
+    }
+    .fb-sp-tagline {
+      margin-top: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 1.4px;
+      text-transform: uppercase;
+      color: #64748b;
+      opacity: 0;
+      transform: translateY(6px);
+      animation: fbSpBrandIn 0.5s ease 1.2s forwards;
+    }
+    @keyframes fbSpZoomOut {
+      0% { opacity: 0; transform: scale(2.35); }
+      45% { opacity: 1; }
+      100% { opacity: 1; transform: scale(1); }
+    }
+    @keyframes fbSpRingDraw {
+      to { stroke-dashoffset: 0; }
+    }
+    @keyframes fbSpSwipeRight {
+      0% { width: 0px; }
+      100% { width: 512px; }
+    }
+    @keyframes fbSpSheenSweep {
+      0% { left: -80%; }
+      100% { left: 145%; }
+    }
+    @keyframes fbSpBrandIn {
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+<div id="fbSplashOverlay">
+  <div class="fb-sp-svg-wrap">
+    <svg class="fb-sp-svg" viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg" aria-label="Focus Board">
+      <defs>
+        <linearGradient id="fbRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#06b6d4" />
+          <stop offset="28%" stop-color="#a3e635" />
+          <stop offset="52%" stop-color="#ffea00" />
+          <stop offset="76%" stop-color="#84cc16" />
+          <stop offset="100%" stop-color="#0891b2" />
+        </linearGradient>
+        <linearGradient id="fbMetalF" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#1f2326" />
+          <stop offset="35%" stop-color="#6b7278" />
+          <stop offset="68%" stop-color="#2b2f33" />
+          <stop offset="100%" stop-color="#0d0e10" />
+        </linearGradient>
+        <linearGradient id="fbMetalB" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#3c4044" />
+          <stop offset="45%" stop-color="#121315" />
+          <stop offset="100%" stop-color="#050506" />
+        </linearGradient>
+        <linearGradient id="fbWaveYellow" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#f59e0b" />
+          <stop offset="45%" stop-color="#fbbf24" />
+          <stop offset="100%" stop-color="#ff9800" />
+        </linearGradient>
+        <clipPath id="fbClipYellow">
+          <rect class="fb-sp-clip-y" x="0" y="290" width="0" height="140" />
+        </clipPath>
+        <clipPath id="fbClipBlack">
+          <rect class="fb-sp-clip-k" x="0" y="340" width="0" height="120" />
+        </clipPath>
+        <clipPath id="fbWaveCutLetters">
+          <path d="M0,0 H512 V325 Q395,355 290,320 Q180,285 90,342 L0,350 Z" />
+        </clipPath>
+      </defs>
+
+      <!-- 3) Outer Yellow-Green-Teal Gradient Circle -->
+      <circle class="fb-sp-ring-stroke" cx="256" cy="256" r="228" fill="none" stroke="url(#fbRingGrad)" stroke-width="11" stroke-linecap="round" />
+
+      <!-- 1) FB Metallic Letters — Zoom Out into Exact Position -->
+      <g class="fb-sp-letters" clip-path="url(#fbWaveCutLetters)">
+        <!-- Bold F -->
+        <path fill="url(#fbMetalF)" stroke="#111214" stroke-width="2"
+          d="M104,126 H236 V176 H160 V198 H231 V244 H160 V336 H104 Z" />
+        <!-- Bold B -->
+        <path fill="url(#fbMetalB)" stroke="#0d0e10" stroke-width="2"
+          d="M246,126 H344 C394,126 420,148 420,182 C420,206 406,222 384,230 C412,238 428,256 428,284 C428,318 398,342 346,342 H246 Z
+             M304,174 V208 H344 C359,208 366,200 366,191 C366,181 359,174 344,174 Z
+             M304,248 V288 H348 C365,288 373,280 373,268 C373,256 365,248 348,248 Z"
+          fill-rule="evenodd" />
+      </g>
+
+      <!-- 2a) Yellow/Orange Wave Swoosh — Draws Left to Right -->
+      <g clip-path="url(#fbClipYellow)">
+        <path fill="url(#fbWaveYellow)"
+          d="M84,376 Q142,292 246,326 Q356,368 450,334 Q388,412 248,370 Q154,340 84,376 Z" />
+      </g>
+
+      <!-- 2b) Black Wave Swoosh — Draws Left to Right Right After Yellow -->
+      <g clip-path="url(#fbClipBlack)">
+        <path fill="#0a0a0a"
+          d="M90,384 Q158,344 252,374 Q344,404 410,398 Q336,442 238,402 Q162,372 90,384 Z" />
+      </g>
+    </svg>
+    <div class="fb-sp-sheen"></div>
+  </div>
+  <div class="fb-sp-brand">FOCUS <span>BOARD</span></div>
+  <div class="fb-sp-tagline">Bihar Board • Class 10 &amp; 12 Arts</div>
+</div>
+<script>
+  (function(){
+    var ov = document.getElementById("fbSplashOverlay");
+    if (!ov) return;
+    var hidden = false;
+    var minDone = false;
+    var loadDone = document.readyState === "complete";
+    function hideSplash(){
+      if (hidden) return;
+      hidden = true;
+      ov.classList.add("fb-splash-hide");
+      setTimeout(function(){ if (ov && ov.parentNode) ov.parentNode.removeChild(ov); }, 480);
+    }
+    function tryHide(){
+      if (minDone && loadDone) {
+        setTimeout(hideSplash, 120);
+      }
+    }
+    setTimeout(function(){ minDone = true; tryHide(); }, 2350);
+    if (!loadDone) {
+      window.addEventListener("load", function(){ loadDone = true; tryHide(); }, { once: true });
+    }
+    setTimeout(hideSplash, 6500);
+  })();
+</script>
+
+<div class="app-container">
+  <header class="app-header">
+    <div class="header-flex">
+      <div class="header-left">
+        <button class="pw-menu-btn" onclick="openSideMenu()" aria-label="Menu">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#f8fafc" stroke-width="2.6" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="17" y2="12"></line>
+            <line x1="3" y1="18" x2="13" y2="18"></line>
+          </svg>
+        </button>
+
+        <div class="brand-row" onclick="secretTap()">
+          <img src="./logo.png?v=2" alt="Focus Board" class="fb-logo" style="border-radius:50%;object-fit:cover;background:#fff;" />
+          <div class="brand-text">
+            <h1 id="appTitle"><span class="fb-t-focus">Focus</span> <span class="fb-t-board">Board</span></h1>
+            <p class="subtitle">Class 12 Arts • Bihar Board</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button class="bell-btn" onclick="openNotifications()" aria-label="Notifications">
+          🔔<span id="bellBadge" class="bell-badge hidden"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- HOME SCREEN -->
+  <div id="homeScreen">
+    <div class="profile-bar">
+      <div>
+        <span class="profile-label">Student:</span>
+        <strong id="profileDisplay">Guest Student</strong>
+      </div>
+    </div>
+
+    <div id="updateBanner" class="update-banner hidden">
+      <span id="updateText"></span>
+      <button class="small-btn" onclick="dismissUpdate()">OK</button>
+    </div>
+
+    <div id="profileForm" class="card hidden">
+      <input type="text" id="studentName" placeholder="Apna Naam likhein" />
+      <input type="text" id="studentClass" placeholder="Class (jaise: 12th Arts)" />
+      <button class="primary-btn" onclick="saveProfile()">Save Profile</button>
+    </div>
+
+    <p class="section-label">Apna Subject Chunein</p>
+    <div class="subject-grid">
+      <button class="subject-btn hist" onclick="openChapters('History')">
+        <span class="sub-icon">🏛️</span>
+        <span>History</span>
+      </button>
+      <button class="subject-btn geo" onclick="openChapters('Geography')">
+        <span class="sub-icon">🌍</span>
+        <span>Geography</span>
+      </button>
+      <button class="subject-btn pol" onclick="openChapters('Political Science')">
+        <span class="sub-icon">⚖️</span>
+        <span>Political Science</span>
+      </button>
+      <button class="subject-btn hin" onclick="openChapters('Hindi')">
+        <span class="sub-icon">📖</span>
+        <span>Hindi</span>
+      </button>
+    </div>
+
+    <button class="doubt-main-btn" onclick="openDoubts()">💬 Ask a Doubt (Live Forum)</button>
+    <button class="perf-main-btn" onclick="openPerformance()">📊 My Performance</button>
+  </div>
+
+  <!-- STUDY SCREEN (BOTTOM TAB) -->
+  <div id="studyScreen" class="hidden">
+    <h2 style="margin-bottom:10px;">📚 Study &amp; Notes</h2>
+    <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Kisi bhi subject ko chun kar chapters, quizzes aur PDF notes padhein:</p>
+    <div class="study-card-list">
+      <button class="study-sub-card" onclick="openChapters('History')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">🏛️</span>
+          <div>
+            <div class="study-sub-title">History (इतिहास)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Geography')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">🌍</span>
+          <div>
+            <div class="study-sub-title">Geography (भूगोल)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Political Science')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">⚖️</span>
+          <div>
+            <div class="study-sub-title">Political Science (राजनीति विज्ञान)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+      <button class="study-sub-card" onclick="openChapters('Hindi')">
+        <div class="study-sub-left">
+          <span class="study-sub-ico">📖</span>
+          <div>
+            <div class="study-sub-title">Hindi (हिंदी)</div>
+            <div class="study-sub-meta">Chapters, VVI Quiz &amp; PDF Notes</div>
+          </div>
+        </div>
+        <span>→</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- AI GURU SCREEN (BOTTOM TAB) -->
+  <div id="aiGuruScreen" class="hidden">
+    <div class="ai-header-box">
+      <h2 style="display:flex;align-items:center;gap:8px;"><span id="fbAiGuruHdrLogo" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:11px;font-weight:900;flex-shrink:0;">AI</span><span>AI Guru</span></h2>
+      <p>Class 12 Arts ke kisi bhi topic, sawal ya chapter ke baare mein poochhein!</p>
+    </div>
+    <div class="ai-chips">
+      <button class="ai-chip" onclick="askQuickGuru('हड़प्पा सभ्यता की खोज')">हड़प्पा सभ्यता</button>
+      <button class="ai-chip" onclick="askQuickGuru('मौर्य साम्राज्य')">मौर्य साम्राज्य</button>
+      <button class="ai-chip" onclick="askQuickGuru('महाभारत')">महाभारत</button>
+      <button class="ai-chip" onclick="askQuickGuru('अशोक के अभिलेख')">अशोक</button>
+    </div>
+    <div id="aiChatFeed" class="ai-chat-feed">
+      <div class="ai-msg bot">Namaste! Main aapka <strong>Focus Board AI Guru</strong> hoon. Neeche apna sawal likhein aur main aapke syllabus aur notes se turant jawab khoj dunga.</div>
+    </div>
+    <div class="ai-input-row">
+      <input type="text" id="aiGuruInput" placeholder="Apna sawal yahan likhein..." onkeydown="if(event.key==='Enter') askAiGuru()" />
+      <button class="primary-btn" onclick="askAiGuru()" style="width:auto;padding:0 16px;">Send</button>
+    </div>
+  </div>
+
+  <!-- CHAPTER SCREEN -->
+  <div id="chapterScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2 id="chapterTitle">Chapters</h2>
+    <div id="chapterList"></div>
+  </div>
+
+  <!-- QUIZ SCREEN (PW-STYLE EXAM UI) -->
+  <div id="quizScreen" class="hidden">
+    <div class="exam-top-bar">
+      <div>
+        <div class="exam-timer-pill">🕒 <span id="examTimer">00:00</span></div>
+        <div id="examSubName" class="exam-sub-name">History</div>
+      </div>
+      <button class="exam-submit-btn" onclick="submitExamTest(false)">Submit Test</button>
+    </div>
+
+    <div id="examPalette" class="exam-palette"></div>
+
+    <div class="exam-q-meta">
+      <span id="examQBadge" class="exam-q-badge">1</span>
+      <span class="exam-pill">Marks: <b>+1</b> 0</span>
+      <span class="exam-pill">Type: Single</span>
+    </div>
+
+    <div id="examQText" class="exam-q-text"></div>
+
+    <label class="mark-review-row">
+      <input type="checkbox" id="markReviewCb" onchange="toggleMarkReview()" />
+      <span>Mark for Review</span>
+    </label>
+
+    <div id="examOptions"></div>
+
+    <div class="exam-nav-row">
+      <button id="examPrevBtn" class="exam-prev-btn" onclick="prevExamQuestion()">Previous</button>
+      <button id="examSaveNextBtn" class="exam-next-btn" onclick="saveAndNextQuestion()">Save &amp; Next</button>
+    </div>
+  </div>
+
+  <!-- RESULT SUMMARY SCREEN (PW-STYLE RESULT, LEADERBOARD & SOLUTIONS) -->
+  <div id="resultSummaryScreen" class="hidden">
+    <div class="res-header-card">
+      <h2 id="resTestTitle" class="res-title">Test Result</h2>
+      <p id="resTestMeta" class="res-meta"></p>
+      <div class="res-action-row">
+        <button class="res-btn-outline" onclick="backToChapters()">← Chapters</button>
+        <button class="res-btn-primary" onclick="restartQuiz()">🔄 Reattempt</button>
+      </div>
+    </div>
+
+    <div class="res-tabs">
+      <button id="resTabSummary" class="res-tab active" onclick="switchResultTab('summary')">Summary</button>
+      <button id="resTabLeaderboard" class="res-tab" onclick="switchResultTab('leaderboard')">Leaderboard</button>
+      <button id="resTabSolutions" class="res-tab" onclick="switchResultTab('solutions')">Solutions</button>
+    </div>
+
+    <div id="resSummaryPane">
+      <div class="res-top-grid">
+        <div class="res-stat-box">
+          <span class="res-stat-label">SCORE</span>
+          <span id="resScoreVal" class="res-stat-num">0/0</span>
+        </div>
+        <div class="res-stat-box rank-box">
+          <span class="res-stat-label">RANK</span>
+          <span id="resRankVal" class="res-stat-num">#1</span>
+        </div>
+      </div>
+
+      <div class="prog-card">
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+          <span>Correct <b id="progCorrectSub" style="color:#4ade80;">+0 Marks</b></span>
+          <strong id="progCorrectVal">0/0</strong>
+        </div>
+        <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
+          <div id="progCorrectBar" style="height:100%;width:0%;background:#22c55e;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+          <span>Incorrect</span>
+          <strong id="progWrongVal">0/0</strong>
+        </div>
+        <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
+          <div id="progWrongBar" style="height:100%;width:0%;background:#ef4444;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+          <span>Skipped</span>
+          <strong id="progSkipVal">0/0</strong>
+        </div>
+        <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
+          <div id="progSkipBar" style="height:100%;width:0%;background:#eab308;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+          <span>Accuracy</span>
+          <strong id="progAccVal">0%</strong>
+        </div>
+        <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
+          <div id="progAccBar" style="height:100%;width:0%;background:#38bdf8;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px;">
+          <span>Completed</span>
+          <strong id="progCompVal">0%</strong>
+        </div>
+        <div style="height:8px;background:rgba(148,163,184,0.2);border-radius:99px;overflow:hidden;margin-bottom:10px;">
+          <div id="progCompBar" style="height:100%;width:0%;background:#a855f7;"></div>
+        </div>
+
+        <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:8px;">
+          <span>Time Taken</span>
+          <strong id="progTimeVal">00:00</strong>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px;">
+        <h3 style="margin:0 0 8px 0;font-size:14px;">📊 Comparison</h3>
+        <table style="width:100%;font-size:12px;border-collapse:collapse;text-align:center;">
+          <thead>
+            <tr style="color:#94a3b8;border-bottom:1px solid rgba(148,163,184,0.2);">
+              <th style="text-align:left;padding:6px 4px;">Metric</th>
+              <th style="padding:6px 4px;">You</th>
+              <th style="padding:6px 4px;">Topper</th>
+              <th style="padding:6px 4px;">Avg</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td style="text-align:left;padding:5px 4px;">Score</td><td id="cmpYouScore">0</td><td id="cmpTopScore">0</td><td id="cmpAvgScore">0</td></tr>
+            <tr><td style="text-align:left;padding:5px 4px;">Correct</td><td id="cmpYouCorrect">0</td><td id="cmpTopCorrect">0</td><td id="cmpAvgCorrect">0</td></tr>
+            <tr><td style="text-align:left;padding:5px 4px;">Wrong</td><td id="cmpYouWrong">0</td><td id="cmpTopWrong">0</td><td id="cmpAvgWrong">0</td></tr>
+            <tr><td style="text-align:left;padding:5px 4px;">Skipped</td><td id="cmpYouSkip">0</td><td id="cmpTopSkip">0</td><td id="cmpAvgSkip">0</td></tr>
+            <tr><td style="text-align:left;padding:5px 4px;">Accuracy</td><td id="cmpYouAcc">0%</td><td id="cmpTopAcc">0%</td><td id="cmpAvgAcc">0%</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="resLeaderboardPane" class="hidden">
+      <div id="resLeaderboardList"></div>
+    </div>
+
+    <div id="resSolutionsPane" class="hidden">
+      <div id="resSolutionsList"></div>
+    </div>
+  </div>
+
+  <!-- NOTES SCREEN -->
+  <div id="notesScreen" class="hidden">
+    <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
+    <h2 id="notesTitle">Notes</h2>
+    <div id="notesFeed"></div>
+  </div>
+
+  <!-- DOUBT SCREEN -->
+  <div id="doubtScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>💬 Ask a Doubt</h2>
+    <div class="card">
+      <select id="doubtSubject">
+        <option value="History">History</option>
+        <option value="Geography">Geography</option>
+        <option value="Political Science">Political Science</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <textarea id="doubtInput" rows="3" placeholder="Apna sawal ya doubt yahan likhein..."></textarea>
+      <button class="primary-btn" onclick="postDoubt()">Post Doubt</button>
+    </div>
+    <div id="doubtFeed"></div>
+  </div>
+
+  <!-- PERFORMANCE SCREEN -->
+  <div id="performanceScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>📊 My Performance</h2>
+    <div class="perf-grid">
+      <div class="perf-card total">
+        <span class="perf-num" id="perfSolved">0</span>
+        <span class="perf-label">Total Solved</span>
+      </div>
+      <div class="perf-card right">
+        <span class="perf-num" id="perfCorrect">0</span>
+        <span class="perf-label">Sahi Jawab</span>
+      </div>
+      <div class="perf-card wrong">
+        <span class="perf-num" id="perfWrong">0</span>
+        <span class="perf-label">Galat Jawab</span>
+      </div>
+      <div class="perf-card skip">
+        <span class="perf-num" id="perfSkipped">0</span>
+        <span class="perf-label">Skip Kiye</span>
+      </div>
+    </div>
+    <div class="card" style="text-align:center;">
+      <p style="color:#94a3b8;font-size:13px;">Overall Accuracy</p>
+      <h3 id="perfAccuracy" style="font-size:26px;color:#38bdf8;margin-top:4px;">0%</h3>
+    </div>
+    <button class="danger-btn" onclick="resetPerformance()">🗑️ Reset Performance</button>
+  </div>
+
+  <!-- NOTIFICATIONS SCREEN -->
+  <div id="notifScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>🔔 Live Notifications</h2>
+    <div id="notifFeed"></div>
+  </div>
+
+  <!-- ADMIN SCREEN -->
+  <div id="adminScreen" class="hidden">
+    <button class="back-btn" onclick="goHome()">← Back to Home</button>
+    <h2>🔐 Admin Panel</h2>
+
+    <div class="card">
+      <h3>Add New Quiz Question</h3>
+      <select id="adminSubject" onchange="updateChapterDropdown('adminSubject', 'adminChapter')">
+        <option value="History">History</option>
+        <option value="Geography">Geography</option>
+        <option value="Political Science">Political Science</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <select id="adminChapter"></select>
+      <input type="text" id="newQ" placeholder="Naya Sawal likhein" />
+      <input type="text" id="opt0" placeholder="Option 1" />
+      <input type="text" id="opt1" placeholder="Option 2" />
+      <input type="text" id="opt2" placeholder="Option 3" />
+      <input type="text" id="opt3" placeholder="Option 4" />
+      <select id="correctOpt">
+        <option value="0">Correct: Option 1</option>
+        <option value="1">Correct: Option 2</option>
+        <option value="2">Correct: Option 3</option>
+        <option value="3">Correct: Option 4</option>
+      </select>
+      <button class="primary-btn" onclick="addQuestionToFirebase()">Save Question</button>
+      <p id="adminMsg"></p>
+    </div>
+
+    <div class="card">
+      <h3>Add Study Note</h3>
+      <select id="noteAdminSubject" onchange="updateChapterDropdown('noteAdminSubject', 'noteChapter')">
+        <option value="History">History</option>
+        <option value="Geography">Geography</option>
+        <option value="Political Science">Political Science</option>
+        <option value="Hindi">Hindi</option>
+      </select>
+      <select id="noteChapter"></select>
+      <input type="text" id="noteTitle" placeholder="Note Title" />
+      <textarea id="noteContent" rows="4" placeholder="Note ka short description (PDF laga rahe hain to khali bhi chhod sakte hain)..."></textarea>
+      <div id="notePdfBox" style="margin:10px 0;padding:10px;border-radius:12px;background:rgba(15,23,42,0.7);border:1px dashed rgba(56,189,248,0.45);">
+        <div style="font-size:12px;font-weight:700;color:#38bdf8;margin-bottom:6px;">📄 PDF Note Jodein (Optional)</div>
+        <input type="url" id="notePdfUrl" placeholder="Google Drive ya Direct PDF Link paste karein" style="margin-bottom:8px;" />
+        <div style="font-size:11px;color:#94a3b8;margin:4px 0;">— YA phone se PDF file chunein (max 1.5 MB) —</div>
+        <input type="file" id="notePdfFile" accept="application/pdf,.pdf" style="font-size:12px;color:#cbd5e1;margin-bottom:2px;" onchange="var info=document.getElementById('notePdfPicked');if(!this.files||!this.files[0]){info.textContent='';return;}var f=this.files[0],mb=f.size/(1024*1024);if(mb>1.5){info.style.color='#f87171';info.textContent='⚠️ File '+mb.toFixed(1)+' MB ki hai! Badi PDF ko Google Drive par daalkar upar link paste karein.';this.value='';}else{info.style.color='#4ade80';info.textContent='✓ Selected: '+f.name+' ('+Math.round(f.size/1024)+' KB)';}" />
+        <div id="notePdfPicked" style="font-size:11px;color:#4ade80;margin-top:4px;"></div>
+      </div>
+      <button class="primary-btn" onclick="addNoteToFirebase()">Save Note</button>
+      <p id="noteMsg"></p>
+    </div>
+  </div>
+</div>
+
+<!-- 1-LINE 4-TAB BOTTOM NAV -->
+<nav id="bottomNav" class="bottom-nav">
+  <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
+    <span class="bnav-ico">🏠</span>
+    <span>Home</span>
+  </button>
+  <button id="navBtnStudy" class="bnav-btn" onclick="switchBottomTab('study')">
+    <span class="bnav-ico">📚</span>
+    <span>Study</span>
+  </button>
+  <button id="navBtnDl" class="bnav-btn" onclick="openDownloads()">
+    <span class="bnav-ico">⬇️</span>
+    <span>Downloads</span>
+  </button>
+  <button id="navBtnXp" class="bnav-btn" onclick="switchBottomTab('xp')">
+    <span class="bnav-ico">🏆</span>
+    <span>XP Rank</span>
+  </button>
+</nav>
+
+<script src="class_isolation.js?v=2"></script>
+<script src="script.js?v=9"></script>
+<script src="result.js?v=15"></script>
+<script src="nav_ai.js?v=23"></script>
+<script src="offline_dl.js?v=6"></script>
+<script src="ai_bubble.js?v=31"></script>
+<script src="admin_manage.js?v=2"></script>
+<script src="admin_auth.js?v=4"></script>
+<script src="theme_toggle.js?v=2"></script>
+<script src="ai_tracker.js?v=2"></script>
+<script src="doubt_alerts.js?v=8"></script>
+<script src="push_onesignal.js?v=6"></script>
+<script src="class_switcher.js?v=7"></script>
+<script src="safe_login.js?v=9"></script>
+<script src="qbank_12_eng_hsc.js?v=1"></script>
+<script src="qbank_12_hist_ch1.js?v=3"></script>
+<script src="qbank_12_hist_ch2.js?v=3"></script>
+<script src="qbank_12_hist_ch3.js?v=3"></script>
+<script src="qbank_12_hist_ch4.js?v=3"></script>
+<script src="qbank_12_hist_ch5.js?v=3"></script>
+<script src="qbank_12_hist_ch6.js?v=3"></script>
+<script src="qbank_12_hist_ch7.js?v=3"></script>
+<script src="qbank_12_hist_ch8.js?v=3"></script>
+<script src="qbank_12_hist_ch9.js?v=3"></script>
+<script src="qbank_12_hist_ch10.js?v=3"></script>
+<script src="qbank_12_hist_ch11.js?v=3"></script>
+<script src="qbank_12_hist_ch12.js?v=3"></script>
+<script src="qbank_12_hist_ch13.js?v=3"></script>
+<script src="qbank_12_hist_ch14.js?v=3"></script>
+<script src="qbank_12_hist_ch15.js?v=3"></script>
+<script src="qbank_12_hsc_ch1.js?v=1"></script>
+<script src="qbank_12_hsc_ch2.js?v=1"></script>
+<script src="qbank_12_hsc_ch3.js?v=1"></script>
+<script src="qbank_12_hsc_ch4.js?v=1"></script>
+<script src="qbank_12_hsc_ch5.js?v=1"></script>
+<script src="qbank_12_hsc_ch6.js?v=1"></script>
+<script src="qbank_12_hsc_ch7.js?v=1"></script>
+<script src="qbank_12_hsc_ch8.js?v=1"></script>
+<script src="qbank_12_hsc_ch9.js?v=2"></script>
+<script src="qbank_12_hsc_ch10.js?v=1"></script>
+<script src="qbank_12_hsc_ch11.js?v=1"></script>
+<script src="qbank_12_hsc_ch12.js?v=1"></script>
+<script src="qbank_12_hsc_ch13.js?v=1"></script>
+<script src="qbank_12_hsc_ch14.js?v=1"></script>
+<script src="qbank_12_hsc_ch15.js?v=1"></script>
+<script src="qbank_12_hsc_ch16.js?v=1"></script>
+<script src="qbank_12_geo_ch1.js?v=1"></script>
+<script src="qbank_12_geo_ch2.js?v=1"></script>
+<script src="qbank_12_geo_ch3.js?v=1"></script>
+<script src="qbank_12_geo_ch4.js?v=1"></script>
+<script src="qbank_12_geo_ch5.js?v=1"></script>
+<script src="qbank_12_geo_ch6.js?v=1"></script>
+<script src="qbank_12_geo_ch7.js?v=1"></script>
+<script src="qbank_12_geo_ch8.js?v=1"></script>
+<script src="qbank_12_geo_ch9.js?v=1"></script>
+<script src="qbank_12_geo_ch10.js?v=1"></script>
+<script src="qbank_12_geo_ch11.js?v=1"></script>
+<script src="qbank_12_geo_ch12.js?v=1"></script>
+<script src="qbank_12_geo_ch13.js?v=1"></script>
+<script src="qbank_12_geo_ch14.js?v=1"></script>
+<script src="qbank_12_geo_ch15.js?v=1"></script>
+<script src="qbank_12_geo_ch16.js?v=1"></script>
+<script src="qbank_12_geo_ch17.js?v=1"></script>
+<script src="qbank_12_geo_ch18.js?v=1"></script>
+<script src="qbank_12_geo_ch19.js?v=1"></script>
+<script src="qbank_12_geo_ch20.js?v=1"></script>
+<script src="qbank_12_geo_ch21.js?v=1"></script>
+<script src="qbank_12_geo_ch22.js?v=1"></script>
+<script src="qyear_badge.js?v=1"></script>
+<script src="qbank_10_hist_ch1.js?v=1"></script>
+<script src="qbank_10_hist_ch2.js?v=1"></script>
+<script src="qbank_10_hist_ch3.js?v=1"></script>
+<script src="qbank_10_hist_ch4.js?v=1"></script>
+<script src="qbank_10_hist_ch5.js?v=1"></script>
+<script src="qbank_10_hist_ch6.js?v=1"></script>
+<script src="qbank_10_hist_ch7.js?v=1"></script>
+<script src="qbank_10_hist_ch8.js?v=1"></script>
+<script src="mindmaps_12_history.js?v=1"></script>
+<script src="mindmaps_12_geo.js?v=1"></script>
+<script src="mindmaps_12_pol.js?v=1"></script>
+<script src="mindmaps_12_hindi.js?v=1"></script>
+<script src="mindmaps_12_english.js?v=1"></script>
+<script src="mindmaps_12_hsc.js?v=1"></script>
+<script src="mindmap.js?v=4"></script>
+<script src="logo_anim.js?v=5"></script>
+<script src="streak.js?v=6"></script>
+<script src="header_fix.js?v=4"></script>
+<script src="profile_page.js?v=6"></script>
+<script src="back_resume.js?v=13"></script>
+<script src="battle_1v1.js?v=3"></script>
+<script src="student_card.js?v=11"></script>
+<script src="refer_coins.js?v=5"></script>
+<script src="power_hub.js?v=9"></script>
+<script src="reels_quiz.js?v=3"></script>
+<script src="study_pro.js?v=3"></script>
+<script src="ui_polish.js?v=1"></script>
+<script src="doubt_forum_ui.js?v=2"></script>
+<script src="omr_mode.js?v=3"></script>
+<script src="model_papers.js?v=5"></script>
+<script src="wrong_copy.js?v=2"></script>
+<script src="daily_sets.js?v=2"></script>
+<script src="study_card.js?v=3"></script>
+<script>
+  if ("serviceWorker" in navigator) {
+    var __fbHadCtrl = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (__fbHadCtrl && !window.__fbSwReloaded) {
+        window.__fbSwReloaded = true;
+        window.location.reload();
+      }
+    });
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js?v=179").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
