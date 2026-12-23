@@ -19,7 +19,7 @@
   var AI_COUNT = 10;
 
   var currentSubjectName = "";
-  var modalState = null;
+  var modalState = null; // { mode: 'pyq'|'ai', subject, chapter, questions, idx, score, answered, shuffledOpts, correctIdx, loading, errorMsg }
 
   /* ---------- CLASS & STORAGE ISOLATION ---------- */
   function getClassKey() {
@@ -262,6 +262,7 @@
       }
     }
 
+    // Build anti-duplicate index of ALL already-added PYQ/VVI questions for this subject/chapter
     var existingPool = getPool(subject, chapter);
     var existingNormMap = {};
     var existingTokens = [];
@@ -272,6 +273,7 @@
         existingTokens.push(buildTokenSet(n));
       }
     });
+    // Send a compact sample of existing question stems so AI actively avoids repeating them
     var avoidSample = seededShuffle(existingPool, getDateKey() + "|avoid|" + subject + "|" + (chapter || "ALL"))
       .slice(0, 40)
       .map(function (it) { return "- " + String(it.q || "").slice(0, 80); })
@@ -311,6 +313,7 @@
       var qStr = String(it.q).trim();
       var qNorm = normalizeQ(qStr);
       if (!qNorm || seenAiNorm[qNorm]) return;
+      // Skip any question that matches or closely overlaps an already-added question
       if (isDuplicateQuestion(qStr, existingNormMap, existingTokens)) return;
       seenAiNorm[qNorm] = true;
       var ans = parseInt(it.answer, 10);
@@ -325,7 +328,11 @@
     });
 
     if (valid.length < 3) throw new Error("Too few valid questions");
-    if (getClassKey() !== clsKey) throw new Error("Class changed");
+
+    // Verify class didn't change while waiting for network
+    if (getClassKey() !== clsKey) {
+      throw new Error("Class changed");
+    }
 
     cache[cacheId] = {
       cls: clsKey,
@@ -363,6 +370,7 @@
       ".fb-ds-pill.ok{background:#10b981;color:#fff;}" +
       ".fb-ds-pill.ai{background:#6366f1;color:#fff;}" +
 
+      /* Fullscreen Modal */
       "#" + OVERLAY_ID + "{position:fixed;inset:0;z-index:9992;background:#0b1120;color:#f8fafc;display:flex;flex-direction:column;font-family:inherit;overflow:hidden;}" +
       "body.light-mode #" + OVERLAY_ID + ",body.light-theme #" + OVERLAY_ID + "{background:#f8fafc;color:#0f172a;}" +
       ".fb-ds-mhead{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 14px;background:#0f172a;border-bottom:1px solid rgba(148,163,184,0.2);flex-shrink:0;}" +
@@ -552,7 +560,7 @@
       '<div class="fb-ds-mhead">' +
         '<div style="min-width:0;">' +
           '<div class="fb-ds-mtitle">' + (isAi ? "✨ AI Guru Practice" : "📅 आज के PYQ") + ' • ' + escapeHtml(modalState.subject) + '</div>' +
-          '<div class="fb-ds-msub">' + escapeHtml(clsLbl) + ' • ' + getDateKey() + (isAi ? " • AI Generated (Unique)" : " • 100% Verified Auto-Rotate") + '</div>' +
+          '<div class="fb-ds-msub">' + escapeHtml(clsLbl) + ' • ' + getDateKey() + (isAi ? " • AI Generated" : " • 100% Verified Auto-Rotate") + '</div>' +
         '</div>' +
         '<button type="button" class="fb-ds-close" id="fbDsClose">✕</button>' +
       '</div>' +
@@ -593,7 +601,7 @@
       content.innerHTML =
         '<div class="fb-ds-qbox fb-ds-center">' +
           '<div style="font-size:34px;margin-bottom:8px;">✨</div>' +
-          '<div style="font-size:15px;font-weight:800;margin-bottom:5px;">AI Guru ' + escapeHtml(clsLbl) + ' के नए (Non-Duplicate) प्रश्न बना रहा है...</div>' +
+          '<div style="font-size:15px;font-weight:800;margin-bottom:5px;">AI Guru ' + escapeHtml(clsLbl) + ' के नए प्रश्न बना रहा है...</div>' +
           '<div style="font-size:12px;color:#94a3b8;">कृपया कुछ सेकंड प्रतीक्षा करें</div>' +
         '</div>';
       return;
@@ -670,7 +678,7 @@
       '</div>' +
       '<div class="fb-ds-note">' +
         (isAi
-          ? "ये नए प्रैक्टिस सवाल पुराने PYQ छोड़कर AI Guru द्वारा " + escapeHtml(clsLbl) + " के लिए बनाए गए हैं।"
+          ? "ये नए प्रैक्टिस सवाल AI Guru द्वारा " + escapeHtml(clsLbl) + " के लिए बनाए गए हैं। असली बोर्ड प्रश्नों के लिए 'आज के PYQ' टैब खोलें।"
           : "यह सेट आपके असली प्रश्न बैंक से आज की तारीख (" + getDateKey() + ") के लिए अपने-आप चुना गया है। कल नए प्रश्न अपने-आप आएँगे।") +
       '</div>';
 
@@ -708,6 +716,7 @@
               fb.style.color = "#f43f5e";
               fb.textContent = "❌ गलत जवाब — Wrong Question Copy में सेव हो गया!";
             }
+            // Auto-save mistake into Wrong Question Copy (strictly same class!)
             try {
               if (window.fbWrongCopy && typeof window.fbWrongCopy.record === "function") {
                 window.fbWrongCopy.record({
@@ -764,6 +773,7 @@
   setTimeout(init, 600);
   setTimeout(init, 1600);
 
+  // Strict class isolation listener: switching 10th <-> 12th closes modal & resets immediately
   window.addEventListener("fb:classChanged", function () {
     closeModal();
     currentSubjectName = "";
