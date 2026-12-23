@@ -74,10 +74,14 @@
     var xp = 0;
     try { xp = Math.max(0, parseInt(localStorage.getItem("studentXP") || "0", 10) || 0); } catch (e) {}
 
-    var streak = 0;
+    var streak = 0, bestStreak = 0;
     try {
-      var sr = JSON.parse(localStorage.getItem(STREAK_KEY) || "null");
+      var scRawGet = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+      var scKey = String(cls || "").indexOf("10") !== -1 ? (STREAK_KEY + "__c10") : STREAK_KEY;
+      var sr = JSON.parse(scRawGet(scKey) || "null");
       if (sr && (sr.streak != null || sr.count != null)) streak = Math.max(0, parseInt(sr.streak != null ? sr.streak : sr.count, 10) || 0);
+      if (sr && sr.bestStreak != null) bestStreak = Math.max(0, parseInt(sr.bestStreak, 10) || 0);
+      if (streak > bestStreak) bestStreak = streak;
     } catch (e) {}
 
     var acc = 0, solved = 0;
@@ -132,6 +136,7 @@
       cls: cls,
       xp: xp,
       streak: streak,
+      bestStreak: bestStreak,
       acc: acc,
       solved: solved,
       fbId: fbId,
@@ -221,6 +226,7 @@
         cls: d.cls,
         xp: d.xp,
         streak: d.streak,
+        bestStreak: d.bestStreak,
         acc: d.acc,
         solved: d.solved,
         badge: cachedBadge,
@@ -1073,7 +1079,7 @@
     if (!home) return;
     var d = getStudentData();
 
-    var sig = [d.name, d.cls, d.fbId, d.xp, d.streak, d.acc, d.badge].join("|");
+    var sig = [d.name, d.cls, d.fbId, d.xp, d.streak, d.bestStreak, d.acc, d.badge].join("|");
     var wrap = document.getElementById(CARD_ID);
     if (!wrap) {
       wrap = document.createElement("div");
@@ -1122,7 +1128,7 @@
           '</div>' +
           '<div class="fb-sc-mid">' +
             '<div class="fb-sc-label">Student Name' + (d.badge ? '<span class="fb-sc-special">' + esc(d.badge) + '</span>' : '') + '</div>' +
-            '<div class="fb-sc-name">' + esc(d.name) + '</div>' +
+            '<div class="fb-sc-name" style="display:flex;align-items:center;gap:6px;">' + esc(d.name) + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(Math.max(d.streak || 0, d.bestStreak || 0), 24) : '') + '</div>' +
           '</div>' +
           '<div class="fb-sc-bot">' +
             '<div class="fb-sc-chip-row">' +
