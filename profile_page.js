@@ -230,7 +230,7 @@
       var left = Math.max(0, ms.days - progressDays);
       return (
         '<div class="fb-ms-item' + (achieved ? ' done' : '') + '">' +
-          '<div class="fb-ms-ico">' + ms.icon + '</div>' +
+          '<div class="fb-ms-ico">' + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(ms.id, 32) : ms.icon) + '</div>' +
           '<div class="fb-ms-info">' +
             '<div class="fb-ms-name-row">' +
               '<strong>' + ms.name + '</strong>' +
