@@ -1,4 +1,4 @@
-/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v5)
+/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v6)
  * Dark Pro Notebook Study Card with LIVE Subject & Chapter Picker (Class 12 & Class 10).
  * - Automatically reads ALL subjects and ALL chapters from allQuestions[subjectKey].
  * - Picking any Subject -> Chapter instantly builds a Dark Pro Topper Study Card.
@@ -346,6 +346,7 @@
   }
 
   function renderCardHtml(data) {
+    window.__fbLastStudyCardData = data;
     var stats = Array.isArray(data.stats) ? data.stats.slice(0, 3) : [];
     var points = Array.isArray(data.points) ? data.points.slice(0, 4) : [];
     var chips = Array.isArray(data.chips) ? data.chips.slice(0, 4) : [];
@@ -356,7 +357,7 @@
       '  <button type="button" class="fb-sc-brand" onclick="window.openFbStudyCardModal()"><span class="fb-sc-bdot"></span><span>← नया कार्ड</span></button>' +
       '  <div style="display:flex;gap:6px;align-items:center;">' +
       '    <button type="button" class="fb-sc-tbtn" onclick="window.print()">Print / PDF</button>' +
-      '    <button type="button" class="fb-sc-tbtn gold" onclick="window.downloadFbStudyCardSvg()">Save Diagram</button>' +
+      '    <button type="button" class="fb-sc-tbtn gold" onclick="window.downloadFbStudyCardPng()">Save PNG</button>' +
       '    <button type="button" class="fb-sc-close" onclick="window.closeFbStudyCard()" aria-label="Close">×</button>' +
       '  </div>' +
       '</div>' +
@@ -627,6 +628,385 @@
     }
   }
 
+
+  function wrapCanvasText(ctx, text, maxWidth) {
+    var words = String(text || "").split(/\s+/);
+    var lines = [];
+    var cur = "";
+    for (var i = 0; i < words.length; i++) {
+      var test = cur ? (cur + " " + words[i]) : words[i];
+      if (ctx.measureText(test).width > maxWidth && cur) {
+        lines.push(cur);
+        cur = words[i];
+      } else {
+        cur = test;
+      }
+    }
+    if (cur) lines.push(cur);
+    return lines;
+  }
+
+  function rrect(ctx, x, y, w, h, r) {
+    r = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function showToast(msg) {
+    var t = document.getElementById("fbScToast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "fbScToast";
+      t.style.cssText = "position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:100050;background:#0f172a;color:#fde68a;border:1px solid #f59e0b;padding:10px 16px;border-radius:999px;font-size:13px;font-weight:700;box-shadow:0 12px 30px rgba(0,0,0,0.55);";
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.style.display = "block";
+    clearTimeout(window.__fbScToastTimer);
+    window.__fbScToastTimer = setTimeout(function () { t.style.display = "none"; }, 2600);
+  }
+
+  function loadSvgAsImage(svgEl) {
+    return new Promise(function (resolve) {
+      if (!svgEl) return resolve(null);
+      try {
+        var xml = new XMLSerializer().serializeToString(svgEl);
+        if (!/xmlns=/.test(xml)) xml = xml.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+        var src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(xml);
+        var img = new Image();
+        img.onload = function () { resolve(img); };
+        img.onerror = function () { resolve(null); };
+        img.src = src;
+      } catch (e) { resolve(null); }
+    });
+  }
+
+  function downloadCardAsPng() {
+    var data = window.__fbLastStudyCardData;
+    if (!data) {
+      showToast("पहले कोई Study Card खोलें।");
+      return;
+    }
+    showToast("PNG तैयार हो रहा है...");
+
+    var svgEl = document.getElementById("fbScDiagramSvg");
+    loadSvgAsImage(svgEl).then(function (diagImg) {
+      var W = 1080;
+      var PAD = 44;
+      var CARD_X = PAD;
+      var CARD_W = W - PAD * 2;
+      var BODY_L = CARD_X + 76;
+      var BODY_R = CARD_X + CARD_W - 36;
+      var CONTENT_W = BODY_R - BODY_L;
+      var font = '"Noto Sans Devanagari","Kohinoor Devanagari",system-ui,sans-serif';
+
+      var stats = Array.isArray(data.stats) ? data.stats.slice(0, 3) : [];
+      var points = Array.isArray(data.points) ? data.points.slice(0, 4) : [];
+      var chips = Array.isArray(data.chips) ? data.chips.slice(0, 4) : [];
+
+      // Measure height on dummy canvas
+      var mCanvas = document.createElement("canvas");
+      var mCtx = mCanvas.getContext("2d");
+
+      var ptLayouts = points.map(function (p) {
+        mCtx.font = "500 24px " + font;
+        var full = (p.head ? p.head + " " : "") + (p.body || "");
+        var lines = wrapCanvasText(mCtx, full, CONTENT_W - 84);
+        return { head: p.head || "", body: p.body || "", lines: lines, h: Math.max(82, lines.length * 36 + 34) };
+      });
+
+      mCtx.font = "600 24px " + font;
+      var concLines = wrapCanvasText(mCtx, data.conclusion || "", CONTENT_W - 52);
+      var concH = Math.max(106, concLines.length * 36 + 74);
+
+      var diagW = CONTENT_W - 24;
+      var diagH = diagImg && diagImg.naturalWidth ? Math.round(diagW * (diagImg.naturalHeight / diagImg.naturalWidth)) : (diagImg ? Math.round(diagW * 0.52) : 0);
+
+      var chipRows = 0;
+      if (chips.length) {
+        mCtx.font = "700 21px " + font;
+        var rx = 0;
+        chipRows = 1;
+        for (var ci = 0; ci < chips.length; ci++) {
+          var cw = mCtx.measureText(chips[ci]).width + 38;
+          if (rx + cw > CONTENT_W && rx > 0) { chipRows++; rx = 0; }
+          rx += cw + 14;
+        }
+      }
+
+      var yCur = 44 + 210 + 30;
+      if (stats.length) yCur += 118 + 26;
+      yCur += 46; // section head
+      for (var pi = 0; pi < ptLayouts.length; pi++) yCur += ptLayouts[pi].h + 16;
+      if (diagH) yCur += diagH + 46;
+      yCur += concH + 26;
+      if (chipRows) yCur += chipRows * 52 + 12;
+      yCur += 82 + 44; // footer + bottom pad
+
+      var H = yCur;
+      var canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = H;
+      var ctx = canvas.getContext("2d");
+
+      // Outer dark gradient background
+      var bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, "#1e293b");
+      bg.addColorStop(0.55, "#0b1120");
+      bg.addColorStop(1, "#050814");
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Card container
+      var cardY = 44;
+      var cardH = H - 88;
+      ctx.save();
+      rrect(ctx, CARD_X, cardY, CARD_W, cardH, 32);
+      ctx.fillStyle = "#17181c";
+      ctx.fill();
+      ctx.clip();
+
+      // Subtle ruled lines + left margin line
+      ctx.strokeStyle = "rgba(148,163,184,0.06)";
+      ctx.lineWidth = 2;
+      for (var ly = cardY + 210; ly < cardY + cardH; ly += 52) {
+        ctx.beginPath(); ctx.moveTo(CARD_X, ly); ctx.lineTo(CARD_X + CARD_W, ly); ctx.stroke();
+      }
+      ctx.strokeStyle = "rgba(244,63,94,0.22)";
+      ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(CARD_X + 58, cardY + 210); ctx.lineTo(CARD_X + 58, cardY + cardH); ctx.stroke();
+
+      // Hero banner
+      var heroH = 210;
+      var hGrad = ctx.createLinearGradient(CARD_X, cardY, CARD_X + CARD_W, cardY + heroH);
+      hGrad.addColorStop(0, "#1e1b4b");
+      hGrad.addColorStop(0.55, "#312e81");
+      hGrad.addColorStop(1, "#0f172a");
+      ctx.fillStyle = hGrad;
+      ctx.fillRect(CARD_X, cardY, CARD_W, heroH);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(CARD_X, cardY + heroH - 6, CARD_W, 6);
+
+      // Spiral dots
+      for (var sd = 0; sd < 3; sd++) {
+        ctx.beginPath();
+        ctx.arc(CARD_X + 29, cardY + 48 + sd * 56, 10, 0, Math.PI * 2);
+        ctx.fillStyle = "#0b1120";
+        ctx.fill();
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = "#94a3b8";
+        ctx.stroke();
+      }
+
+      // Gold badge
+      var badgeTxt = "★ " + (data.badge || "TOPPER SHORT NOTES").toUpperCase();
+      ctx.font = "800 19px " + font;
+      var bw = ctx.measureText(badgeTxt).width + 36;
+      rrect(ctx, BODY_L, cardY + 26, bw, 36, 18);
+      ctx.fillStyle = "#f59e0b";
+      ctx.fill();
+      ctx.fillStyle = "#1e1b4b";
+      ctx.textBaseline = "middle";
+      ctx.fillText(badgeTxt, BODY_L + 18, cardY + 45);
+
+      // PYQ pill
+      var pyqTxt = data.pyq || "VVI • 2027";
+      ctx.font = "700 19px " + font;
+      var pw = ctx.measureText(pyqTxt).width + 32;
+      rrect(ctx, BODY_L, cardY + 72, pw, 32, 16);
+      ctx.fillStyle = "rgba(168,85,247,0.28)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(216,180,254,0.55)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#f3e8ff";
+      ctx.fillText(pyqTxt, BODY_L + 16, cardY + 89);
+
+      // Title & subtitle
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 42px " + font;
+      ctx.fillText(String(data.title || "").slice(0, 32), BODY_L, cardY + 138);
+      ctx.fillStyle = "#c7d2fe";
+      ctx.font = "500 22px " + font;
+      ctx.fillText(String(data.subtitle || (getActiveClassLabel() + " • Bihar Board")).slice(0, 56), BODY_L, cardY + 178);
+
+      var y = cardY + heroH + 30;
+
+      // Stats grid
+      if (stats.length) {
+        var gap = 16;
+        var sw = (CONTENT_W - gap * (stats.length - 1)) / stats.length;
+        var topCols = ["#6366f1", "#f59e0b", "#10b981"];
+        for (var si = 0; si < stats.length; si++) {
+          var sx = BODY_L + si * (sw + gap);
+          rrect(ctx, sx, y, sw, 112, 18);
+          ctx.fillStyle = "#12151c";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(148,163,184,0.24)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = topCols[si % 3];
+          ctx.fillRect(sx + 2, y, sw - 4, 6);
+          ctx.textAlign = "center";
+          ctx.fillStyle = "#94a3b8";
+          ctx.font = "700 18px " + font;
+          ctx.fillText(String(stats[si].label || "").slice(0, 18), sx + sw / 2, y + 36);
+          ctx.fillStyle = "#f8fafc";
+          ctx.font = "800 22px " + font;
+          ctx.fillText(String(stats[si].val || "").slice(0, 22), sx + sw / 2, y + 76);
+        }
+        ctx.textAlign = "left";
+        y += 118 + 26;
+      }
+
+      // Section heading
+      ctx.fillStyle = "#6366f1";
+      rrect(ctx, BODY_L, y, 8, 28, 4);
+      ctx.fill();
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "800 24px " + font;
+      ctx.fillText("मुख्य परीक्षा बिंदु (एक नज़र में)", BODY_L + 20, y + 15);
+      y += 46;
+
+      // Numbered points
+      var badgeBgs = ["rgba(99,102,241,0.24)", "rgba(245,158,11,0.22)", "rgba(16,185,129,0.22)", "rgba(244,63,94,0.22)"];
+      var badgeFgs = ["#a5b4fc", "#fcd34d", "#6ee7b7", "#fda4af"];
+      for (var k = 0; k < ptLayouts.length; k++) {
+        var pl = ptLayouts[k];
+        rrect(ctx, BODY_L, y, CONTENT_W, pl.h, 20);
+        ctx.fillStyle = "#1f2128";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(148,163,184,0.2)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        rrect(ctx, BODY_L + 18, y + 18, 44, 44, 12);
+        ctx.fillStyle = badgeBgs[k % 4];
+        ctx.fill();
+        ctx.fillStyle = badgeFgs[k % 4];
+        ctx.font = "800 21px " + font;
+        ctx.textAlign = "center";
+        ctx.fillText("0" + (k + 1), BODY_L + 40, y + 41);
+        ctx.textAlign = "left";
+
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "500 24px " + font;
+        for (var li = 0; li < pl.lines.length; li++) {
+          ctx.fillText(pl.lines[li], BODY_L + 78, y + 36 + li * 36);
+        }
+        y += pl.h + 16;
+      }
+
+      // Diagram
+      if (diagImg && diagH) {
+        rrect(ctx, BODY_L, y, CONTENT_W, diagH + 22, 22);
+        ctx.fillStyle = "#121722";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(148,163,184,0.28)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.drawImage(diagImg, BODY_L + 12, y + 11, diagW, diagH);
+        y += diagH + 46;
+      }
+
+      // Conclusion callout
+      rrect(ctx, BODY_L, y, CONTENT_W, concH, 20);
+      ctx.fillStyle = "rgba(120,53,15,0.42)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(251,191,36,0.38)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.fillStyle = "#f59e0b";
+      ctx.fillRect(BODY_L, y + 4, 8, concH - 8);
+      ctx.fillStyle = "#fcd34d";
+      ctx.font = "800 22px " + font;
+      ctx.fillText("💡 निष्कर्ष (परीक्षा में लिखने लायक सार)", BODY_L + 26, y + 32);
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "600 24px " + font;
+      for (var cli = 0; cli < concLines.length; cli++) {
+        ctx.fillText(concLines[cli], BODY_L + 26, y + 72 + cli * 36);
+      }
+      y += concH + 26;
+
+      // Revision chips
+      if (chips.length) {
+        ctx.font = "700 21px " + font;
+        var cx = BODY_L;
+        for (var ch = 0; ch < chips.length; ch++) {
+          var ctxt = chips[ch];
+          var cww = ctx.measureText(ctxt).width + 38;
+          if (cx + cww > BODY_L + CONTENT_W && cx > BODY_L) {
+            cx = BODY_L;
+            y += 52;
+          }
+          rrect(ctx, cx, y, cww, 40, 20);
+          ctx.fillStyle = "#1e293b";
+          ctx.fill();
+          ctx.strokeStyle = "rgba(148,163,184,0.32)";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = "#e2e8f0";
+          ctx.fillText(ctxt, cx + 19, y + 21);
+          cx += cww + 14;
+        }
+        y += 52 + 12;
+      }
+
+      // Footer
+      ctx.strokeStyle = "rgba(148,163,184,0.28)";
+      ctx.setLineDash([8, 6]);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(BODY_L, y + 8); ctx.lineTo(BODY_R, y + 8); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "#a5b4fc";
+      ctx.font = "700 20px " + font;
+      ctx.fillText("★ Focus Board • AI Guru", BODY_L, y + 40);
+      ctx.fillStyle = "#94a3b8";
+      ctx.textAlign = "right";
+      ctx.fillText("Page 01 / " + getActiveClassLabel(), BODY_R, y + 40);
+      ctx.textAlign = "left";
+
+      ctx.restore();
+
+      // Card outer border
+      rrect(ctx, CARD_X, cardY, CARD_W, cardH, 32);
+      ctx.strokeStyle = "rgba(148,163,184,0.24)";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+
+      var safeName = String(data.title || "study-card").replace(/[^\w\u0900-\u097F]+/g, "-").slice(0, 40);
+      var fname = "focus-board-" + (safeName || "card") + ".png";
+
+      if (canvas.toBlob) {
+        canvas.toBlob(function (blob) {
+          if (!blob) { showToast("PNG सेव नहीं हो सका।"); return; }
+          var url = URL.createObjectURL(blob);
+          var a = document.createElement("a");
+          a.href = url;
+          a.download = fname;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+          showToast("✅ PNG फ़ोन में सेव हो गया!");
+        }, "image/png");
+      } else {
+        var a2 = document.createElement("a");
+        a2.href = canvas.toDataURL("image/png");
+        a2.download = fname;
+        document.body.appendChild(a2);
+        a2.click();
+        document.body.removeChild(a2);
+        showToast("✅ PNG फ़ोन में सेव हो गया!");
+      }
+    });
+  }
+
   function downloadSvg() {
     var svg = document.getElementById("fbScDiagramSvg");
     if (!svg) return;
@@ -664,6 +1044,7 @@
   window.closeFbStudyCard = closeStudyCard;
   window.generateFbStudyCard = generateStudyCard;
   window.downloadFbStudyCardSvg = downloadSvg;
+  window.downloadFbStudyCardPng = downloadCardAsPng;
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", attachComposerButton);
