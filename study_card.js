@@ -1,9 +1,10 @@
-/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v4)
- * Dark Pro Notebook Study Card matching the approved Topper Card design.
- * - Built-in rich illustrated Pro Study Cards for Harappa (Ch 1) & Raja, Kisan aur Nagar (Ch 2).
- * - 2-part parallel short-prompt AI engine for ALL other Class 10 & Class 12 chapters
- *   so the Cloudflare Worker never truncates mid-sentence in Hindi.
- * - Strict anti-leak parser: NEVER shows raw JSON, backticks, or field labels (TITLE:/SUB:/STAT1:).
+/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v5)
+ * Dark Pro Notebook Study Card with LIVE Subject & Chapter Picker (Class 12 & Class 10).
+ * - Automatically reads ALL subjects and ALL chapters from allQuestions[subjectKey].
+ * - Picking any Subject -> Chapter instantly builds a Dark Pro Topper Study Card.
+ * - Built-in rich illustrated SVG Pro Study Cards for Harappa (Ch 1) & Raja, Kisan aur Nagar (Ch 2).
+ * - 2-part parallel short-prompt AI engine for ALL other chapters so Cloudflare Worker never truncates.
+ * - Strict anti-leak parser: NEVER shows raw JSON, backticks, or field labels.
  * - Zero modifications required to ai_bubble.js, script.js, or result.js.
  */
 (function () {
@@ -11,10 +12,28 @@
   if (window.__fbStudyCardLoaded) return;
   window.__fbStudyCardLoaded = true;
 
-  var WORKER_URL = "[https://focus-board-ai.bawanroy855102.workers.dev](https://focus-board-ai.bawanroy855102.workers.dev)";
+  var WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
+
+  var SUBJECTS_12 = [
+    { key: "History", label: "🏛️ History (इतिहास)" },
+    { key: "Geography", label: "🌍 Geography (भूगोल)" },
+    { key: "Political Science", label: "⚖️ Political Science (राजनीति विज्ञान)" },
+    { key: "Hindi", label: "📖 Hindi (हिंदी)" },
+    { key: "English", label: "📝 English (अंग्रेज़ी)" },
+    { key: "Home Science", label: "🏠 Home Science (गृह विज्ञान)" }
+  ];
+
+  var SUBJECTS_10 = [
+    { key: "10_Science", label: "🔬 Science (विज्ञान)" },
+    { key: "10_SocialScience", label: "🌏 Social Science (सामाजिक विज्ञान)" },
+    { key: "10_Maths", label: "➗ Maths (गणित)" },
+    { key: "10_Hindi", label: "📖 Hindi (हिंदी)" },
+    { key: "10_English", label: "📝 English (अंग्रेज़ी)" },
+    { key: "10_Sanskrit", label: "🕉️ Sanskrit (संस्कृत)" }
+  ];
 
   var HARAPPA_SVG =
-    '<svg id="fbScDiagramSvg" viewBox="0 0 480 252" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" role="img" aria-label="हड़प्पा सभ्यता नगर नियोजन और व्यापार आरेख">' +
+    '<svg id="fbScDiagramSvg" viewBox="0 0 480 252" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="हड़प्पा सभ्यता नगर नियोजन और व्यापार आरेख">' +
     '<defs>' +
     '<linearGradient id="fbScSky" x1="0%" y1="0%" x2="0%" y2="100%"><stop offset="0%" stop-color="#e0f2fe"/><stop offset="100%" stop-color="#fefce8"/></linearGradient>' +
     '<linearGradient id="fbScRiver" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#0284c7"/><stop offset="50%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#0369a1"/></linearGradient>' +
@@ -67,7 +86,7 @@
     '</svg>';
 
   var RAJA_KISAN_SVG =
-    '<svg id="fbScDiagramSvg" viewBox="0 0 480 240" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)" role="img" aria-label="मौर्य साम्राज्य और महाजनपद व्यवस्था आरेख">' +
+    '<svg id="fbScDiagramSvg" viewBox="0 0 480 240" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="मौर्य साम्राज्य और महाजनपद व्यवस्था आरेख">' +
     '<defs>' +
     '<linearGradient id="rkBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient>' +
     '<linearGradient id="rkGold" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient>' +
@@ -177,6 +196,32 @@
     return getCurrentClassKey() === "10" ? "Class 10 (Matric)" : "Class 12 Arts";
   }
 
+  function getAllQuestionsObj() {
+    try {
+      if (typeof allQuestions !== "undefined" && allQuestions) return allQuestions;
+    } catch (e) {}
+    return window.allQuestions || {};
+  }
+
+  function getSubjectsForCurrentClass() {
+    return getCurrentClassKey() === "10" ? SUBJECTS_10 : SUBJECTS_12;
+  }
+
+  function getChaptersForSubject(subjectKey) {
+    var aq = getAllQuestionsObj();
+    var map = aq && aq[subjectKey];
+    if (!map || typeof map !== "object") return [];
+    return Object.keys(map);
+  }
+
+  function getSubjectDisplayName(subjectKey) {
+    var list = SUBJECTS_12.concat(SUBJECTS_10);
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].key === subjectKey) return list[i].label.replace(/^[^\s]+\s+/, "");
+    }
+    return subjectKey || "";
+  }
+
   function esc(s) {
     return String(s || "").replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -194,7 +239,7 @@
     while (labels.length < 4) labels.push("बिंदु " + (labels.length + 1));
 
     return (
-      '<svg id="fbScDiagramSvg" viewBox="0 0 480 185" xmlns="[http://www.w3.org/2000/svg](http://www.w3.org/2000/svg)">' +
+      '<svg id="fbScDiagramSvg" viewBox="0 0 480 185" xmlns="http://www.w3.org/2000/svg">' +
       '<defs><linearGradient id="fbDarkFlowBg" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1e1b4b"/></linearGradient></defs>' +
       '<rect width="480" height="185" rx="10" fill="url(#fbDarkFlowBg)"/>' +
       '<rect x="118" y="16" width="244" height="34" rx="17" fill="#f59e0b"/>' +
@@ -224,15 +269,16 @@
       '#fbStudyCardOverlay{position:fixed;inset:0;z-index:100020;background:radial-gradient(circle at top center,#1e293b 0%,#0b1120 65%,#050814 100%);display:none;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px 10px 36px;overflow-y:auto;-webkit-overflow-scrolling:touch;font-family:"Noto Sans Devanagari","Kohinoor Devanagari",system-ui,sans-serif;}' +
       '#fbStudyCardOverlay.open{display:flex;}' +
       '#fbStudyCardOverlay *{box-sizing:border-box;}' +
-      '#fbStudyCardOverlay .fb-sc-prompt-box{width:100%;max-width:440px;margin-top:12vh;background:#0f172a;border:1px solid rgba(148,163,184,0.26);border-radius:18px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.65);}' +
-      '#fbStudyCardOverlay .fb-sc-prompt-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}' +
+      '#fbStudyCardOverlay .fb-sc-prompt-box{width:100%;max-width:440px;margin-top:9vh;background:#0f172a;border:1px solid rgba(148,163,184,0.26);border-radius:18px;padding:18px;color:#f8fafc;box-shadow:0 24px 60px rgba(0,0,0,0.65);}' +
+      '#fbStudyCardOverlay .fb-sc-prompt-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}' +
       '#fbStudyCardOverlay .fb-sc-prompt-title{font-size:16px;font-weight:800;color:#fbbf24;}' +
       '#fbStudyCardOverlay .fb-sc-close{background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);color:#f8fafc;width:30px;height:30px;border-radius:50%;font-size:18px;cursor:pointer;line-height:1;display:inline-flex;align-items:center;justify-content:center;padding:0;}' +
-      '#fbStudyCardOverlay .fb-sc-input{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid #475569;background:#1e293b;color:#f8fafc;font-size:14px;outline:none;margin-bottom:10px;}' +
-      '#fbStudyCardOverlay .fb-sc-input:focus{border-color:#f59e0b;}' +
-      '#fbStudyCardOverlay .fb-sc-quick-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}' +
-      '#fbStudyCardOverlay .fb-sc-qchip{background:rgba(99,102,241,0.2)!important;background-image:none!important;border:1px solid rgba(129,140,248,0.45)!important;color:#c7d2fe!important;border-radius:999px!important;padding:5px 11px!important;font-size:11.5px!important;font-weight:700!important;cursor:pointer;width:auto!important;height:auto!important;box-shadow:none!important;}' +
-      '#fbStudyCardOverlay .fb-sc-gen-btn{width:100%;border:none;border-radius:12px;padding:11px;font-size:14px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f59e0b,#ea580c);cursor:pointer;box-shadow:0 8px 20px rgba(245,158,11,0.35);}' +
+      '#fbStudyCardOverlay .fb-sc-label{display:block;font-size:11.5px;font-weight:700;color:#cbd5e1;margin:8px 0 5px;}' +
+      '#fbStudyCardOverlay .fb-sc-select,#fbStudyCardOverlay .fb-sc-input{width:100%;padding:11px 12px;border-radius:12px;border:1.5px solid #475569;background:#1e293b;color:#f8fafc;font-size:13.5px;font-weight:600;outline:none;margin-bottom:6px;appearance:auto;}' +
+      '#fbStudyCardOverlay .fb-sc-select:focus,#fbStudyCardOverlay .fb-sc-input:focus{border-color:#f59e0b;}' +
+      '#fbStudyCardOverlay .fb-sc-divider{display:flex;align-items:center;gap:8px;margin:10px 0 8px;color:#64748b;font-size:11px;font-weight:700;}' +
+      '#fbStudyCardOverlay .fb-sc-divider::before,#fbStudyCardOverlay .fb-sc-divider::after{content:"";flex:1;height:1px;background:rgba(148,163,184,0.2);}' +
+      '#fbStudyCardOverlay .fb-sc-gen-btn{width:100%;border:none;border-radius:12px;padding:12px;font-size:14px;font-weight:800;color:#fff;background:linear-gradient(135deg,#f59e0b,#ea580c);cursor:pointer;box-shadow:0 8px 20px rgba(245,158,11,0.35);margin-top:8px;}' +
       '#fbStudyCardOverlay .fb-sc-toolbar{width:100%;max-width:540px;display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;flex-wrap:wrap;}' +
       '#fbStudyCardOverlay .fb-sc-brand{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.14);padding:5px 11px;border-radius:999px;color:#f8fafc;font-size:11.5px;font-weight:700;cursor:pointer;}' +
       '#fbStudyCardOverlay .fb-sc-bdot{width:7px;height:7px;border-radius:50%;background:#f59e0b;box-shadow:0 0 8px #f59e0b;}' +
@@ -431,7 +477,7 @@
     }).then(function (r) { return r.json(); }).then(extractWorkerText);
   }
 
-  function generateStudyCard(topic) {
+  function generateStudyCard(topic, subjectName) {
     var clean = String(topic || "").trim();
     if (!clean) return;
     injectStyles();
@@ -447,19 +493,22 @@
       }
     }
 
+    var cls = getActiveClassLabel();
+    var subText = subjectName ? (subjectName + " • " + cls + " • Bihar Board") : (cls + " • Bihar Board");
+
     ov.innerHTML =
       '<div class="fb-sc-prompt-box">' +
-      '  <div class="fb-sc-load">★ “' + esc(clean) + '” का Pro Study Card तैयार हो रहा है...</div>' +
+      '  <div class="fb-sc-load">★ “' + esc(clean) + '” का Dark Pro Study Card तैयार हो रहा है...</div>' +
       '</div>';
 
-    var cls = getActiveClassLabel();
+    var ctx = subjectName ? (subjectName + " विषय के ") : "";
     var pPoints =
-      "Bihar Board (" + cls + ") के '" + clean + "' अध्याय के केवल 4 सबसे महत्वपूर्ण परीक्षा बिंदु हिंदी में लिखो। " +
+      "Bihar Board (" + cls + ") के " + ctx + "'" + clean + "' अध्याय के केवल 4 सबसे महत्वपूर्ण परीक्षा बिंदु हिंदी में लिखो। " +
       "कोई भूमिका, JSON या कोड मत लिखो। हर लाइन ठीक इस तरह हो:\nशीर्षक: एक छोटा सटीक तथ्य वाक्य";
 
     var pMeta =
-      "Bihar Board (" + cls + ") के '" + clean + "' अध्याय के लिए ठीक 3 छोटी लाइनें हिंदी में लिखो (कोई लेबल या JSON मत लिखना):\n" +
-      "लाइन 1: तीन छोटे तथ्य इस फॉर्मेट में -> काल|मान ; प्रमुख|मान ; महत्व|मान\n" +
+      "Bihar Board (" + cls + ") के " + ctx + "'" + clean + "' अध्याय के लिए ठीक 3 छोटी लाइनें हिंदी में लिखो (कोई लेबल या JSON मत लिखना):\n" +
+      "लाइन 1: तीन छोटे तथ्य इस फॉर्मेट में -> विषय/काल|मान ; मुख्य|मान ; महत्व|मान\n" +
       "लाइन 2: 1 वाक्य में परीक्षा उपयोगी निष्कर्ष\n" +
       "लाइन 3: तीन छोटे कीवर्ड इस फॉर्मेट में -> शब्द1 | शब्द2 | शब्द3";
 
@@ -471,7 +520,7 @@
             '<div class="fb-sc-prompt-box">' +
             '  <div class="fb-sc-prompt-head"><span class="fb-sc-prompt-title">दोबारा प्रयास करें</span><button type="button" class="fb-sc-close" onclick="window.closeFbStudyCard()">×</button></div>' +
             '  <p style="font-size:13px;color:#cbd5e1;margin-bottom:12px;">“' + esc(clean) + '” का कार्ड अभी पूरा प्राप्त नहीं हुआ। कृपया दोबारा बटन दबाएं।</p>' +
-            '  <button type="button" class="fb-sc-gen-btn" onclick="window.generateFbStudyCard(' + JSON.stringify(clean).replace(/"/g, "&quot;") + ')">↻ दोबारा बनाएं</button>' +
+            '  <button type="button" class="fb-sc-gen-btn" onclick="window.generateFbStudyCard(' + JSON.stringify(clean).replace(/"/g, "&quot;") + ',' + JSON.stringify(subjectName || "").replace(/"/g, "&quot;") + ')">↻ दोबारा बनाएं</button>' +
             '</div>';
           return;
         }
@@ -480,7 +529,7 @@
           badge: "Topper Short Notes",
           pyq: "VVI • 2027",
           title: clean,
-          subtitle: cls + " • Bihar Board",
+          subtitle: subText,
           stats: meta.stats,
           points: points,
           conclusion: meta.conclusion,
@@ -497,42 +546,85 @@
       });
   }
 
+  function populateChapterDropdown(subjectKey) {
+    var chSel = document.getElementById("fbScChapterSelect");
+    if (!chSel) return;
+    var chapters = getChaptersForSubject(subjectKey);
+    if (!chapters.length) {
+      chSel.innerHTML = '<option value="">— इस विषय में अभी कोई चैप्टर लोड नहीं है —</option>';
+      return;
+    }
+    var opts = ['<option value="">— चैप्टर चुनें (चुनते ही कार्ड बनेगा) —</option>'];
+    for (var i = 0; i < chapters.length; i++) {
+      opts.push('<option value="' + esc(chapters[i]) + '">' + (i + 1) + ". " + esc(chapters[i]) + "</option>");
+    }
+    chSel.innerHTML = opts.join("");
+  }
+
   function openStudyCardModal() {
     injectStyles();
     var is10 = getCurrentClassKey() === "10";
+    var subjects = getSubjectsForCurrentClass();
     var ov = ensureOverlay();
     ov.classList.add("open");
+
+    var subOpts = subjects.map(function (s) {
+      return '<option value="' + esc(s.key) + '">' + esc(s.label) + '</option>';
+    }).join("");
+
     ov.innerHTML =
       '<div class="fb-sc-prompt-box">' +
       '  <div class="fb-sc-prompt-head">' +
       '    <span class="fb-sc-prompt-title">📒 Pro Study Card (' + (is10 ? "Class 10" : "Class 12") + ')</span>' +
       '    <button type="button" class="fb-sc-close" onclick="window.closeFbStudyCard()" aria-label="Close">×</button>' +
       '  </div>' +
-      '  <p style="font-size:12.5px;color:#94a3b8;margin-bottom:10px;">किसी भी चैप्टर या टॉपिक का नाम लिखें — AI Guru उसे Dark Pro Topper Card में बदल देगा।</p>' +
-      '  <input type="text" id="fbScTopicInput" class="fb-sc-input" placeholder="' + (is10 ? 'जैसे: यूरोप में राष्ट्रवाद, प्रकाश का परावर्तन, त्रिकोणमिति...' : 'जैसे: हड़प्पा सभ्यता, राजा किसान और नगर, 1857 की क्रांति...') + '" />' +
-      '  <div class="fb-sc-quick-row">' +
-      (is10
-        ? '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'यूरोप में राष्ट्रवाद\')">यूरोप में राष्ट्रवाद</button>' +
-          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'प्रकाश का परावर्तन\')">प्रकाश का परावर्तन</button>' +
-          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'रासायनिक अभिक्रियाएँ\')">रासायनिक अभिक्रियाएँ</button>' +
-          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'त्रिकोणमिति\')">त्रिकोणमिति</button>'
-        : '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'हड़प्पा सभ्यता\')">हड़प्पा सभ्यता</button>' +
-          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'राजा, किसान और नगर\')">राजा, किसान और नगर</button>' +
-          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'1857 की क्रांति\')">1857 की क्रांति</button>' +
-          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'मानव भूगोल\')">मानव भूगोल</button>') +
-      '  </div>' +
-      '  <button type="button" class="fb-sc-gen-btn" onclick="window.generateFbStudyCard(document.getElementById(\'fbScTopicInput\').value)">★ Pro Study Card बनाएं</button>' +
+      '  <p style="font-size:12px;color:#94a3b8;margin-bottom:8px;">विषय और चैप्टर चुनें — चुनते ही उसका <strong>Dark Pro Topper Card</strong> तैयार हो जाएगा।</p>' +
+      '  <label class="fb-sc-label" for="fbScSubjectSelect">1. विषय (Subject) चुनें</label>' +
+      '  <select id="fbScSubjectSelect" class="fb-sc-select">' + subOpts + '</select>' +
+      '  <label class="fb-sc-label" for="fbScChapterSelect">2. अध्याय (Chapter) चुनें</label>' +
+      '  <select id="fbScChapterSelect" class="fb-sc-select"></select>' +
+      '  <div class="fb-sc-divider">या खुद टॉपिक लिखें</div>' +
+      '  <input type="text" id="fbScTopicInput" class="fb-sc-input" placeholder="' + (is10 ? 'जैसे: प्रकाश का परावर्तन, त्रिकोणमिति...' : 'जैसे: मौर्य साम्राज्य, 1857 की क्रांति...') + '" />' +
+      '  <button type="button" id="fbScBuildBtn" class="fb-sc-gen-btn">★ Dark Pro Card बनाएं</button>' +
       '</div>';
 
-    setTimeout(function () {
-      var inp = document.getElementById("fbScTopicInput");
-      if (inp) {
-        inp.focus();
-        inp.addEventListener("keydown", function (e) {
-          if (e.key === "Enter") generateStudyCard(inp.value);
-        });
-      }
-    }, 50);
+    var subSel = document.getElementById("fbScSubjectSelect");
+    var chSel = document.getElementById("fbScChapterSelect");
+    var inp = document.getElementById("fbScTopicInput");
+    var buildBtn = document.getElementById("fbScBuildBtn");
+
+    if (subSel) {
+      populateChapterDropdown(subSel.value);
+      subSel.addEventListener("change", function () {
+        populateChapterDropdown(subSel.value);
+      });
+    }
+
+    if (chSel) {
+      chSel.addEventListener("change", function () {
+        if (chSel.value) {
+          generateStudyCard(chSel.value, getSubjectDisplayName(subSel ? subSel.value : ""));
+        }
+      });
+    }
+
+    if (buildBtn) {
+      buildBtn.addEventListener("click", function () {
+        var typed = inp ? inp.value.trim() : "";
+        var picked = chSel ? chSel.value.trim() : "";
+        var subName = getSubjectDisplayName(subSel ? subSel.value : "");
+        if (typed) generateStudyCard(typed, subName);
+        else if (picked) generateStudyCard(picked, subName);
+      });
+    }
+
+    if (inp) {
+      inp.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" && inp.value.trim()) {
+          generateStudyCard(inp.value.trim(), getSubjectDisplayName(subSel ? subSel.value : ""));
+        }
+      });
+    }
   }
 
   function downloadSvg() {
