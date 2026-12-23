@@ -883,7 +883,9 @@
     document.getElementById("fbPermDenyBtn").onclick = closeIt;
     document.getElementById("fbPermAllowBtn").onclick = function () {
       closeIt();
-      if (typeof window.fbOpenStudentIdModal === "function") {
+      if (typeof window.fbOpenLiveQrScanner === "function") {
+        window.fbOpenLiveQrScanner();
+      } else if (typeof window.fbOpenStudentIdModal === "function") {
         window.fbOpenStudentIdModal("verify");
       } else {
         alert("QR Scanner लोड हो रहा है — कृपया थोड़ी देर बाद फिर टैप करें।");
@@ -1025,6 +1027,10 @@
       '<div class="fb-prof-bot-zone">' +
         goalCardHtml +
         streakMsCardHtml +
+        '<button type="button" id="fbOpenScanHistBtn" style="width:100%;margin:0 0 12px;padding:12px 14px;border-radius:15px;border:1px solid rgba(56,189,248,0.35);background:rgba(15,23,42,0.92);color:#e2e8f0;font-size:13.5px;font-weight:800;display:flex;align-items:center;justify-content:space-between;cursor:pointer;">' +
+          '<span>🕒 Scan History &amp; Privacy</span>' +
+          '<span style="font-size:12px;color:#38bdf8;">देखें →</span>' +
+        '</button>' +
         '<div class="fb-prof-card" id="fbProfCard">' +
           '<div class="fb-prof-card-head">' +
             '<h3>Personal Details</h3>' +
@@ -1039,6 +1045,8 @@
     if (editGoalBtn) editGoalBtn.onclick = function () { openEditGoalPrompt(stats); };
     var viewMsBtn = document.getElementById("fbMotViewMsBtn");
     if (viewMsBtn) viewMsBtn.onclick = function () { openMilestonesModal(stats.streak, stats.bestStreak); };
+    var scanHistBtn = document.getElementById("fbOpenScanHistBtn");
+    if (scanHistBtn) scanHistBtn.onclick = function () { if (typeof window.fbOpenScanHistoryModal === "function") window.fbOpenScanHistoryModal(); };
 
     document.getElementById("fbProfEditToggle").onclick = function () {
       editMode = !editMode;
