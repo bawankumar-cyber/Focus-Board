@@ -1,4 +1,4 @@
-/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v16)
+/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v17)
  * - Places a circular Profile Avatar button on the right corner of Row 1 (opposite Focus Board logo/name)
  * - Removes/hides the old "Edit Profile" card inside the 3-line side menu
  * - Tapping the avatar/camera badge opens Boys & Girls illustrated SVG character picker (NO gallery upload)
@@ -910,6 +910,66 @@
     };
   }
 
+
+  var _fbStatsRecoverTried = false;
+  function tryRecoverStatsFromFirebase(prof, onRecovered) {
+    if (_fbStatsRecoverTried) return;
+    _fbStatsRecoverTried = true;
+    var DB = "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
+    var clsKey = getActiveClassKey();
+    var uKey = "";
+    try {
+      uKey = (localStorage.getItem("focusBoardUserKey") || localStorage.getItem("focusBoardStudentId") || "").trim();
+    } catch (e) {}
+
+    function applyRestoredObj(obj) {
+      if (!obj || typeof obj !== "object") return false;
+      var c = Math.max(0, Number(obj.correct) || 0);
+      var w = Math.max(0, Number(obj.wrong) || 0);
+      var sk = Math.max(0, Number(obj.skipped) || 0);
+      if (c + w <= 0) return false;
+      var clean = { correct: c, wrong: w, skipped: sk };
+      try {
+        var rawSet = window.__fbOrigLsSet ? window.__fbOrigLsSet.bind(localStorage) : localStorage.setItem.bind(localStorage);
+        localStorage.setItem("studentStats", JSON.stringify(clean));
+        rawSet(clsKey === "10" ? "fb_student_stats_v1__c10" : "fb_student_stats_v1", JSON.stringify(clean));
+        if (typeof window.saveStats === "function") window.saveStats(clean);
+      } catch (e) {}
+      if (typeof onRecovered === "function") onRecovered();
+      return true;
+    }
+
+    function tryStudentIdFallback() {
+      var fbId = getPublicStudentId(prof && prof.cls ? prof.cls : "12th Arts");
+      if (!fbId) return;
+      fetch(DB + "/student_ids/" + encodeURIComponent(fbId) + ".json")
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (d) {
+          if (!d) return;
+          var sv = Math.max(0, parseInt(d.solved || 0, 10) || 0);
+          var ac = Math.max(0, Math.min(100, parseInt(String(d.acc || 0).replace(/[^\d]/g, ""), 10) || 0));
+          if (sv > 0) {
+            var estCorrect = Math.round((sv * ac) / 100);
+            var estWrong = Math.max(0, sv - estCorrect);
+            applyRestoredObj({ correct: estCorrect, wrong: estWrong, skipped: 0 });
+          }
+        })
+        .catch(function () {});
+    }
+
+    if (uKey) {
+      fetch(DB + "/users/" + encodeURIComponent(uKey) + ".json")
+        .then(function (r) { return r && r.ok ? r.json() : null; })
+        .then(function (u) {
+          if (u && u.stats && applyRestoredObj(u.stats)) return;
+          tryStudentIdFallback();
+        })
+        .catch(function () { tryStudentIdFallback(); });
+    } else {
+      tryStudentIdFallback();
+    }
+  }
+
   function renderProfileBody() {
     var body = document.getElementById("fbProfBody");
     if (!body) return;
@@ -1062,6 +1122,11 @@
     if (editGoalBtn) editGoalBtn.onclick = function () { openEditGoalPrompt(stats); };
     var viewMsBtn = document.getElementById("fbMotViewMsBtn");
     if (viewMsBtn) viewMsBtn.onclick = function () { openMilestonesModal(stats.streak, stats.bestStreak); };
+    if (!stats.solved) {
+      tryRecoverStatsFromFirebase(prof, function () {
+        renderProfileBody();
+      });
+    }
     var scanHistBtn = document.getElementById("fbOpenScanHistBtn");
     if (scanHistBtn) scanHistBtn.onclick = function () { if (typeof window.fbOpenScanHistoryModal === "function") window.fbOpenScanHistoryModal(); };
 
