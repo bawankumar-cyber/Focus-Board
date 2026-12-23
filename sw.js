@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v183";
+const CACHE_NAME = "focus-board-v185";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -10,7 +10,8 @@ const APP_SHELL = [
   "./class_isolation.js?v=2",
   "./script.js?v=9",
   "./result.js?v=15",
-  "./nav_ai.js?v=23",
+  "./streak_badges.js?v=1",
+  "./nav_ai.js?v=25",
   "./offline_dl.js?v=6",
   "./ai_bubble.js?v=31",
   "./admin_manage.js?v=2",
@@ -94,10 +95,10 @@ const APP_SHELL = [
   "./logo_anim.js?v=5",
   "./streak.js?v=6",
   "./header_fix.js?v=4",
-  "./profile_page.js?v=7",
+  "./profile_page.js?v=8",
   "./back_resume.js?v=13",
   "./battle_1v1.js?v=3",
-  "./student_card.js?v=11",
+  "./student_card.js?v=13",
   "./refer_coins.js?v=5",
   "./power_hub.js?v=9",
   "./reels_quiz.js?v=3",
@@ -203,6 +204,7 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) {
+          // Silently keep cache fresh in background
           fetch(req)
             .then((res) => {
               if (res && res.ok) {
