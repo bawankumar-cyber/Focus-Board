@@ -1,4 +1,4 @@
-/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v1)
+/* Focus Board — AI Guru Pro Topper Study Card Module (study_card.js v2)
  * Generates magazine-grade, notebook-style visual Study Cards for any topic/chapter
  * directly inside AI Guru, using the existing Focus Board AI worker with offline fallback.
  * Zero modifications required to ai_bubble.js, script.js, or result.js.
@@ -79,12 +79,22 @@
     svg: HARAPPA_SVG
   };
 
-  function getActiveClassLabel() {
+  function getCurrentClassKey() {
     try {
-      var cls = localStorage.getItem("fb_active_class") || "";
-      if (cls === "10") return "Class 10";
+      var saved = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      var raw = String((saved && saved.cls) || "").toLowerCase();
+      if (raw.indexOf("10") !== -1 || raw.indexOf("matric") !== -1) return "10";
+      if (raw.indexOf("12") !== -1 || raw.indexOf("inter") !== -1 || raw.indexOf("arts") !== -1) return "12";
     } catch (e) {}
-    return "Class 12 Arts";
+    try {
+      var sel = String(localStorage.getItem("fb_selected_class") || window.fbSelectedClass || "").toLowerCase();
+      if (sel.indexOf("10") !== -1 || sel.indexOf("matric") !== -1) return "10";
+    } catch (e) {}
+    return "12";
+  }
+
+  function getActiveClassLabel() {
+    return getCurrentClassKey() === "10" ? "Class 10 (Matric)" : "Class 12 Arts";
   }
 
   function esc(s) {
@@ -285,8 +295,8 @@
     var ov = ensureOverlay();
     ov.classList.add("open");
 
-    // Instant rich preset for Harappan Civilization
-    if (/हड़प्पा|सिंधु|harappa|indus/i.test(clean)) {
+    // Instant rich preset for Harappan Civilization (Class 12)
+    if (getCurrentClassKey() === "12" && /हड़प्पा|सिंधु|harappa|indus/i.test(clean)) {
       ov.innerHTML = renderCardHtml(HARAPPA_PRESET);
       return;
     }
@@ -357,21 +367,27 @@
 
   function openStudyCardModal() {
     injectStyles();
+    var is10 = getCurrentClassKey() === "10";
     var ov = ensureOverlay();
     ov.classList.add("open");
     ov.innerHTML =
       '<div class="fb-sc-prompt-box">' +
       '  <div class="fb-sc-prompt-head">' +
-      '    <span class="fb-sc-prompt-title">📒 Pro Study Card बनाएं</span>' +
+      '    <span class="fb-sc-prompt-title">📒 Pro Study Card (' + (is10 ? "Class 10" : "Class 12") + ')</span>' +
       '    <button type="button" class="fb-sc-close" onclick="window.closeFbStudyCard()" aria-label="Close">×</button>' +
       '  </div>' +
       '  <p style="font-size:12.5px;color:#94a3b8;margin-bottom:10px;">किसी भी चैप्टर या टॉपिक का नाम लिखें — AI Guru उसे आकर्षक Topper Notebook Card में बदल देगा।</p>' +
-      '  <input type="text" id="fbScTopicInput" class="fb-sc-input" placeholder="जैसे: मौर्य साम्राज्य, 1857 की क्रांति, मानव भूगोल..." />' +
+      '  <input type="text" id="fbScTopicInput" class="fb-sc-input" placeholder="' + (is10 ? 'जैसे: प्रकाश का परावर्तन, यूरोप में राष्ट्रवाद, त्रिकोणमिति...' : 'जैसे: मौर्य साम्राज्य, 1857 की क्रांति, मानव भूगोल...') + '" />' +
       '  <div class="fb-sc-quick-row">' +
-      '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'हड़प्पा सभ्यता\')">हड़प्पा सभ्यता</button>' +
-      '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'मौर्य साम्राज्य\')">मौर्य साम्राज्य</button>' +
-      '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'1857 की क्रांति\')">1857 की क्रांति</button>' +
-      '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'मानव भूगोल\')">मानव भूगोल</button>' +
+      (is10
+        ? '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'यूरोप में राष्ट्रवाद\')">यूरोप में राष्ट्रवाद</button>' +
+          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'प्रकाश का परावर्तन\')">प्रकाश का परावर्तन</button>' +
+          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'रासायनिक अभिक्रियाएँ\')">रासायनिक अभिक्रियाएँ</button>' +
+          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'त्रिकोणमिति\')">त्रिकोणमिति</button>'
+        : '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'हड़प्पा सभ्यता\')">हड़प्पा सभ्यता</button>' +
+          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'मौर्य साम्राज्य\')">मौर्य साम्राज्य</button>' +
+          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'1857 की क्रांति\')">1857 की क्रांति</button>' +
+          '    <button type="button" class="fb-sc-qchip" onclick="window.generateFbStudyCard(\'मानव भूगोल\')">मानव भूगोल</button>') +
       '  </div>' +
       '  <button type="button" class="fb-sc-gen-btn" onclick="window.generateFbStudyCard(document.getElementById(\'fbScTopicInput\').value)">★ Pro Study Card बनाएं</button>' +
       '</div>';
