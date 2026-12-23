@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v179";
+const CACHE_NAME = "focus-board-v180";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -108,7 +108,7 @@ const APP_SHELL = [
   "./model_papers.js?v=5",
   "./wrong_copy.js?v=2",
   "./daily_sets.js?v=2",
-  "./study_card.js?v=3"
+  "./study_card.js?v=4"
 ];
 
 function fetchWithTimeout(req, ms) {
@@ -203,7 +203,6 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) {
-          // Silently keep cache fresh in background
           fetch(req)
             .then((res) => {
               if (res && res.ok) {
