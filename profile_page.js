@@ -1,4 +1,4 @@
-/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v14)
+/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v15)
  * - Places a circular Profile Avatar button on the right corner of Row 1 (opposite Focus Board logo/name)
  * - Removes/hides the old "Edit Profile" card inside the 3-line side menu
  * - Tapping the avatar/camera badge opens Boys & Girls illustrated SVG character picker (NO gallery upload)
@@ -286,17 +286,30 @@
 
     var solved = 0;
     var acc = "0%";
+    function _applyRawStats(obj) {
+      if (!obj || typeof obj !== "object") return false;
+      var sc = Number(obj.correct) || 0;
+      var sw = Number(obj.wrong) || 0;
+      var sk = Number(obj.skipped) || 0;
+      var sv = sc + sw;
+      var tot = sv + sk;
+      if (sv > 0 || tot > 0) {
+        solved = sv;
+        acc = (tot > 0 ? Math.round((sc / tot) * 100) : 0) + "%";
+        return true;
+      }
+      return false;
+    }
     try {
+      var rawRead = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : (typeof window.fbRawGetItem === "function" ? window.fbRawGetItem : localStorage.getItem.bind(localStorage));
       var ss = JSON.parse(localStorage.getItem("studentStats") || "null");
-      if (ss && typeof ss === "object") {
-        var sc = Number(ss.correct) || 0;
-        var sw = Number(ss.wrong) || 0;
-        var sk = Number(ss.skipped) || 0;
-        var sv = sc + sw;
-        var tot = sv + sk;
-        if (sv > 0 || tot > 0) {
-          solved = sv;
-          acc = (tot > 0 ? Math.round((sc / tot) * 100) : 0) + "%";
+      if (!_applyRawStats(ss)) {
+        // Fallback 1: read exact raw class key bypassing any late wrapper race
+        var rawClsKey = clsKey === "10" ? "studentStats__c10" : "studentStats";
+        var ssRaw = JSON.parse(rawRead(rawClsKey) || "null");
+        if (!_applyRawStats(ssRaw) && typeof window.getStats === "function") {
+          // Fallback 2: script.js native getStats()
+          _applyRawStats(window.getStats());
         }
       }
       if (!solved) {
@@ -312,6 +325,11 @@
           acc = Math.round((perf.correct / perf.solved) * 100) + "%";
         }
       }
+      if (!solved) {
+        // Fallback 3: check other known backup key (never mix Class 10/12)
+        var altKey = clsKey === "10" ? "fb_student_stats_v1__c10" : "fb_student_stats_v1";
+        _applyRawStats(JSON.parse(rawRead(altKey) || "null"));
+      }
     } catch (e) {}
 
     var level = 1;
@@ -319,6 +337,16 @@
       var lbLvl = parseInt(window.fbLeaderboardLevel || localStorage.getItem("fb_leaderboard_level_v1") || "1", 10);
       if (lbLvl >= 1) level = lbLvl;
     } catch (e) {}
+    if (solved > 0) {
+      try {
+        var rawRead2 = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+        var rawWrite2 = window.__fbOrigLsSet ? window.__fbOrigLsSet.bind(localStorage) : localStorage.setItem.bind(localStorage);
+        var liveObj = JSON.parse(localStorage.getItem("studentStats") || rawRead2(clsKey === "10" ? "studentStats__c10" : "studentStats") || "null");
+        if (liveObj && ((Number(liveObj.correct) || 0) + (Number(liveObj.wrong) || 0)) > 0) {
+          rawWrite2(clsKey === "10" ? "fb_student_stats_v1__c10" : "fb_student_stats_v1", JSON.stringify(liveObj));
+        }
+      } catch (e) {}
+    }
     return { xp: xp, level: level, streak: streak, bestStreak: bestStreak, streakHistory: streakHistory, solved: solved, acc: acc };
   }
 
@@ -781,11 +809,14 @@
         xp: Math.max(0, parseInt(stats.xp || 0, 10) || 0),
         streak: Math.max(0, parseInt(stats.streak || 0, 10) || 0),
         bestStreak: Math.max(parseInt(stats.streak || 0, 10) || 0, parseInt(stats.bestStreak || 0, 10) || 0),
-        solved: Math.max(0, parseInt(stats.solved || 0, 10) || 0),
-        acc: accNum,
         lvlNum: Math.max(1, parseInt(stats.level || 1, 10) || 1),
         updatedAt: Date.now()
       };
+      var solvedNum = Math.max(0, parseInt(stats.solved || 0, 10) || 0);
+      if (solvedNum > 0) {
+        payload.solved = solvedNum;
+        payload.acc = accNum;
+      }
       fetch("https://class-12th-quiz-8a614-default-rtdb.firebaseio.com/student_ids/" + encodeURIComponent(fbId) + ".json", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
