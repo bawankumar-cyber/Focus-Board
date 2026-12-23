@@ -70,8 +70,8 @@
       ".fb-sh-del{width:34px;height:34px;border-radius:10px;border:1px solid rgba(248,113,113,0.38);background:rgba(127,29,29,0.28);color:#fca5a5;font-size:15px;cursor:pointer;flex-shrink:0;}",
       /* Public Profile View (exact 1000187095.jpg style, NO top 3 buttons) */
       ".fb-pub-top{background:linear-gradient(165deg,#252068 0%,#172554 58%,#111c3a 100%);padding:22px 16px 24px;border-radius:0 0 28px 28px;border-bottom:1.5px solid rgba(251,191,36,0.42);box-shadow:0 12px 30px rgba(0,0,0,0.38);max-width:480px;width:100%;margin:0 auto;box-sizing:border-box;}",
-      ".fb-pub-av{width:112px;height:112px;margin:0 auto 12px;border-radius:50%;overflow:hidden;border:3.5px solid #818cf8;background:#e0e7ff;box-shadow:0 8px 24px rgba(0,0,0,0.35);}",
-      ".fb-pub-av svg{width:100%;height:100%;display:block;}",
+      ".fb-pub-av{width:114px;height:114px;margin:0 auto 12px;border-radius:50%;overflow:hidden;border:3px solid #67d5ff;background:#1e293b;box-shadow:0 0 18px rgba(103,213,255,0.34),0 8px 24px rgba(0,0,0,0.35);}",
+      ".fb-pub-av svg,.fb-pub-av img{width:100%;height:100%;display:block;object-fit:cover;border-radius:50%;}",
       ".fb-pub-name-row{display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:9px;}",
       ".fb-pub-name{font-size:23px;font-weight:900;color:#fff;margin:0;}",
       ".fb-pub-pills{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;}",
@@ -160,6 +160,7 @@
         if (d && (d.name || d.fbId)) {
           return {
             fbId: d.fbId || id,
+            avatarId: d.avatarId || "",
             name: d.name || "Focus Board Student",
             cls: d.cls || "12th Arts",
             xp: Math.max(0, parseInt(d.xp || 0, 10) || 0),
@@ -324,7 +325,23 @@
     body.style.padding = "0 0 36px";
     body.innerHTML =
       '<div class="fb-pub-top">' +
-        '<div class="fb-pub-av">' + DEFAULT_AV_SVG + '</div>' +
+        '<div class="fb-pub-av">' + (function () {
+          var avId = data.avatarId || "";
+          if (!avId && typeof window.fbGetMyAvatarId === "function") {
+            try {
+              var myAcct = (localStorage.getItem("fb_account_fbid_v1") || "").trim().toUpperCase();
+              var myPerm = (localStorage.getItem("fb_permanent_id_v1") || "").trim();
+              var qId = String(data.fbId || "").trim().toUpperCase();
+              if (qId && (qId === myAcct || (myPerm && qId.replace(/-/g, "").indexOf(myPerm) !== -1))) {
+                avId = window.fbGetMyAvatarId();
+              }
+            } catch (e) {}
+          }
+          if (typeof window.fbGetAvatarHtml === "function") {
+            return window.fbGetAvatarHtml(avId || "b1");
+          }
+          return DEFAULT_AV_SVG;
+        })() + '</div>' +
         '<div class="fb-pub-name-row">' +
           '<h1 class="fb-pub-name">' + esc(data.name) + '</h1>' +
           V_TICK_SVG +
