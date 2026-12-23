@@ -2,7 +2,7 @@
    Focus Board — Wrong Question Copy (गलत प्रश्नों की कॉपी)
    Tracks today's wrong questions, weekly total mistakes, and
    lets students interactively solve every mistake right inside.
-   Version: 1.0
+   Version: 2.0 (Strict Class 10th / 12th Isolation)
    ============================================================ */
 (function () {
   "use strict";
@@ -92,11 +92,12 @@
     return a;
   }
 
-  /* ---------- STORAGE ---------- */
+  /* ---------- STORAGE (STRICT CLASS ISOLATION) ---------- */
   function loadStore() {
     var empty = { items: {}, log: [] };
     try {
-      var raw = localStorage.getItem(getStoreKey());
+      var getter = typeof window.fbRawGetItem === "function" ? window.fbRawGetItem : function (k) { return localStorage.getItem(k); };
+      var raw = getter(getStoreKey());
       if (!raw) return empty;
       var parsed = JSON.parse(raw);
       if (!parsed || typeof parsed !== "object") return empty;
@@ -119,7 +120,8 @@
           store.log = store.log.slice(store.log.length - 1500);
         }
       }
-      localStorage.setItem(getStoreKey(), JSON.stringify(store));
+      var setter = typeof window.fbRawSetItem === "function" ? window.fbRawSetItem : function (k, v) { localStorage.setItem(k, v); };
+      setter(getStoreKey(), JSON.stringify(store));
     } catch (e) {}
   }
 
@@ -150,6 +152,7 @@
       existing.lastSelectedText = payload.selectedText ? String(payload.selectedText) : "";
       existing.solved = false;
       existing.solvedAt = 0;
+      existing.cls = getClassKey();
     } else {
       store.items[id] = {
         id: id,
@@ -169,7 +172,7 @@
       };
     }
 
-    store.log.push({ id: id, ts: now, dateKey: todayKey });
+    store.log.push({ id: id, ts: now, dateKey: todayKey, cls: getClassKey() });
     saveStore(store);
     refreshBadges();
     return true;
@@ -212,7 +215,10 @@
     var store = loadStore();
     var todayKey = getDateKey();
     var weekStart = getWeekStartTs();
-    var items = Object.keys(store.items).map(function (k) { return store.items[k]; });
+    var curCls = getClassKey();
+    var items = Object.keys(store.items).map(function (k) { return store.items[k]; }).filter(function (it) {
+      return it && (!it.cls || String(it.cls) === curCls);
+    });
 
     var todayPending = 0;
     var todayTotal = 0;
@@ -221,7 +227,6 @@
     var solvedCount = 0;
 
     items.forEach(function (it) {
-      if (!it) return;
       if (it.solved) {
         solvedCount++;
       } else {
@@ -240,6 +245,7 @@
     var weekMistakes = 0;
     store.log.forEach(function (entry) {
       if (!entry) return;
+      if (entry.cls && String(entry.cls) !== curCls) return;
       var ts = Number(entry.ts) || 0;
       if (entry.dateKey === todayKey) todayMistakes++;
       if (ts >= weekStart) weekMistakes++;
@@ -261,21 +267,16 @@
     var store = loadStore();
     var todayKey = getDateKey();
     var weekStart = getWeekStartTs();
-    var list = Object.keys(store.items).map(function (k) { return store.items[k]; }).filter(Boolean);
+    var curCls = getClassKey();
+    var list = Object.keys(store.items).map(function (k) { return store.items[k]; }).filter(function (it) {
+      return it && (!it.cls || String(it.cls) === curCls);
+    });
 
     list = list.filter(function (it) {
-      if (tab === "today") {
-        return it.lastDateKey === todayKey && !it.solved;
-      }
-      if (tab === "week") {
-        return (Number(it.lastWrongAt) || 0) >= weekStart && !it.solved;
-      }
-      if (tab === "pending") {
-        return !it.solved;
-      }
-      if (tab === "solved") {
-        return !!it.solved;
-      }
+      if (tab === "today") return it.lastDateKey === todayKey && !it.solved;
+      if (tab === "week") return (Number(it.lastWrongAt) || 0) >= weekStart && !it.solved;
+      if (tab === "pending") return !it.solved;
+      if (tab === "solved") return !!it.solved;
       return true;
     });
 
@@ -291,10 +292,11 @@
 
   function getAllSubjects() {
     var store = loadStore();
+    var curCls = getClassKey();
     var set = {};
     Object.keys(store.items).forEach(function (k) {
       var it = store.items[k];
-      if (it && it.subject) set[it.subject] = true;
+      if (it && it.subject && (!it.cls || String(it.cls) === curCls)) set[it.subject] = true;
     });
     return Object.keys(set).sort();
   }
@@ -398,7 +400,6 @@
       "body.light-mode .fb-wq-close,body.light-theme .fb-wq-close{background:#f1f5f9;color:#0f172a;border-color:#cbd5e1;}" +
 
       ".fb-wq-body{flex:1;overflow-y:auto;padding:12px 14px 28px;-webkit-overflow-scrolling:touch;}" +
-
       ".fb-wq-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px;}" +
       ".fb-wq-stat{padding:10px 8px;border-radius:12px;text-align:center;background:#1e293b;border:1px solid rgba(148,163,184,0.16);}" +
       "body.light-mode .fb-wq-stat,body.light-theme .fb-wq-stat{background:#ffffff;border-color:#e2e8f0;box-shadow:0 2px 6px rgba(15,23,42,0.04);}" +
@@ -485,7 +486,7 @@
         '<div class="fb-wq-hc-left">' +
           '<div class="fb-wq-hc-ico">📓</div>' +
           '<div class="fb-wq-hc-text">' +
-            '<div class="fb-wq-hc-title">Wrong Question Copy</div>' +
+            '<div class="fb-wq-hc-title" id="fbWqHomeTitle">Wrong Question Copy</div>' +
             '<div class="fb-wq-hc-sub" id="fbWqHomeSub">आज: 0 गलत • इस सप्ताह: 0 गलत</div>' +
           '</div>' +
         '</div>' +
@@ -531,6 +532,11 @@
 
   function refreshBadges() {
     var s = getSummary();
+    var cls = getClassKey();
+    var titleEl = document.getElementById("fbWqHomeTitle");
+    if (titleEl) {
+      titleEl.textContent = "Wrong Question Copy (" + (cls === "10" ? "10th" : "12th") + ")";
+    }
     var sub = document.getElementById("fbWqHomeSub");
     var badge = document.getElementById("fbWqHomeBadge");
     var perfBadge = document.getElementById("fbWqPerfBadge");
@@ -1009,6 +1015,19 @@
     });
     mo.observe(homeEl, { attributes: true, attributeFilter: ["class"] });
   }
+
+  // Strictly re-sync when switching between Class 10th and Class 12th
+  window.addEventListener("fb:classChanged", function () {
+    activeSubject = "ALL";
+    activeTab = "today";
+    quizState = null;
+    ensureHomeCard();
+    ensurePerfButton();
+    refreshBadges();
+    if (document.getElementById(OVERLAY_ID)) {
+      renderOverlay();
+    }
+  });
 
   document.addEventListener("keydown", function (e) {
     if (e.key === "Escape" && document.getElementById(OVERLAY_ID)) {
