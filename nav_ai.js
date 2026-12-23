@@ -86,11 +86,14 @@
     if (typeof getStats === "function") stats = getStats();
 
     var myStreakDays = 0;
+    var myBestStreak = 0;
     try {
       var rawGetS = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
       var isC10 = String((prof && prof.cls) || "").indexOf("10") !== -1;
       var stObj = JSON.parse(rawGetS(isC10 ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
       if (stObj && typeof stObj.streak === "number") myStreakDays = Math.max(0, stObj.streak);
+      if (stObj && typeof stObj.bestStreak === "number") myBestStreak = Math.max(0, stObj.bestStreak);
+      if (myStreakDays > myBestStreak) myBestStreak = myStreakDays;
     } catch (e) {}
     var myLvlNum = 1;
     try {
@@ -106,6 +109,7 @@
       level: getLevelInfo(xpVal),
       lvlNum: myLvlNum,
       streak: myStreakDays,
+      bestStreak: myBestStreak,
       updatedAt: Date.now()
     };
 
@@ -127,6 +131,7 @@
           level: getLevelInfo(xpVal),
           lvlNum: myLvlNum,
           streak: myStreakDays,
+          bestStreak: myBestStreak,
           stats: stats,
           updatedAt: Date.now()
         };
@@ -1185,17 +1190,27 @@
         var rowLvl = Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
         if (isMe) rowLvl = myLevel;
         var rowStreak = Math.max(0, parseInt(item.streak || 0, 10) || 0);
+        var rowBest = Math.max(rowStreak, parseInt(item.bestStreak || 0, 10) || 0);
         if (isMe) {
           try {
             var rgm = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
             var som = JSON.parse(rgm(myCls === "10th" ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
             if (som && typeof som.streak === "number") rowStreak = Math.max(0, som.streak);
+            if (som && typeof som.bestStreak === "number") rowBest = Math.max(rowBest, som.bestStreak);
+            if (rowStreak > rowBest) rowBest = rowStreak;
           } catch (e) {}
+        }
+        var msBadgeHtml = "";
+        if (typeof window.fbRenderStreakBadge === "function") {
+          var svgB = window.fbRenderStreakBadge(rowBest, 21);
+          if (svgB) msBadgeHtml = " " + svgB;
+        } else if (rowBest >= 100) {
+          msBadgeHtml = ' <span class="xp-ms-badge" title="Legend • 100+ दिन">👑</span>';
         }
         row.innerHTML =
           '<div class="xp-pw-rleft">' + badgeHtml +
           '  <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">' +
-          '    <span class="xp-pw-name"></span>' +
+          '    <div style="display:flex;align-items:center;gap:4px;min-width:0;"><span class="xp-pw-name"></span>' + msBadgeHtml + '</div>' +
           '    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
           '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.4);color:#fde047;line-height:1.35;">🏅 Lv ' + rowLvl + '</span>' +
           '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(249,115,22,0.16);border:1px solid rgba(251,146,60,0.4);color:#fdba74;line-height:1.35;">🔥 ' + rowStreak + ' दिन</span>' +
