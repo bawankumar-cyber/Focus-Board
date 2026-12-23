@@ -2,7 +2,7 @@
    Focus Board — Daily PYQ (Auto-Rotate) + AI Guru Practice
    Works for ALL subjects & ALL chapters of Class 10th & 12th.
    100% STRICT Class 10th / 12th Isolation (never mixes data).
-   Version: 1.0
+   Version: 2.0 (Anti-Duplicate AI Filter)
    ============================================================ */
 (function () {
   "use strict";
@@ -72,6 +72,46 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  /* ---------- ANTI-DUPLICATE FILTER (SKIP EXISTING 100+ PYQs) ---------- */
+  function normalizeQ(str) {
+    return String(str || "")
+      .toLowerCase()
+      .replace(/[\s\u200b\u200c\u200d।,.?!:;'"\(\)\[\]\-–—_/]+/g, " ")
+      .trim();
+  }
+
+  function buildTokenSet(str) {
+    var parts = normalizeQ(str).split(" ");
+    var set = {};
+    var count = 0;
+    for (var i = 0; i < parts.length; i++) {
+      var w = parts[i];
+      if (w && w.length > 1) {
+        if (!set[w]) { set[w] = true; count++; }
+      }
+    }
+    return { set: set, count: count };
+  }
+
+  function isDuplicateQuestion(candidate, existingNormList, existingTokens) {
+    var norm = normalizeQ(candidate);
+    if (!norm || norm.length < 6) return true;
+    if (existingNormList[norm]) return true;
+    var candTok = buildTokenSet(norm);
+    if (candTok.count < 3) return false;
+    for (var i = 0; i < existingTokens.length; i++) {
+      var et = existingTokens[i];
+      if (!et || et.count < 3) continue;
+      var common = 0;
+      for (var w in candTok.set) {
+        if (et.set[w]) common++;
+      }
+      var ratio = common / Math.min(candTok.count, et.count);
+      if (ratio >= 0.72) return true;
+    }
+    return false;
   }
 
   /* Deterministic seeded PRNG for Daily Auto-Rotation */
@@ -222,6 +262,21 @@
       }
     }
 
+    var existingPool = getPool(subject, chapter);
+    var existingNormMap = {};
+    var existingTokens = [];
+    existingPool.forEach(function (item) {
+      var n = normalizeQ(item.q);
+      if (n) {
+        existingNormMap[n] = true;
+        existingTokens.push(buildTokenSet(n));
+      }
+    });
+    var avoidSample = seededShuffle(existingPool, getDateKey() + "|avoid|" + subject + "|" + (chapter || "ALL"))
+      .slice(0, 40)
+      .map(function (it) { return "- " + String(it.q || "").slice(0, 80); })
+      .join("\n");
+
     var chText = (!chapter || chapter === "ALL") ? ("all chapters of " + subject) : ("chapter \"" + chapter + "\" of " + subject);
     var langHint = (subject === "English") ? "English" : "Hindi (Devanagari script)";
     var prompt =
@@ -229,7 +284,8 @@
       "Subject: " + subject + "\n" +
       "Topic: " + chText + "\n" +
       "Date: " + getDateKey() + "\n" +
-      "Create exactly " + AI_COUNT + " high-probability objective MCQ questions strictly at " + clsLbl + " level (do NOT mix Class 10 and Class 12 syllabi).\n" +
+      "Create exactly " + (AI_COUNT + 4) + " NEW, DIFFERENT high-probability objective MCQ questions strictly at " + clsLbl + " level (do NOT mix Class 10 and Class 12 syllabi).\n" +
+      (avoidSample ? ("IMPORTANT: Do NOT repeat or paraphrase any of these already-existing questions:\n" + avoidSample + "\n") : "") +
       "Write questions and options in clear " + langHint + ".\n" +
       "Return ONLY a valid JSON array (no markdown, no explanation) in this exact shape:\n" +
       '[{"q":"...","options":["...","...","...","..."],"answer":0}]\n' +
@@ -249,12 +305,18 @@
     if (!parsed || parsed.length < 3) throw new Error("Invalid AI JSON");
 
     var valid = [];
+    var seenAiNorm = {};
     parsed.forEach(function (it) {
       if (!it || !it.q || !Array.isArray(it.options) || it.options.length !== 4) return;
+      var qStr = String(it.q).trim();
+      var qNorm = normalizeQ(qStr);
+      if (!qNorm || seenAiNorm[qNorm]) return;
+      if (isDuplicateQuestion(qStr, existingNormMap, existingTokens)) return;
+      seenAiNorm[qNorm] = true;
       var ans = parseInt(it.answer, 10);
       if (isNaN(ans) || ans < 0 || ans > 3) ans = 0;
       valid.push({
-        q: String(it.q).trim(),
+        q: qStr,
         options: it.options.map(function (o) { return String(o).trim(); }),
         answer: ans,
         subject: subject,
@@ -490,7 +552,7 @@
       '<div class="fb-ds-mhead">' +
         '<div style="min-width:0;">' +
           '<div class="fb-ds-mtitle">' + (isAi ? "✨ AI Guru Practice" : "📅 आज के PYQ") + ' • ' + escapeHtml(modalState.subject) + '</div>' +
-          '<div class="fb-ds-msub">' + escapeHtml(clsLbl) + ' • ' + getDateKey() + (isAi ? " • AI Generated" : " • 100% Verified Auto-Rotate") + '</div>' +
+          '<div class="fb-ds-msub">' + escapeHtml(clsLbl) + ' • ' + getDateKey() + (isAi ? " • AI Generated (Unique)" : " • 100% Verified Auto-Rotate") + '</div>' +
         '</div>' +
         '<button type="button" class="fb-ds-close" id="fbDsClose">✕</button>' +
       '</div>' +
@@ -531,7 +593,7 @@
       content.innerHTML =
         '<div class="fb-ds-qbox fb-ds-center">' +
           '<div style="font-size:34px;margin-bottom:8px;">✨</div>' +
-          '<div style="font-size:15px;font-weight:800;margin-bottom:5px;">AI Guru ' + escapeHtml(clsLbl) + ' के नए प्रश्न बना रहा है...</div>' +
+          '<div style="font-size:15px;font-weight:800;margin-bottom:5px;">AI Guru ' + escapeHtml(clsLbl) + ' के नए (Non-Duplicate) प्रश्न बना रहा है...</div>' +
           '<div style="font-size:12px;color:#94a3b8;">कृपया कुछ सेकंड प्रतीक्षा करें</div>' +
         '</div>';
       return;
@@ -608,7 +670,7 @@
       '</div>' +
       '<div class="fb-ds-note">' +
         (isAi
-          ? "ये नए प्रैक्टिस सवाल AI Guru द्वारा " + escapeHtml(clsLbl) + " के लिए बनाए गए हैं। असली बोर्ड प्रश्नों के लिए 'आज के PYQ' टैब खोलें।"
+          ? "ये नए प्रैक्टिस सवाल पुराने PYQ छोड़कर AI Guru द्वारा " + escapeHtml(clsLbl) + " के लिए बनाए गए हैं।"
           : "यह सेट आपके असली प्रश्न बैंक से आज की तारीख (" + getDateKey() + ") के लिए अपने-आप चुना गया है। कल नए प्रश्न अपने-आप आएँगे।") +
       '</div>';
 
