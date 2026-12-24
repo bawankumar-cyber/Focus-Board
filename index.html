@@ -245,7 +245,7 @@
         </button>
 
         <div class="brand-row" onclick="secretTap()">
-          <img src="./logo.png?v=3" alt="Focus Board" class="fb-logo" style="border-radius:50%;object-fit:cover;background:#fff;" />
+          <img src="./logo.png?v=3" alt="Focus Board" class="fb-logo" style="border-radius:50%;object-fit:cover;background:transparent;" />
           <div class="brand-text">
             <h1 id="appTitle"><span class="fb-t-focus">Focus</span> <span class="fb-t-board">Board</span></h1>
             <p class="subtitle">Class 12 Arts • Bihar Board</p>
@@ -775,7 +775,7 @@
       }
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=212").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=213").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
@@ -953,6 +953,6 @@
   window.fbApplyChapterNumbers = applyChapterNumbers;
 })();
 </script>
-<script src="squad_battle.js?v=11"></script>
+<script src="squad_battle.js?v=12"></script>
 </body>
 </html>
