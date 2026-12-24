@@ -1,4 +1,4 @@
-/* Focus Board - Admin-Only Question & Study Note Manager (Delete) v1 */
+/* Focus Board - Admin-Only Question & Study Note Manager (Delete) v3 — Auth Token Secured */
 (function () {
   var BASE_DB = (typeof dbURL !== "undefined" && dbURL)
     ? dbURL
@@ -11,6 +11,24 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  async function getAdminAuthToken() {
+    try {
+      if (window.firebase && typeof window.firebase.auth === "function") {
+        var user = window.firebase.auth().currentUser;
+        if (user && typeof user.getIdToken === "function") {
+          return await user.getIdToken(false);
+        }
+      }
+    } catch (e) {}
+    return "";
+  }
+
+  async function authedUrl(url) {
+    var tok = await getAdminAuthToken();
+    if (!tok) return url;
+    return url + (url.indexOf("?") === -1 ? "?" : "&") + "auth=" + encodeURIComponent(tok);
   }
 
   function isAdminActive() {
@@ -58,6 +76,87 @@
     }
   }
 
+  var PIN_KEY = "focusBoardAdminPin";
+  var PIN_DB_URL = BASE_DB + "/notes/_admin_pin.json";
+
+  function applyStoredPin(pinVal) {
+    if (pinVal && typeof pinVal === "string" && pinVal.trim().length >= 4) {
+      try { ADMIN_PIN = pinVal.trim(); } catch (e) {}
+      try { localStorage.setItem(PIN_KEY, pinVal.trim()); } catch (e) {}
+    }
+  }
+
+  function syncAdminPinFromCloud() {
+    try {
+      var localPin = localStorage.getItem(PIN_KEY);
+      if (localPin) applyStoredPin(localPin);
+    } catch (e) {}
+    fetch(PIN_DB_URL)
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && typeof d.pin === "string") applyStoredPin(d.pin);
+      })
+      .catch(function () {});
+  }
+
+  window.changeAdminPin = async function () {
+    if (!isAdminActive()) return;
+    var cur = (document.getElementById("admCurPin").value || "").trim();
+    var nw = (document.getElementById("admNewPin").value || "").trim();
+    var cf = (document.getElementById("admCfmPin").value || "").trim();
+    var msg = document.getElementById("admPinMsg");
+    var btn = document.getElementById("admPinSaveBtn");
+
+    var activePin = (typeof ADMIN_PIN !== "undefined") ? ADMIN_PIN : "Arts@2026";
+    if (!cur || !nw || !cf) {
+      msg.style.color = "#f87171";
+      msg.textContent = "Kripya teeno box bharein!";
+      return;
+    }
+    if (cur !== activePin) {
+      msg.style.color = "#f87171";
+      msg.textContent = "Purana (Current) PIN galat hai!";
+      return;
+    }
+    if (nw.length < 4) {
+      msg.style.color = "#f87171";
+      msg.textContent = "Naya PIN kam se kam 4 akshar ka hona chahiye.";
+      return;
+    }
+    if (nw !== cf) {
+      msg.style.color = "#f87171";
+      msg.textContent = "Naya PIN aur Confirm PIN match nahi kar rahe!";
+      return;
+    }
+
+    btn.disabled = true;
+    msg.style.color = "#94a3b8";
+    msg.textContent = "PIN save ho raha hai...";
+    try {
+      var pinUrl = await authedUrl(PIN_DB_URL);
+      var res = await fetch(pinUrl, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ pin: nw, updatedAt: Date.now() })
+      });
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("Admin Auth session expired");
+      }
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      applyStoredPin(nw);
+      document.getElementById("admCurPin").value = "";
+      document.getElementById("admNewPin").value = "";
+      document.getElementById("admCfmPin").value = "";
+      msg.style.color = "#4ade80";
+      msg.textContent = "✓ Naya Admin PIN save ho gaya! Ab sabhi device par naya PIN chalega.";
+    } catch (e) {
+      msg.style.color = "#f87171";
+      msg.textContent = "PIN save nahi ho saka. Internet jaanch kar dobara koshish karein.";
+    } finally {
+      btn.disabled = false;
+    }
+  };
+
   function injectManagerCards() {
     ensureStyles();
     var adminSc = document.getElementById("adminScreen");
@@ -97,8 +196,21 @@
       '<p id="mgrNMsg" class="adm-mgr-msg"></p>' +
       '<div id="mgrNList" class="adm-mgr-list"></div>';
 
+    var pinCard = document.createElement("div");
+    pinCard.id = "admPinCard";
+    pinCard.className = "card";
+    pinCard.innerHTML =
+      '<h3>🔑 Change Admin PIN</h3>' +
+      '<p style="font-size:11.5px;color:#94a3b8;margin:0 0 8px;">Apna Admin Panel PIN kabhi bhi yahan se badlein (naya PIN sabhi phones par turant lagu hoga).</p>' +
+      '<input type="password" id="admCurPin" placeholder="Purana (Current) PIN dalein" />' +
+      '<input type="password" id="admNewPin" placeholder="Naya PIN (kam se kam 4 akshar)" />' +
+      '<input type="password" id="admCfmPin" placeholder="Naya PIN dobara likhein" />' +
+      '<button type="button" id="admPinSaveBtn" class="primary-btn" onclick="changeAdminPin()">🔐 Save New PIN</button>' +
+      '<p id="admPinMsg" class="adm-mgr-msg"></p>';
+
     adminSc.appendChild(qCard);
     adminSc.appendChild(nCard);
+    adminSc.appendChild(pinCard);
 
     var qSub = document.getElementById("mgrQSubject");
     var nSub = document.getElementById("mgrNSubject");
@@ -169,7 +281,11 @@
     var msg = document.getElementById("mgrQMsg");
     try {
       var path = encodeURIComponent(sub) + "/" + encodeURIComponent(chap) + "/" + encodeURIComponent(key);
-      var res = await fetch(BASE_DB + "/questions/" + path + ".json", { method: "DELETE" });
+      var delQUrl = await authedUrl(BASE_DB + "/questions/" + path + ".json");
+      var res = await fetch(delQUrl, { method: "DELETE" });
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("Admin Auth session expired");
+      }
       if (!res.ok) throw new Error("HTTP " + res.status);
       if (rowEl && rowEl.parentNode) rowEl.parentNode.removeChild(rowEl);
       msg.style.color = "#4ade80";
@@ -247,7 +363,11 @@
     var msg = document.getElementById("mgrNMsg");
     try {
       var path = encodeURIComponent(sub) + "/" + encodeURIComponent(chap) + "/" + encodeURIComponent(key);
-      var res = await fetch(BASE_DB + "/notes/" + path + ".json", { method: "DELETE" });
+      var delNUrl = await authedUrl(BASE_DB + "/notes/" + path + ".json");
+      var res = await fetch(delNUrl, { method: "DELETE" });
+      if (res.status === 401 || res.status === 403) {
+        throw new Error("Admin Auth session expired");
+      }
       if (!res.ok) throw new Error("HTTP " + res.status);
       if (rowEl && rowEl.parentNode) rowEl.parentNode.removeChild(rowEl);
       msg.style.color = "#4ade80";
@@ -260,6 +380,7 @@
     }
   }
 
+  syncAdminPinFromCloud();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", injectManagerCards);
   else injectManagerCards();
 })();
