@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=8)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=9)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -82,6 +82,7 @@
     invitePollId: null,
     drawerTimerId: null,
     replyPollId: null,
+    rejectedBadges: {},
     dismissedInvites: {},
     activeInvite: null
   };
@@ -458,7 +459,15 @@
       ".fb-itc-btns { display: grid; grid-template-columns: 1fr auto; gap: 6px; }",
       ".fb-itc-acc { height: 31px; border: none; border-radius: 9px; background: linear-gradient(135deg, #10b981, #34d399); color: #052e22; font-size: 11px; font-weight: 900; cursor: pointer; }",
       ".fb-itc-rej { width: 31px; height: 31px; border-radius: 9px; border: 1px solid #f87171; background: #261622; color: #fecaca; font-size: 12px; font-weight: 900; cursor: pointer; }",
-      "#fbSquadToast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(16px); z-index: 99999; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: nowrap; }",
+      "#fbSquadRejectBanner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 999999; width: 92%; max-width: 390px; display: none; align-items: center; gap: 10px; padding: 11px 13px; border-radius: 14px; background: linear-gradient(135deg, #3b121c 0%, #240c14 100%); border: 1.8px solid #f87171; box-shadow: 0 12px 32px rgba(0,0,0,0.72), 0 0 20px rgba(248,113,113,0.28); color: #fef2f2; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
+      "#fbSquadRejectBanner.open { display: flex; }",
+      ".fb-rb-icon { width: 32px; height: 32px; border-radius: 50%; background: rgba(239,68,68,0.25); border: 1.5px solid #f87171; color: #fca5a5; font-size: 15px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+      ".fb-rb-body { flex: 1; min-width: 0; }",
+      ".fb-rb-title { font-size: 12.5px; font-weight: 900; color: #fecaca; line-height: 1.25; }",
+      ".fb-rb-sub { font-size: 10px; color: #fda4af; margin-top: 2px; }",
+      ".fb-rb-ok { padding: 5px 10px; border-radius: 8px; border: 1px solid #f87171; background: rgba(127,29,29,0.55); color: #fff; font-size: 10.5px; font-weight: 800; cursor: pointer; flex-shrink: 0; }",
+      ".fb-inv-act-rej { min-width: 60px; height: 28px; padding: 0 7px; border-radius: 8px; background: #451420; border: 1px solid #f87171; color: #fecaca; font-size: 9.5px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+      "#fbSquadToast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%) translateY(16px); z-index: 999998; max-width: calc(100vw - 24px); padding: 9px 16px; border-radius: 14px; font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: normal; text-align: center; line-height: 1.35; box-sizing: border-box; }",
       "#fbSquadToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }",
       "#fbSquadToast.ok { background: #0f766e; color: #f0fdfa; border: 1px solid #2dd4bf; }",
       "#fbSquadToast.err { background: #991b1b; color: #fef2f2; border: 1px solid #f87171; }"
@@ -492,6 +501,11 @@
       var im = document.createElement("div");
       im.id = "fbSquadIncomingModal";
       document.body.appendChild(im);
+    }
+    if (!document.getElementById("fbSquadRejectBanner")) {
+      var rb = document.createElement("div");
+      rb.id = "fbSquadRejectBanner";
+      document.body.appendChild(rb);
     }
     if (!document.getElementById("fbSquadToast")) {
       var t = document.createElement("div");
@@ -624,18 +638,43 @@
     var base = REPLIES_ROOT + "/" + encodeURIComponent(hostKey);
     return replyId ? (base + "/" + encodeURIComponent(replyId)) : base;
   }
+  function showRejectBanner(targetName, roomCode) {
+    ensureContainers();
+    var rb = document.getElementById("fbSquadRejectBanner");
+    if (!rb) return;
+    rb.innerHTML =
+      '<div class="fb-rb-icon">✕</div>' +
+      '<div class="fb-rb-body">' +
+        '<div class="fb-rb-title">' + esc(targetName || "Friend") + ' ne invite reject kar diya!</div>' +
+        '<div class="fb-rb-sub">ROOM: ' + esc(roomCode || state.roomCode || "") + ' • Doosre dost ko invite bhejein</div>' +
+      '</div>' +
+      '<button type="button" class="fb-rb-ok" id="fbRbOkBtn">OK</button>';
+    rb.classList.add("open");
+    var okBtn = document.getElementById("fbRbOkBtn");
+    if (okBtn) okBtn.onclick = function () { rb.classList.remove("open"); };
+    clearTimeout(rb.__t);
+    rb.__t = setTimeout(function () { rb.classList.remove("open"); }, 5000);
+  }
+
   function startInviteReplyPoll() {
     if (state.replyPollId) clearInterval(state.replyPollId);
     state.replyPollId = setInterval(function () {
-      if (!state.roomCode || state.phase !== "lobby" || !state.myKey || document.hidden) return;
-      fbGet(repliesPath(state.myKey)).then(function (map) {
+      var myKey = (state.myKey || getMe().key || "").trim();
+      if (!myKey || document.hidden) return;
+      fbGet(repliesPath(myKey)).then(function (map) {
         if (!map || typeof map !== "object" || map.error) return;
         Object.keys(map).forEach(function (rid) {
           var rep = map[rid];
           if (!rep) return;
-          fbDelete(repliesPath(state.myKey, rid));
-          if (rep.status === "rejected" && String(rep.roomCode || "") === String(state.roomCode)) {
-            showToast("❌ " + (rep.targetName || "Friend") + " ne aapka invite reject kar diya!", true);
+          fbDelete(repliesPath(myKey, rid));
+          if (rep.status === "rejected") {
+            if (rep.targetKey) {
+              state.rejectedBadges[rep.targetKey] = Date.now() + 6000;
+              delete state.inviteCooldowns[rep.targetKey];
+              startCooldownTicker();
+              if (state.inviteOpen) renderInviteDrawer();
+            }
+            showRejectBanner(rep.targetName || "Friend", rep.roomCode || state.roomCode);
           }
         });
       }).catch(function () {});
@@ -742,6 +781,10 @@
       Object.keys(state.inviteCooldowns).forEach(function (k) {
         if (getCooldownLeft(k) > 0) anyActive = true;
         else delete state.inviteCooldowns[k];
+      });
+      Object.keys(state.rejectedBadges).forEach(function (k) {
+        if ((state.rejectedBadges[k] || 0) > Date.now()) anyActive = true;
+        else delete state.rejectedBadges[k];
       });
       if (state.inviteOpen) renderInviteDrawer();
       if (!anyActive) {
@@ -855,6 +898,8 @@
         actHtml = '<span class="fb-inv-act-play">Playing</span>';
       } else if (p.status === "offline") {
         actHtml = '<span class="fb-inv-act-off">Off</span>';
+      } else if ((state.rejectedBadges[p.key] || 0) > Date.now()) {
+        actHtml = '<span class="fb-inv-act-rej">Rejected</span>';
       } else if (cdLeft > 0) {
         actHtml = '<span class="fb-inv-act-cd">' + cdLeft + 's</span>';
       } else {
