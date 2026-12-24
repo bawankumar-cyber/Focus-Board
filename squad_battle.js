@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=12)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=13)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -331,6 +331,26 @@
       ".fb-sq-note.wait { background: rgba(245,158,11,0.12); border-color: rgba(251,191,36,0.42); color: #fde68a; }",
 
       /* Quiz Screen */
+      ".fb-sq-vslive{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:12px;}",
+      ".fb-sq-vside{background:rgba(15,23,42,.92);border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:9px 8px;text-align:center;min-width:0;}",
+      ".fb-sq-vside.me{border-color:rgba(20,184,166,.55);box-shadow:0 0 14px rgba(20,184,166,.12);}",
+      ".fb-sq-vside.opp{border-color:rgba(244,63,94,.45);}",
+      ".fb-sq-vtop{display:flex;align-items:center;justify-content:center;gap:5px;margin-bottom:4px;}",
+      ".fb-sq-gbadge{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:.4px;padding:2px 6px;border-radius:999px;background:rgba(20,184,166,.18);color:#5eead4;border:1px solid rgba(20,184,166,.4);}",
+      ".fb-sq-gbadge.opp{background:rgba(244,63,94,.16);color:#fda4af;border-color:rgba(244,63,94,.35);}",
+      ".fb-sq-vav{display:flex;justify-content:center;margin-bottom:3px;}",
+      ".fb-sq-vav .fb-sq-av-c,.fb-sq-vav img,.fb-sq-vav svg{width:34px!important;height:34px!important;border-radius:50%;object-fit:cover;}",
+      ".fb-sq-vname{font-size:11px;font-weight:700;color:#e2e8f0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}",
+      ".fb-sq-vscore{font-size:21px;font-weight:900;color:#fde047;line-height:1.1;margin:2px 0;}",
+      ".fb-sq-vprog{font-size:10px;font-weight:700;color:#94a3b8;}",
+      ".fb-sq-vmid{display:flex;flex-direction:column;align-items:center;gap:5px;}",
+      ".fb-sq-vorb{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(245,158,11,.35);}",
+      ".fb-sq-wait{text-align:center;padding:24px 16px;}",
+      ".fb-sq-wait-ring{width:54px;height:54px;border-radius:50%;border:4px solid rgba(250,204,21,.2);border-top-color:#facc15;margin:0 auto 14px;animation:fbSqSpin .9s linear infinite;}",
+      "@keyframes fbSqSpin{to{transform:rotate(360deg);}}",
+      ".fb-sq-wait h2{margin:0 0 6px;font-size:18px;font-weight:800;color:#fff;}",
+      ".fb-sq-wait p{margin:0 0 14px;font-size:13px;color:#cbd5e1;}",
+      ".fb-sq-wait-btn{margin-top:14px;background:rgba(148,163,184,.14);border:1px solid rgba(148,163,184,.35);color:#cbd5e1;border-radius:11px;padding:9px 14px;font-size:12px;font-weight:700;cursor:pointer;}",
       ".fb-sq-scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 11px; }",
       ".fb-sq-sbox { border-radius: 12px; padding: 8px 10px; text-align: center; }",
       ".fb-sq-sbox.a { background: rgba(14,48,56,0.88); border: 1px solid rgba(45,212,191,0.65); }",
@@ -1541,7 +1561,7 @@
     try { window.history.pushState({ fbSquadLock: 1 }, ""); } catch (e) {}
     state.countdownVal = 3;
     state.qIndex = 0; state.correct = 0; state.wrong = 0; state.skipped = 0;
-    state.score = 0; state.totalTimeSec = 0; state.finalSnapshot = null;
+    state.score = 0; state.totalTimeSec = 0; state.finalSnapshot = null; state.forceShowResult = false;
     renderCountdown();
     if (state.countdownId) clearInterval(state.countdownId);
     state.countdownId = setInterval(function () {
@@ -1567,12 +1587,50 @@
       '</div></div>';
   }
 
+  function getSideOrder() {
+    var leftLetter = (state.myTeam === "B") ? "B" : "A";
+    var rightLetter = (leftLetter === "A") ? "B" : "A";
+    return { left: leftLetter, right: rightLetter };
+  }
+
+  function sideLabelName(list, fallback) {
+    if (!list || !list.length) return fallback;
+    if (list.length === 1) return String(list[0].name || fallback);
+    return list.map(function (p) { return String(p.name || "").split(" ")[0]; }).join(" + ").slice(0, 20);
+  }
+
   function updateLiveScoreboard() {
     var players = (state.room && state.room.players) || {};
-    var elA = document.getElementById("fbSqScoreA");
-    var elB = document.getElementById("fbSqScoreB");
-    if (elA) elA.textContent = String(sumField(getTeamPlayers(players, "A"), "score"));
-    if (elB) elB.textContent = String(sumField(getTeamPlayers(players, "B"), "score"));
+    var ord = getSideOrder();
+    var qTot = Math.max(1, state.questions.length || Number((state.room && state.room.qCount) || 1));
+    var lList = getTeamPlayers(players, ord.left);
+    var rList = getTeamPlayers(players, ord.right);
+    var lMax = Math.max(qTot, lList.length * qTot);
+    var rMax = Math.max(qTot, rList.length * qTot);
+    var elLS = document.getElementById("fbSqScoreL");
+    var elRS = document.getElementById("fbSqScoreR");
+    var elLP = document.getElementById("fbSqProgL");
+    var elRP = document.getElementById("fbSqProgR");
+    if (elLS) elLS.textContent = String(sumField(lList, "score"));
+    if (elRS) elRS.textContent = String(sumField(rList, "score"));
+    if (elLP) elLP.textContent = sumField(lList, "progress") + "/" + lMax + " Qs";
+    if (elRP) elRP.textContent = sumField(rList, "progress") + "/" + rMax + " Qs";
+  }
+
+  function confirmExitMatch(onYes) {
+    var msg = "Match beech mein chhodna chahte hain? Aapka live progress ruk jayega.";
+    if (typeof window.fbConfirm === "function") {
+      window.fbConfirm(msg, {
+        title: "Match Chhodna Hai?",
+        okText: "Haan, Exit",
+        cancelText: "Nahi, Khelo",
+        danger: true
+      }).then(function (ok) {
+        if (ok) onYes();
+      }).catch(function () {});
+    } else if (window.confirm("Match beech mein chhodna chahte hain?")) {
+      onYes();
+    }
   }
 
   function renderQuestion() {
@@ -1584,6 +1642,15 @@
     state.qStartMs = Date.now();
 
     var players = (state.room && state.room.players) || {};
+    var ord = getSideOrder();
+    var lList = getTeamPlayers(players, ord.left);
+    var rList = getTeamPlayers(players, ord.right);
+    var qTot = Math.max(1, state.questions.length || 1);
+    var lMax = Math.max(qTot, lList.length * qTot);
+    var rMax = Math.max(qTot, rList.length * qTot);
+    var lAv = (lList[0] ? avatarCircleHtml(lList[0].avatarId, lList[0].name) : avatarCircleHtml(getMe().avatarId, getMe().name));
+    var rAv = (rList[0] ? avatarCircleHtml(rList[0].avatarId, rList[0].name) : avatarCircleHtml("", "?"));
+
     var letters = ["A", "B", "C", "D"];
     var optsHtml = item.options.map(function (opt, idx) {
       return '<button type="button" class="fb-sq-opt" data-idx="' + idx + '">' +
@@ -1595,15 +1662,30 @@
       '<div class="fb-sq-wrap">' +
         '<div class="fb-sq-top">' +
           '<button type="button" class="fb-sq-back" id="fbSqLeaveBtn">← Exit</button>' +
-          '<div class="fb-sq-room-pill">ROOM: ' + esc(state.roomCode) + '</div>' +
+          '<div class="fb-sq-room-pill">GROUP ' + ord.left + ' • ROOM: ' + esc(state.roomCode) + '</div>' +
         '</div>' +
-        '<div class="fb-sq-scoreboard">' +
-          '<div class="fb-sq-sbox a"><div class="lbl">SQUAD A</div><div class="val" id="fbSqScoreA">' + sumField(getTeamPlayers(players, "A"), "score") + '</div></div>' +
-          '<div class="fb-sq-timer" id="fbSqTimer">⏱ ' + state.timeLeft + 's</div>' +
-          '<div class="fb-sq-sbox b"><div class="lbl">SQUAD B</div><div class="val" id="fbSqScoreB">' + sumField(getTeamPlayers(players, "B"), "score") + '</div></div>' +
+        '<div class="fb-sq-vslive">' +
+          '<div class="fb-sq-vside me">' +
+            '<div class="fb-sq-vtop"><span class="fb-sq-gbadge">GROUP ' + ord.left + '</span></div>' +
+            '<div class="fb-sq-vav">' + lAv + '</div>' +
+            '<div class="fb-sq-vname">' + esc(sideLabelName(lList, getMe().name)) + '</div>' +
+            '<div class="fb-sq-vscore" id="fbSqScoreL">' + sumField(lList, "score") + '</div>' +
+            '<div class="fb-sq-vprog" id="fbSqProgL">' + sumField(lList, "progress") + '/' + lMax + ' Qs</div>' +
+          '</div>' +
+          '<div class="fb-sq-vmid">' +
+            '<div class="fb-sq-vorb">VS</div>' +
+            '<div class="fb-sq-timer" id="fbSqTimer">⏱ ' + state.timeLeft + 's</div>' +
+          '</div>' +
+          '<div class="fb-sq-vside opp">' +
+            '<div class="fb-sq-vtop"><span class="fb-sq-gbadge opp">GROUP ' + ord.right + '</span></div>' +
+            '<div class="fb-sq-vav">' + rAv + '</div>' +
+            '<div class="fb-sq-vname">' + esc(sideLabelName(rList, "Opponent")) + '</div>' +
+            '<div class="fb-sq-vscore" id="fbSqScoreR">' + sumField(rList, "score") + '</div>' +
+            '<div class="fb-sq-vprog" id="fbSqProgR">' + sumField(rList, "progress") + '/' + rMax + ' Qs</div>' +
+          '</div>' +
         '</div>' +
         '<div class="fb-sq-qcard">' +
-          '<div class="fb-sq-qmeta">सवाल ' + (state.qIndex + 1) + ' / ' + state.questions.length + ' • Squad ' + state.myTeam + '</div>' +
+          '<div class="fb-sq-qmeta">सवाल ' + (state.qIndex + 1) + ' / ' + state.questions.length + ' • Group ' + ord.left + '</div>' +
           '<div class="fb-sq-qtext">' + esc(item.q) + '</div>' +
           optsHtml +
         '</div>' +
@@ -1611,7 +1693,8 @@
 
     document.getElementById("fbSqLeaveBtn").onclick = function () {
       if (state.phase === "playing" || state.phase === "countdown") {
-        if (!window.confirm("Match beech mein chhodna chahte hain?")) return;
+        confirmExitMatch(closeScreen);
+        return;
       }
       closeScreen();
     };
@@ -1728,8 +1811,9 @@
     var mode = room.mode || state.selectedMode || "2v2";
     var qCount = Number(room.qCount || state.questions.length || getChapterQuestionCount(room.sub || state.selectedSub, room.ch || state.selectedCh) || 1);
 
-    var teamA = getTeamPlayers(players, "A");
-    var teamB = getTeamPlayers(players, "B");
+    var ord = getSideOrder();
+    var teamA = getTeamPlayers(players, ord.left);
+    var teamB = getTeamPlayers(players, ord.right);
 
     var allP = teamA.concat(teamB);
     allP.sort(function (a, b) {
@@ -1756,6 +1840,51 @@
     var avgTimeB = teamB.length ? (sumField(teamB, "totalTimeSec") / teamB.length) : 0;
     var allDoneA = teamA.length > 0 && teamA.every(function (p) { return !!p.done; });
     var allDoneB = teamB.length > 0 && teamB.every(function (p) { return !!p.done; });
+    var everyoneDone = (teamA.length > 0 && allDoneA) && (teamB.length === 0 || allDoneB);
+
+    if (!everyoneDone && !state.forceShowResult) {
+      var myLocked = state.finalSnapshot || { score: state.score, correct: state.correct, wrong: state.wrong, progress: qCount };
+      var oppPct = Math.min(100, Math.round((progB / maxProgB) * 100));
+      var lAvW = teamA[0] ? avatarCircleHtml(teamA[0].avatarId, teamA[0].name) : avatarCircleHtml(getMe().avatarId, getMe().name);
+      var rAvW = teamB[0] ? avatarCircleHtml(teamB[0].avatarId, teamB[0].name) : avatarCircleHtml("", "?");
+      sc.innerHTML =
+        '<div class="fb-sq-wrap">' +
+          '<div class="fb-sq-top">' +
+            '<button type="button" class="fb-sq-back" id="fbSqWaitExit">← Exit</button>' +
+            '<div class="fb-sq-room-pill">GROUP ' + ord.left + ' • ' + esc(state.roomCode) + '</div>' +
+          '</div>' +
+          '<div class="fb-sq-vslive">' +
+            '<div class="fb-sq-vside me">' +
+              '<div class="fb-sq-vtop"><span class="fb-sq-gbadge">GROUP ' + ord.left + '</span></div>' +
+              '<div class="fb-sq-vav">' + lAvW + '</div>' +
+              '<div class="fb-sq-vname">' + esc(sideLabelName(teamA, getMe().name)) + '</div>' +
+              '<div class="fb-sq-vscore">' + myLocked.score + '</div>' +
+              '<div class="fb-sq-vprog">' + progA + '/' + maxProgA + ' Qs • DONE ✓</div>' +
+            '</div>' +
+            '<div class="fb-sq-vmid"><div class="fb-sq-vorb">VS</div></div>' +
+            '<div class="fb-sq-vside opp">' +
+              '<div class="fb-sq-vtop"><span class="fb-sq-gbadge opp">GROUP ' + ord.right + '</span></div>' +
+              '<div class="fb-sq-vav">' + rAvW + '</div>' +
+              '<div class="fb-sq-vname">' + esc(sideLabelName(teamB, "Opponent")) + '</div>' +
+              '<div class="fb-sq-vscore">' + scoreB + '</div>' +
+              '<div class="fb-sq-vprog">' + progB + '/' + maxProgB + ' Qs • PLAYING...</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="fb-sq-card fb-sq-wait">' +
+            '<div class="fb-sq-wait-ring"></div>' +
+            '<h2>Opponent Ka Intezar Hai...</h2>' +
+            '<p>Aapne sabhi sawal poore kar liye hain (' + myLocked.correct + ' sahi, ' + myLocked.wrong + ' galat). Jaise hi Group ' + ord.right + ' khatam karega, dono ka result ek saath dikhega!</p>' +
+            '<div class="fb-sq-prog-labels"><span>Group ' + ord.left + ': DONE ✓</span><span>Group ' + ord.right + ': ' + progB + '/' + maxProgB + ' Qs (' + oppPct + '%)</span></div>' +
+            '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill b" style="width:' + oppPct + '%;"></div></div>' +
+            '<button type="button" class="fb-sq-wait-btn" id="fbSqForceResBtn">Abhi Result Dekhein</button>' +
+          '</div>' +
+        '</div>';
+      var wExit = document.getElementById("fbSqWaitExit");
+      if (wExit) wExit.onclick = function () { confirmExitMatch(closeScreen); };
+      var fBtn = document.getElementById("fbSqForceResBtn");
+      if (fBtn) fBtn.onclick = function () { state.forceShowResult = true; renderResult(); };
+      return;
+    }
 
     var xpA = Math.max(0, corrA);
     var xpB = Math.max(0, corrB);
@@ -1781,8 +1910,8 @@
       '</div>';
     }
 
-    var winnerText = scoreA > scoreB ? "🏆 Squad A Jeeta!" : (scoreB > scoreA ? "🏆 Squad B Jeeta!" : "🤝 Match Draw!");
-    var myXp = state.myTeam === "A" ? xpA : xpB;
+    var winnerText = scoreA > scoreB ? ("🏆 Group " + ord.left + " Jeeta!") : (scoreB > scoreA ? ("🏆 Group " + ord.right + " Jeeta!") : "🤝 Match Draw!");
+    var myXp = xpA;
     var subText = "+" + myXp + " Battle XP" + (mvp ? (" • MVP: " + mvp.name + " (" + mvp.score + " pts)") : "");
 
     sc.innerHTML =
@@ -1794,9 +1923,9 @@
 
         '<div class="fb-sq-card">' +
           '<div class="fb-sq-res-grid">' +
-            renderTeamBox(teamA, "A", scoreA, allDoneA) +
+            renderTeamBox(teamA, ord.left, scoreA, allDoneA) +
             '<div class="fb-sq-vs-mid"><div class="fb-sq-vs-orb">VS</div><div class="fb-sq-vs-mode">' + esc(mode) + '</div></div>' +
-            renderTeamBox(teamB, "B", scoreB, allDoneB) +
+            renderTeamBox(teamB, ord.right, scoreB, allDoneB) +
           '</div>' +
           '<div class="fb-sq-prog-labels"><span>Squad A: ' + progA + '/' + maxProgA + ' Qs</span><span>Squad B: ' + progB + '/' + maxProgB + ' Qs</span></div>' +
           '<div class="fb-sq-dual-bar">' +
@@ -1811,7 +1940,7 @@
             '<p>' + esc(subText) + '</p>' +
           '</div>' +
           '<table class="fb-sq-table">' +
-            '<thead><tr><th>तुलना</th><th class="col-a">Squad A</th><th class="col-b">Squad B</th></tr></thead>' +
+            '<thead><tr><th>तुलना</th><th class="col-a">Group ' + ord.left + '</th><th class="col-b">Group ' + ord.right + '</th></tr></thead>' +
             '<tbody>' +
               '<tr><td>कुल स्कोर (अंक)</td><td class="' + (scoreA >= scoreB ? "win" : "") + '">' + scoreA + '</td><td class="' + (scoreB > scoreA ? "win" : "") + '">' + scoreB + '</td></tr>' +
               '<tr><td>सही (✓)</td><td class="' + (corrA >= corrB ? "win" : "") + '">' + corrA + ' / ' + maxProgA + '</td><td class="' + (corrB > corrA ? "win" : "") + '">' + corrB + ' / ' + maxProgB + '</td></tr>' +
