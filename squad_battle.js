@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=9)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=10)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -1256,6 +1256,12 @@
             renderLobby();
           }
         } else if (state.phase === "playing") {
+          if (state.myKey && room.players && room.players[state.myKey]) {
+            if ((Number(room.players[state.myKey].score) || 0) < state.score) {
+              room.players[state.myKey].score = state.score;
+              room.players[state.myKey].correct = state.correct;
+            }
+          }
           updateLiveScoreboard();
         } else if (state.phase === "result") {
           renderResult();
@@ -1489,6 +1495,7 @@
 
   function startCountdown() {
     state.phase = "countdown";
+    try { window.history.pushState({ fbSquadLock: 1 }, ""); } catch (e) {}
     state.countdownVal = 3;
     state.qIndex = 0; state.correct = 0; state.wrong = 0; state.skipped = 0;
     state.score = 0; state.totalTimeSec = 0;
@@ -1559,7 +1566,12 @@
         '</div>' +
       '</div>';
 
-    document.getElementById("fbSqLeaveBtn").onclick = closeScreen;
+    document.getElementById("fbSqLeaveBtn").onclick = function () {
+      if (state.phase === "playing" || state.phase === "countdown") {
+        if (!window.confirm("Match beech mein chhodna chahte hain?")) return;
+      }
+      closeScreen();
+    };
     sc.querySelectorAll(".fb-sq-opt").forEach(function (btn) {
       btn.onclick = function () { submitAnswer(Number(btn.dataset.idx)); };
     });
@@ -1587,7 +1599,7 @@
 
     if (chosenIdx === item.answer) {
       state.correct++;
-      state.score += 10 + Math.max(0, Math.round((Q_TIME_SEC - elapsed) * 0.4));
+      state.score += 1;
     } else if (chosenIdx === -1) {
       state.skipped++;
     } else {
@@ -1601,10 +1613,20 @@
       else if (idx === chosenIdx) b.classList.add("wrong");
     });
 
+    if (state.room && state.room.players && state.room.players[state.myKey]) {
+      state.room.players[state.myKey].score = state.score;
+      state.room.players[state.myKey].correct = state.correct;
+      state.room.players[state.myKey].wrong = state.wrong;
+      state.room.players[state.myKey].skipped = state.skipped;
+      state.room.players[state.myKey].progress = state.qIndex + 1;
+      state.room.players[state.myKey].totalTimeSec = state.totalTimeSec;
+    }
+    updateLiveScoreboard();
+
     fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
       score: state.score, correct: state.correct, wrong: state.wrong,
       skipped: state.skipped, progress: state.qIndex + 1, totalTimeSec: state.totalTimeSec
-    });
+    }).catch(function () {});
 
     setTimeout(function () {
       state.qIndex++;
@@ -1615,10 +1637,7 @@
 
   function finishMatch() {
     state.phase = "result";
-    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
-      score: state.score, correct: state.correct, wrong: state.wrong, skipped: state.skipped,
-      progress: state.questions.length, totalTimeSec: state.totalTimeSec, done: true
-    }).then(function () {
+    function showDone() {
       if (state.room && state.room.players && state.room.players[state.myKey]) {
         Object.assign(state.room.players[state.myKey], {
           score: state.score, correct: state.correct, wrong: state.wrong,
@@ -1628,13 +1647,17 @@
       }
       awardSquadXp();
       renderResult();
-    });
+    }
+    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
+      score: state.score, correct: state.correct, wrong: state.wrong, skipped: state.skipped,
+      progress: state.questions.length, totalTimeSec: state.totalTimeSec, done: true
+    }).then(showDone).catch(showDone);
   }
 
   function awardSquadXp() {
     if (state.xpAwarded) return;
     state.xpAwarded = true;
-    var xpGain = Math.max(5, state.correct * 3);
+    var xpGain = Math.max(0, state.correct);
     try {
       if (typeof window.fbAddXP === "function") window.fbAddXP(xpGain, "Squad Clash");
     } catch (e) {}
@@ -1677,8 +1700,8 @@
     var allDoneA = teamA.length > 0 && teamA.every(function (p) { return !!p.done; });
     var allDoneB = teamB.length > 0 && teamB.every(function (p) { return !!p.done; });
 
-    var xpA = Math.max(5, corrA * 3) + (scoreA > scoreB ? 10 : 0);
-    var xpB = Math.max(5, corrB * 3) + (scoreB > scoreA ? 10 : 0);
+    var xpA = Math.max(0, corrA);
+    var xpB = Math.max(0, corrB);
 
     function renderTeamBox(list, letter, score, allDone) {
       var l = letter.toLowerCase();
@@ -1785,6 +1808,12 @@
     bindExitHooks();
     startIncomingInvitePoll();
     startInviteReplyPoll();
+    window.addEventListener("popstate", function () {
+      if (state.phase === "playing" || state.phase === "countdown") {
+        try { window.history.pushState({ fbSquadLock: 1 }, ""); } catch (e) {}
+        showToast("Match chal raha hai! Nikalne ke liye Exit dabayein.", true);
+      }
+    });
     // Auto-join if user opens ?squad=FB-409 invite link
     try {
       var sp = new URLSearchParams(window.location.search).get("squad");
