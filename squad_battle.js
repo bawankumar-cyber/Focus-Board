@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=7)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=8)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -23,10 +23,11 @@
   var ROOM_ROOT = "id_challenges/squad_rooms";
   var PRESENCE_ROOT = "id_challenges/squad_presence";
   var INVITES_ROOT = "id_challenges/squad_invites";
+  var REPLIES_ROOT = "id_challenges/squad_invite_replies";
   var INVITE_COOLDOWN_SEC = 10;
-  var PRESENCE_PING_MS = 5000;
-  var PRESENCE_OFFLINE_MS = 12000;
-  var ROOM_PLAYER_TIMEOUT_MS = 14000;
+  var PRESENCE_PING_MS = 6000;
+  var PRESENCE_OFFLINE_MS = 32000;
+  var ROOM_PLAYER_TIMEOUT_MS = 32000;
   var DRAWER_REFRESH_MS = 3500;
   var SCREEN_ID = "fbSquadScreen";
   var PICKER_ID = "fbModePickerModal";
@@ -80,6 +81,7 @@
     presenceTimerId: null,
     invitePollId: null,
     drawerTimerId: null,
+    replyPollId: null,
     dismissedInvites: {},
     activeInvite: null
   };
@@ -111,7 +113,7 @@
     el.textContent = msg;
     el.className = "fb-sq-toast show " + (isErr ? "err" : "ok");
     clearTimeout(el.__t);
-    el.__t = setTimeout(function () { el.className = "fb-sq-toast"; }, 2600);
+    el.__t = setTimeout(function () { el.className = "fb-sq-toast"; }, isErr ? 4200 : 2600);
   }
 
   function getActiveClass() {
@@ -618,6 +620,27 @@
     var base = INVITES_ROOT + "/" + encodeURIComponent(targetKey);
     return roomCode ? (base + "/" + encodeURIComponent(roomCode)) : base;
   }
+  function repliesPath(hostKey, replyId) {
+    var base = REPLIES_ROOT + "/" + encodeURIComponent(hostKey);
+    return replyId ? (base + "/" + encodeURIComponent(replyId)) : base;
+  }
+  function startInviteReplyPoll() {
+    if (state.replyPollId) clearInterval(state.replyPollId);
+    state.replyPollId = setInterval(function () {
+      if (!state.roomCode || state.phase !== "lobby" || !state.myKey || document.hidden) return;
+      fbGet(repliesPath(state.myKey)).then(function (map) {
+        if (!map || typeof map !== "object" || map.error) return;
+        Object.keys(map).forEach(function (rid) {
+          var rep = map[rid];
+          if (!rep) return;
+          fbDelete(repliesPath(state.myKey, rid));
+          if (rep.status === "rejected" && String(rep.roomCode || "") === String(state.roomCode)) {
+            showToast("❌ " + (rep.targetName || "Friend") + " ne aapka invite reject kar diya!", true);
+          }
+        });
+      }).catch(function () {});
+    }, 1500);
+  }
 
   /* ---------- PRESENCE & FREE FIRE INVITE DRAWER ---------- */
   function publishPresence(forcedStatus, useKeepalive) {
@@ -765,7 +788,8 @@
           var p = map[k];
           if (!p || k === me.key) return;
           if (String(p.cls || "12") !== myCls) return;
-          var age = now - (Number(p.lastSeen) || 0);
+          var rawAge = now - (Number(p.lastSeen) || 0);
+          var age = rawAge < 0 ? 0 : rawAge;
           var st = "offline";
           if (p.status !== "offline" && age < PRESENCE_OFFLINE_MS) {
             st = (p.status === "playing") ? "playing" : "online";
@@ -951,7 +975,18 @@
       state.dismissedInvites[sig] = true;
       state.activeInvite = null;
       hideAllIncomingInviteUI();
-      fbDelete(invitesPath(getMe().key, inv.roomCode));
+      var me = getMe();
+      if (inv.fromKey) {
+        var rid = String(inv.sentAt || Date.now()) + "_" + me.key;
+        fbPut(repliesPath(inv.fromKey, rid), {
+          targetKey: me.key,
+          targetName: me.name,
+          roomCode: inv.roomCode,
+          status: "rejected",
+          at: Date.now()
+        }).catch(function () {});
+      }
+      fbDelete(invitesPath(me.key, inv.roomCode));
     }
 
     if (isUserInActiveQuiz()) {
@@ -1704,6 +1739,7 @@
     startPresenceLoop();
     bindExitHooks();
     startIncomingInvitePoll();
+    startInviteReplyPoll();
     // Auto-join if user opens ?squad=FB-409 invite link
     try {
       var sp = new URLSearchParams(window.location.search).get("squad");
