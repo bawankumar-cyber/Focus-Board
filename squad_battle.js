@@ -1,0 +1,1119 @@
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=2)
+ * Combined release:
+ *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
+ *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
+ *     NO extra button clutter below #fbChSendBtn!
+ *     - Choosing "1v1" opens the original Friend ID Battle tab untouched.
+ *     - Choosing "2v2 / 3v3 / 4v4 / 1v2 / 1v4" opens the live Squad Clash lobby in that mode.
+ *  2) Pro Esports Two-Box Result Screen (Squad A box vs Squad B box, stacked avatars,
+ *     center VS + mode pill, dual progress bars, emerald Winner + MVP banner,
+ *     Team Comparison table, gold Rematch + dark Exit buttons).
+ *  3) Real online multiplayer sync via Firebase RTDB (/squad_battles/{roomCode}),
+ *     100% isolated from existing 1v1 (/id_challenges / battle_1v1.js).
+ *  4) Class 10th / 12th strict isolation. Zero private data shared.
+ */
+(function () {
+  "use strict";
+  if (window.__FB_SQUAD_BATTLE_INIT__) return;
+  window.__FB_SQUAD_BATTLE_INIT__ = true;
+
+  var DB_URL = "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
+  var SCREEN_ID = "fbSquadScreen";
+  var PICKER_ID = "fbModePickerModal";
+  var STYLE_ID = "fbSquadStyles";
+  var POLL_MS = 1400;
+  var Q_TIME_SEC = 15;
+
+  var MODES = {
+    "1v1": { a: 1, b: 1, label: "1v1", sub: "Classic Duel", tag: "CLASSIC", color: "#f59e0b", bg: "#2a1e10", pillBg: "#442e14" },
+    "2v2": { a: 2, b: 2, label: "2v2", sub: "Duo Clash",    tag: "LIVE",    color: "#38bdf8", bg: "#0f223a", pillBg: "#163a5c" },
+    "3v3": { a: 3, b: 3, label: "3v3", sub: "Trio Clash",   tag: "LIVE",    color: "#2dd4bf", bg: "#0d272a", pillBg: "#124244" },
+    "4v4": { a: 4, b: 4, label: "4v4", sub: "Full Squad",   tag: "LIVE",    color: "#a855f7", bg: "#231438", pillBg: "#381e58" },
+    "1v2": { a: 1, b: 2, label: "1v2", sub: "Solo vs Duo",  tag: "LIVE",    color: "#fb923c", bg: "#2e1810", pillBg: "#4c2616" },
+    "1v4": { a: 1, b: 4, label: "1v4", sub: "Solo vs 4",    tag: "LIVE",    color: "#f43f5e", bg: "#2e1220", pillBg: "#4c1a30" }
+  };
+
+  var bypassModePicker = false;
+
+  var state = {
+    phase: "lobby", // lobby | countdown | playing | result
+    roomCode: "",
+    room: null,
+    isHost: false,
+    myKey: "",
+    myTeam: "A",
+    selectedMode: "2v2",
+    selectedSub: "",
+    selectedCh: "",
+    selectedCount: 10,
+    questions: [],
+    qIndex: 0,
+    correct: 0,
+    wrong: 0,
+    skipped: 0,
+    score: 0,
+    totalTimeSec: 0,
+    qStartMs: 0,
+    timeLeft: Q_TIME_SEC,
+    timerId: null,
+    pollId: null,
+    countdownId: null,
+    countdownVal: 3,
+    answeredLock: false,
+    xpAwarded: false
+  };
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function initials(name) {
+    var parts = String(name || "S").trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) return "S";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+
+  function formatTime(sec) {
+    var s = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m > 0 ? (m + "m " + (r < 10 ? "0" : "") + r + "s") : (r + "s");
+  }
+
+  function showToast(msg, isErr) {
+    ensureContainers();
+    var el = document.getElementById("fbSquadToast");
+    if (!el) return;
+    el.textContent = msg;
+    el.className = "fb-sq-toast show " + (isErr ? "err" : "ok");
+    clearTimeout(el.__t);
+    el.__t = setTimeout(function () { el.className = "fb-sq-toast"; }, 2600);
+  }
+
+  function getActiveClass() {
+    try {
+      if (typeof window.fbGetActiveClass === "function") {
+        var c = String(window.fbGetActiveClass());
+        if (c === "10" || c === "12") return c;
+      }
+      var ls = localStorage.getItem("fb_active_class_v1") || localStorage.getItem("focusBoardClass") || "";
+      if (ls.indexOf("10") !== -1) return "10";
+    } catch (e) {}
+    return "12";
+  }
+
+  function getClassLabel(cls) {
+    return cls === "10" ? "Class 10th" : "Class 12th Arts";
+  }
+
+  function getMe() {
+    var prof = {};
+    try { prof = JSON.parse(localStorage.getItem("studentProfile") || "{}"); } catch (e) {}
+    var fbId = "";
+    try {
+      fbId = localStorage.getItem("fb_account_fbid_v1") || localStorage.getItem("fb_permanent_id_v1") || "";
+    } catch (e) {}
+    var key = (fbId || localStorage.getItem("fb_squad_guest_key_v1") || "").replace(/[^A-Za-z0-9_-]/g, "");
+    if (!key) {
+      key = "G_" + Math.random().toString(36).slice(2, 9).toUpperCase();
+      try { localStorage.setItem("fb_squad_guest_key_v1", key); } catch (e) {}
+    }
+    var avatarId = "";
+    try {
+      if (typeof window.fbGetMyAvatarId === "function") avatarId = window.fbGetMyAvatarId() || "";
+    } catch (e) {}
+    return {
+      key: key,
+      fbId: String(fbId || "").trim().toUpperCase() || ("FB-" + getActiveClass() + "-GUEST"),
+      name: String(prof.name || "Student").trim().slice(0, 22) || "Student",
+      avatarId: avatarId
+    };
+  }
+
+  function genRoomCode() {
+    return "FB-" + Math.floor(100 + Math.random() * 900);
+  }
+
+  function getSubjectsForClass(cls) {
+    var out = [];
+    if (typeof allQuestions === "undefined" || !allQuestions) return out;
+    Object.keys(allQuestions).forEach(function (k) {
+      if (cls === "10") {
+        if (k.indexOf("10_") === 0) out.push(k);
+      } else {
+        if (k.indexOf("10_") !== 0) out.push(k);
+      }
+    });
+    return out;
+  }
+
+  function displaySubName(subKey) {
+    return String(subKey || "").replace(/^10_/, "").replace(/([a-z])([A-Z])/g, "$1 $2");
+  }
+
+  function getChaptersForSub(subKey) {
+    if (typeof allQuestions === "undefined" || !allQuestions || !allQuestions[subKey]) return [];
+    return Object.keys(allQuestions[subKey]).filter(function (ch) {
+      return Array.isArray(allQuestions[subKey][ch]) && allQuestions[subKey][ch].length > 0;
+    });
+  }
+
+  function shuffle(arr) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  function buildQuestions(subKey, chKey, count) {
+    var pool = [];
+    try {
+      if (allQuestions && allQuestions[subKey] && Array.isArray(allQuestions[subKey][chKey])) {
+        pool = allQuestions[subKey][chKey].filter(function (x) {
+          return x && x.q && Array.isArray(x.options) && x.options.length >= 2 && typeof x.answer === "number";
+        });
+      }
+    } catch (e) {}
+    return shuffle(pool).slice(0, Math.min(count, pool.length)).map(function (item) {
+      return {
+        q: String(item.q),
+        options: item.options.slice(0, 4).map(String),
+        answer: Number(item.answer)
+      };
+    });
+  }
+
+  function avatarCircleHtml(avId, name, extraClass) {
+    var cls = "fb-sq-av" + (extraClass ? " " + extraClass : "");
+    try {
+      if (typeof window.fbGetAvatarHtml === "function" && avId) {
+        return '<span class="' + cls + '">' + window.fbGetAvatarHtml(avId) + '</span>';
+      }
+    } catch (e) {}
+    return '<span class="' + cls + ' fb-sq-av-init">' + esc(initials(name)) + '</span>';
+  }
+
+  /* ---------- STYLES ---------- */
+  function injectStyles() {
+    if (document.getElementById(STYLE_ID)) return;
+    var st = document.createElement("style");
+    st.id = STYLE_ID;
+    st.textContent = [
+      /* 1) BATTLE MODE PICKER POPUP */
+      "#fbModePickerModal {",
+      "  position: fixed; inset: 0; z-index: 99990; display: none;",
+      "  align-items: center; justify-content: center; padding: 16px;",
+      "  background: rgba(5, 9, 18, 0.72);",
+      "  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);",
+      "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;",
+      "}",
+      "#fbModePickerModal.open { display: flex; }",
+      ".fb-mp-card {",
+      "  width: 100%; max-width: 390px; border-radius: 22px;",
+      "  background: linear-gradient(180deg, #0f1930 0%, #0b1324 100%);",
+      "  border: 1.5px solid rgba(251, 191, 36, 0.78);",
+      "  box-shadow: 0 0 28px rgba(251, 191, 36, 0.22), 0 20px 48px rgba(0, 0, 0, 0.65);",
+      "  padding: 18px 16px 15px; box-sizing: border-box; color: #f8fafc;",
+      "  animation: fbMpPop 0.18s ease-out;",
+      "}",
+      "@keyframes fbMpPop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }",
+      ".fb-mp-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }",
+      ".fb-mp-badge { font-size: 9.5px; font-weight: 900; letter-spacing: 0.7px; padding: 4px 10px; border-radius: 999px; background: #442a10; border: 1px solid rgba(251,191,36,0.7); color: #fef08a; }",
+      ".fb-mp-close { width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.38); background: #1e293b; color: #e2e8f0; font-size: 15px; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }",
+      ".fb-mp-title { font-size: 18px; font-weight: 900; color: #f8fafc; margin: 0 0 3px; }",
+      ".fb-mp-sub { font-size: 11.5px; color: #94a3b8; margin: 0 0 13px; }",
+      ".fb-mp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 13px; }",
+      ".fb-mp-opt {",
+      "  border-radius: 14px; padding: 10px 6px 9px; text-align: center; cursor: pointer;",
+      "  display: flex; flex-direction: column; align-items: center; gap: 4px;",
+      "  transition: transform 0.14s ease, filter 0.14s ease; box-sizing: border-box;",
+      "}",
+      ".fb-mp-opt:active { transform: scale(0.95); filter: brightness(1.1); }",
+      ".fb-mp-opt .tag { font-size: 8px; font-weight: 900; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 99px; }",
+      ".fb-mp-opt .lbl { font-size: 20px; font-weight: 900; color: #f8fafc; line-height: 1.08; }",
+      ".fb-mp-opt .desc { font-size: 9.5px; color: #cbd5e1; font-weight: 600; }",
+      ".fb-mp-join { display: flex; gap: 8px; margin-bottom: 9px; }",
+      ".fb-mp-join input { flex: 1; height: 38px; border-radius: 11px; border: 1px solid rgba(100,116,139,0.55); background: #0a101e; color: #f8fafc; padding: 0 11px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; box-sizing: border-box; }",
+      ".fb-mp-join button { height: 38px; padding: 0 16px; border: none; border-radius: 11px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 900; cursor: pointer; }",
+      ".fb-mp-foot { text-align: center; font-size: 10px; color: #94a3b8; }",
+
+      /* 2) FULL-SCREEN SQUAD CLASH */
+      "#fbSquadScreen {",
+      "  position: fixed; inset: 0; z-index: 99992; display: none; flex-direction: column;",
+      "  background: radial-gradient(circle at top, #132145 0%, #090e1c 56%, #060a14 100%);",
+      "  color: #f8fafc; overflow-y: auto; -webkit-overflow-scrolling: touch;",
+      "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;",
+      "}",
+      "#fbSquadScreen.open { display: flex; }",
+      ".fb-sq-wrap { width: 100%; max-width: 460px; margin: 0 auto; padding: 13px 13px 28px; box-sizing: border-box; }",
+      ".fb-sq-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }",
+      ".fb-sq-back { height: 33px; padding: 0 11px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.34); background: rgba(22,32,54,0.9); color: #e2e8f0; font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; }",
+      ".fb-sq-title { font-size: 17px; font-weight: 900; color: #fef08a; }",
+      ".fb-sq-room-pill { padding: 5px 11px; border-radius: 999px; border: 1.5px solid #38bdf8; background: rgba(12, 34, 58, 0.92); color: #bae6fd; font-size: 11px; font-weight: 800; letter-spacing: 0.35px; white-space: nowrap; cursor: pointer; }",
+      ".fb-sq-sub-pill { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(251,191,36,0.55); background: rgba(38, 30, 22, 0.92); color: #fef08a; font-size: 10.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72%; }",
+
+      ".fb-sq-card { border-radius: 18px; border: 1.4px solid rgba(56, 75, 110, 0.85); background: rgba(14, 22, 40, 0.92); padding: 12px; margin-bottom: 11px; box-shadow: 0 10px 26px rgba(0,0,0,0.38); }",
+      ".fb-sq-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }",
+      ".fb-sq-mode { height: 37px; border-radius: 11px; border: 1.4px solid rgba(99,130,196,0.45); background: rgba(20,32,66,0.9); color: #e2e8f0; font-size: 13px; font-weight: 800; cursor: pointer; }",
+      ".fb-sq-mode.active { border-color: #fbbf24; background: linear-gradient(135deg, rgba(161,138,60,0.55), rgba(113,96,40,0.55)); color: #fef9c3; box-shadow: 0 0 10px rgba(251,191,36,0.28); }",
+      ".fb-sq-mode:disabled { opacity: 0.65; cursor: not-allowed; }",
+
+      ".fb-sq-row { display: flex; gap: 8px; margin-bottom: 8px; }",
+      ".fb-sq-sel { width: 100%; height: 37px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.32); background: #0a101e; color: #e2e8f0; padding: 0 9px; font-size: 12px; font-weight: 600; box-sizing: border-box; }",
+
+      ".fb-sq-teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 7px; margin: 11px 0; }",
+      ".fb-sq-team { border-radius: 13px; padding: 8px; min-height: 88px; display: flex; flex-direction: column; gap: 6px; }",
+      ".fb-sq-team.a { background: rgba(13, 34, 52, 0.9); border: 1.2px solid rgba(45, 212, 191, 0.65); }",
+      ".fb-sq-team.b { background: rgba(38, 18, 36, 0.9); border: 1.2px solid rgba(248, 113, 113, 0.65); }",
+      ".fb-sq-team-hd { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 800; }",
+      ".fb-sq-team.a .fb-sq-team-hd { color: #5eead4; }",
+      ".fb-sq-team.b .fb-sq-team-hd { color: #fca5a5; }",
+      ".fb-sq-vs { display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; color: #fbbf24; }",
+      ".fb-sq-slot { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 8px; font-size: 10.5px; font-weight: 700; min-height: 29px; box-sizing: border-box; }",
+      ".fb-sq-slot.filled.a { background: rgba(20,184,166,0.16); border: 1px solid rgba(45,212,191,0.42); color: #f0fdfa; }",
+      ".fb-sq-slot.filled.b { background: rgba(244,63,94,0.16); border: 1px solid rgba(251,113,133,0.42); color: #fff1f2; }",
+      ".fb-sq-slot.empty { background: rgba(10,16,28,0.65); border: 1px dashed rgba(148,163,184,0.38); color: #94a3b8; cursor: pointer; justify-content: center; font-weight: 600; }",
+      ".fb-sq-av { width: 22px; height: 22px; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border: 1.5px solid rgba(255,255,255,0.75); }",
+      ".fb-sq-av img, .fb-sq-av svg { width: 100%; height: 100%; object-fit: cover; display: block; }",
+      ".fb-sq-av-init { background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; font-size: 10px; font-weight: 900; }",
+      ".fb-sq-pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }",
+
+      ".fb-sq-actions { display: grid; grid-template-columns: 1.12fr 1fr; gap: 9px; margin-top: 9px; }",
+      ".fb-sq-btn-start { height: 42px; border: none; border-radius: 12px; background: linear-gradient(135deg, #67e8f9, #38bdf8); color: #082032; font-size: 13px; font-weight: 900; cursor: pointer; }",
+      ".fb-sq-btn-start:disabled { opacity: 0.55; cursor: not-allowed; }",
+      ".fb-sq-btn-inv { height: 42px; border-radius: 12px; border: 1.5px solid #fbbf24; background: rgba(20,30,56,0.92); color: #fef08a; font-size: 12px; font-weight: 800; cursor: pointer; }",
+      ".fb-sq-btn-wa { width: 100%; height: 35px; margin-top: 8px; border-radius: 10px; border: 1px solid rgba(34,197,94,0.55); background: rgba(20,83,45,0.38); color: #bbf7d0; font-size: 11.5px; font-weight: 800; cursor: pointer; }",
+      ".fb-sq-joinbar { display: flex; gap: 8px; margin-top: 9px; }",
+      ".fb-sq-joinbar input { flex: 1; height: 37px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.35); background: #0a101e; color: #f8fafc; padding: 0 10px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; box-sizing: border-box; }",
+      ".fb-sq-joinbar button { height: 37px; padding: 0 15px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }",
+      ".fb-sq-note { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: rgba(16,185,129,0.12); border: 1px solid rgba(52,211,153,0.34); color: #a7f3d0; font-size: 10.5px; line-height: 1.4; }",
+
+      /* Quiz Screen */
+      ".fb-sq-scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 11px; }",
+      ".fb-sq-sbox { border-radius: 12px; padding: 8px 10px; text-align: center; }",
+      ".fb-sq-sbox.a { background: rgba(14,48,56,0.88); border: 1px solid rgba(45,212,191,0.65); }",
+      ".fb-sq-sbox.b { background: rgba(56,20,40,0.88); border: 1px solid rgba(248,113,113,0.65); }",
+      ".fb-sq-sbox .lbl { font-size: 10px; font-weight: 800; opacity: 0.85; }",
+      ".fb-sq-sbox .val { font-size: 20px; font-weight: 900; line-height: 1.15; margin-top: 2px; }",
+      ".fb-sq-timer { padding: 6px 11px; border-radius: 999px; background: #1e293b; border: 1.5px solid #fbbf24; color: #fef08a; font-size: 13px; font-weight: 900; }",
+      ".fb-sq-qcard { border-radius: 16px; background: rgba(15,23,42,0.95); border: 1px solid rgba(148,163,184,0.28); padding: 14px; }",
+      ".fb-sq-qmeta { font-size: 11px; font-weight: 800; color: #7dd3fc; margin-bottom: 7px; }",
+      ".fb-sq-qtext { font-size: 15px; font-weight: 800; color: #f8fafc; line-height: 1.45; margin-bottom: 12px; }",
+      ".fb-sq-opt { width: 100%; text-align: left; padding: 11px 12px; margin-bottom: 8px; border-radius: 11px; border: 1.5px solid rgba(148,163,184,0.28); background: rgba(30,41,59,0.72); color: #f1f5f9; font-size: 13.5px; font-weight: 700; cursor: pointer; display: flex; gap: 9px; align-items: center; }",
+      ".fb-sq-opt.correct { border-color: #22c55e; background: rgba(22,163,74,0.28); color: #dcfce7; }",
+      ".fb-sq-opt.wrong { border-color: #ef4444; background: rgba(220,38,38,0.26); color: #fee2e2; }",
+      ".fb-sq-opt .k { width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,0.1); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; flex-shrink: 0; }",
+
+      /* Countdown */
+      ".fb-sq-cd { text-align: center; padding: 76px 16px; }",
+      ".fb-sq-cd-num { font-size: 72px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 28px rgba(251,191,36,0.55); line-height: 1; }",
+
+      /* 3) PRO ESPORTS TWO-BOX RESULT SCREEN */
+      ".fb-sq-res-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; }",
+      ".fb-sq-teambox { border-radius: 15px; padding: 10px 8px 9px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }",
+      ".fb-sq-teambox.a { background: linear-gradient(180deg, #0d2638 0%, #0b1c2a 100%); border: 1.5px solid #2dd4bf; }",
+      ".fb-sq-teambox.b { background: linear-gradient(180deg, #2b1326 0%, #1d0e1c 100%); border: 1.5px solid #f87171; }",
+      ".fb-sq-avstack { display: flex; align-items: center; justify-content: center; margin-bottom: 2px; }",
+      ".fb-sq-avstack .fb-sq-av { width: 32px; height: 32px; border-width: 2px; margin-left: -8px; }",
+      ".fb-sq-avstack .fb-sq-av:first-child { margin-left: 0; border-color: #fde047; }",
+      ".fb-sq-tb-label { font-size: 11px; font-weight: 900; letter-spacing: 0.6px; }",
+      ".fb-sq-teambox.a .fb-sq-tb-label { color: #5eead4; }",
+      ".fb-sq-teambox.b .fb-sq-tb-label { color: #fca5a5; }",
+      ".fb-sq-tb-score { font-size: 27px; font-weight: 900; color: #fde047; line-height: 1.05; margin-bottom: 3px; }",
+      ".fb-sq-tb-member { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 3.5px 6px; border-radius: 7px; font-size: 9.5px; font-weight: 700; box-sizing: border-box; }",
+      ".fb-sq-tb-member.a { background: rgba(20,184,166,0.16); border: 1px solid rgba(45,212,191,0.38); color: #f0fdfa; }",
+      ".fb-sq-tb-member.b { background: rgba(244,63,94,0.16); border: 1px solid rgba(248,113,113,0.38); color: #fff1f2; }",
+      ".fb-sq-tb-member.mvp { background: rgba(120,53,15,0.45); border: 1px solid #fbbf24; color: #fef9c3; }",
+      ".fb-sq-tb-member .mn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: left; }",
+      ".fb-sq-tb-member .ms { font-weight: 900; flex-shrink: 0; color: #fef08a; }",
+      ".fb-sq-tb-stat { margin-top: 3px; font-size: 8px; font-weight: 900; letter-spacing: 0.5px; padding: 2px 8px; border-radius: 99px; }",
+      ".fb-sq-teambox.a .fb-sq-tb-stat { background: #103e36; border: 1px solid #34d399; color: #a7f3d0; }",
+      ".fb-sq-teambox.b .fb-sq-tb-stat { background: #3a162a; border: 1px solid #f87171; color: #fecaca; }",
+
+      ".fb-sq-vs-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }",
+      ".fb-sq-vs-orb { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #f97316, #ea580c); border: 2px solid #fde047; color: #fff; font-size: 13px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 14px rgba(249,115,22,0.45); }",
+      ".fb-sq-vs-mode { font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: #1e293b; border: 1px solid #475569; color: #cbd5e1; }",
+
+      ".fb-sq-prog-labels { display: flex; justify-content: space-between; font-size: 9.5px; color: #94a3b8; margin: 9px 2px 4px; }",
+      ".fb-sq-dual-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }",
+      ".fb-sq-bar-track { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; }",
+      ".fb-sq-bar-fill.a { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #10b981, #2dd4bf); transition: width 0.35s ease; }",
+      ".fb-sq-bar-fill.b { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #fb923c, #f43f5e); transition: width 0.35s ease; }",
+
+      ".fb-sq-win-banner { text-align: center; padding: 14px 12px; border-radius: 16px; background: linear-gradient(135deg, rgba(16,84,62,0.92), rgba(14,48,46,0.92)); border: 1.5px solid #34d399; margin-bottom: 12px; }",
+      ".fb-sq-win-banner h2 { font-size: 20px; font-weight: 900; color: #fef9c3; margin: 4px 0 3px; }",
+      ".fb-sq-win-banner p { font-size: 11px; font-weight: 700; color: #a7f3d0; margin: 0; }",
+
+      ".fb-sq-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }",
+      ".fb-sq-table th { font-size: 11px; font-weight: 800; padding: 6px 6px 9px; border-bottom: 1px solid #334155; text-align: center; color: #94a3b8; }",
+      ".fb-sq-table th:first-child { text-align: left; }",
+      ".fb-sq-table th.col-a { color: #5eead4; }",
+      ".fb-sq-table th.col-b { color: #fca5a5; }",
+      ".fb-sq-table td { padding: 9px 6px; border-bottom: 1px solid #1e293b; text-align: center; font-weight: 700; color: #cbd5e1; }",
+      ".fb-sq-table td:first-child { text-align: left; font-weight: 600; color: #e2e8f0; }",
+      ".fb-sq-table td.win { color: #34d399; font-weight: 900; }",
+
+      ".fb-sq-res-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }",
+      ".fb-sq-btn-rematch { height: 44px; border-radius: 13px; border: 1px solid #fef08a; background: linear-gradient(135deg, #fde047, #f59e0b); color: #0f172a; font-size: 13.5px; font-weight: 900; cursor: pointer; }",
+      ".fb-sq-btn-exit { height: 44px; border-radius: 13px; border: 1px solid #64748b; background: #182236; color: #e2e8f0; font-size: 13.5px; font-weight: 800; cursor: pointer; }",
+
+      "#fbSquadToast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(16px); z-index: 99999; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: nowrap; }",
+      "#fbSquadToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }",
+      "#fbSquadToast.ok { background: #0f766e; color: #f0fdfa; border: 1px solid #2dd4bf; }",
+      "#fbSquadToast.err { background: #991b1b; color: #fef2f2; border: 1px solid #f87171; }"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+
+  function ensureContainers() {
+    injectStyles();
+    if (!document.getElementById(SCREEN_ID)) {
+      var sc = document.createElement("div");
+      sc.id = SCREEN_ID;
+      document.body.appendChild(sc);
+    }
+    if (!document.getElementById(PICKER_ID)) {
+      var mp = document.createElement("div");
+      mp.id = PICKER_ID;
+      document.body.appendChild(mp);
+    }
+    if (!document.getElementById("fbSquadToast")) {
+      var t = document.createElement("div");
+      t.id = "fbSquadToast";
+      document.body.appendChild(t);
+    }
+    return document.getElementById(SCREEN_ID);
+  }
+
+  /* ---------- MODE PICKER POPUP ---------- */
+  function openModePicker() {
+    ensureContainers();
+    var mp = document.getElementById(PICKER_ID);
+    var cardsHtml = Object.keys(MODES).map(function (mk) {
+      var m = MODES[mk];
+      return '<button type="button" class="fb-mp-opt" data-pick="' + mk + '" ' +
+        'style="background:' + m.bg + ';border:1.5px solid ' + m.color + ';">' +
+        '<span class="tag" style="background:' + m.pillBg + ';border:1px solid ' + m.color + ';color:' + m.color + ';">' + m.tag + '</span>' +
+        '<span class="lbl">' + m.label + '</span>' +
+        '<span class="desc">' + m.sub + '</span>' +
+      '</button>';
+    }).join("");
+
+    mp.innerHTML =
+      '<div class="fb-mp-card">' +
+        '<div class="fb-mp-top">' +
+          '<span class="fb-mp-badge">BATTLE MODES</span>' +
+          '<button type="button" class="fb-mp-close" id="fbMpCloseBtn" aria-label="Close">✕</button>' +
+        '</div>' +
+        '<h3 class="fb-mp-title">Choose Your Battle Mode</h3>' +
+        '<p class="fb-mp-sub">Select any mode to start or join a live match</p>' +
+        '<div class="fb-mp-grid">' + cardsHtml + '</div>' +
+        '<div class="fb-mp-join">' +
+          '<input id="fbMpJoinInput" placeholder="Room Code (e.g. FB-409)" maxlength="10" />' +
+          '<button type="button" id="fbMpJoinBtn">JOIN</button>' +
+        '</div>' +
+        '<div class="fb-mp-foot">1v1 → Friend ID Battle • 2v2–1v4 → Live Squad Lobby</div>' +
+      '</div>';
+
+    mp.classList.add("open");
+
+    document.getElementById("fbMpCloseBtn").onclick = closeModePicker;
+    mp.onclick = function (ev) { if (ev.target === mp) closeModePicker(); };
+
+    document.getElementById("fbMpJoinBtn").onclick = function () {
+      var code = (document.getElementById("fbMpJoinInput") || {}).value || "";
+      if (!String(code).trim()) { showToast("Room Code daalein (e.g. FB-409)", true); return; }
+      closeModePicker();
+      joinRoomByCode(code);
+    };
+
+    mp.querySelectorAll("[data-pick]").forEach(function (btn) {
+      btn.onclick = function () {
+        var mode = btn.dataset.pick;
+        closeModePicker();
+        if (mode === "1v1") {
+          // Open original Friend ID 1v1 tab cleanly
+          var tabBtn = document.querySelector('.fb-idm-tab[data-tab="challenge"]');
+          if (tabBtn) {
+            bypassModePicker = true;
+            tabBtn.click();
+          }
+        } else {
+          state.selectedMode = mode;
+          createHostRoom(mode);
+        }
+      };
+    });
+  }
+
+  function closeModePicker() {
+    var mp = document.getElementById(PICKER_ID);
+    if (mp) mp.classList.remove("open");
+  }
+
+  function stopTimers() {
+    if (state.pollId) { clearInterval(state.pollId); state.pollId = null; }
+    if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+    if (state.countdownId) { clearInterval(state.countdownId); state.countdownId = null; }
+  }
+
+  function closeScreen() {
+    stopTimers();
+    var sc = document.getElementById(SCREEN_ID);
+    if (sc) sc.classList.remove("open");
+    state.phase = "lobby";
+  }
+
+  /* ---------- FIREBASE HELPERS ---------- */
+  function fbGet(path) {
+    return fetch(DB_URL + "/" + path + ".json").then(function (r) { return r.json(); });
+  }
+  function fbPatch(path, obj) {
+    return fetch(DB_URL + "/" + path + ".json", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(obj)
+    }).then(function (r) { return r.json(); });
+  }
+  function fbPut(path, obj) {
+    return fetch(DB_URL + "/" + path + ".json", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(obj)
+    }).then(function (r) { return r.json(); });
+  }
+
+  function getTeamPlayers(players, team) {
+    var arr = [];
+    Object.keys(players || {}).forEach(function (k) {
+      if (players[k] && players[k].team === team) {
+        arr.push(Object.assign({ key: k }, players[k]));
+      }
+    });
+    arr.sort(function (a, b) { return (a.joinedAt || 0) - (b.joinedAt || 0); });
+    return arr;
+  }
+
+  function countTeam(players, team) {
+    return getTeamPlayers(players, team).length;
+  }
+
+  function sumField(list, field) {
+    return list.reduce(function (s, p) { return s + (Number(p[field]) || 0); }, 0);
+  }
+
+  /* ---------- CREATE / JOIN ROOM ---------- */
+  function createHostRoom(forceMode) {
+    ensureContainers();
+    if (forceMode && MODES[forceMode]) state.selectedMode = forceMode;
+    var me = getMe();
+    var cls = getActiveClass();
+    var subs = getSubjectsForClass(cls);
+    var subKey = state.selectedSub && subs.indexOf(state.selectedSub) !== -1 ? state.selectedSub : (subs[0] || "");
+    var chs = getChaptersForSub(subKey);
+    var chKey = state.selectedCh && chs.indexOf(state.selectedCh) !== -1 ? state.selectedCh : (chs[0] || "");
+
+    state.selectedSub = subKey;
+    state.selectedCh = chKey;
+    state.roomCode = genRoomCode();
+    state.isHost = true;
+    state.myKey = me.key;
+    state.myTeam = "A";
+    state.xpAwarded = false;
+    state.phase = "lobby";
+
+    var roomObj = {
+      code: state.roomCode,
+      cls: cls,
+      mode: state.selectedMode,
+      sub: subKey,
+      ch: chKey,
+      qCount: state.selectedCount,
+      hostKey: me.key,
+      status: "lobby",
+      createdAt: Date.now(),
+      players: {}
+    };
+    roomObj.players[me.key] = {
+      name: me.name, fbId: me.fbId, avatarId: me.avatarId, team: "A",
+      score: 0, correct: 0, wrong: 0, skipped: 0, progress: 0,
+      totalTimeSec: 0, done: false, joinedAt: Date.now()
+    };
+    state.room = roomObj;
+    renderLobby();
+    fbPut("squad_battles/" + state.roomCode, roomObj).then(function () {
+      startPolling();
+    }).catch(function () {
+      showToast("Internet check karein (Room sync failed)", true);
+    });
+  }
+
+  function joinRoomByCode(rawCode) {
+    ensureContainers();
+    var code = String(rawCode || "").trim().toUpperCase();
+    if (!code) { showToast("Room Code daalein (e.g. FB-409)", true); return; }
+    if (code.indexOf("FB-") !== 0 && /^\d{3,4}$/.test(code)) code = "FB-" + code;
+    var me = getMe();
+    var myCls = getActiveClass();
+
+    fbGet("squad_battles/" + encodeURIComponent(code)).then(function (room) {
+      if (!room || !room.code) { showToast("Room " + code + " nahi mila!", true); return; }
+      if (room.cls && String(room.cls) !== myCls) {
+        showToast("Ye Room " + getClassLabel(String(room.cls)) + " ke liye hai!", true);
+        return;
+      }
+      var modeCfg = MODES[room.mode] || MODES["2v2"];
+      var players = room.players || {};
+      var team = "B";
+      if (players[me.key]) team = players[me.key].team || "B";
+      else if (countTeam(players, "B") < modeCfg.b) team = "B";
+      else if (countTeam(players, "A") < modeCfg.a) team = "A";
+      else { showToast("Room full ho chuka hai!", true); return; }
+
+      state.roomCode = code;
+      state.isHost = room.hostKey === me.key;
+      state.myKey = me.key;
+      state.myTeam = team;
+      state.selectedMode = room.mode || "2v2";
+      state.selectedSub = room.sub || "";
+      state.selectedCh = room.ch || "";
+      state.selectedCount = Number(room.qCount) || 10;
+      state.xpAwarded = false;
+      state.room = room;
+
+      var pObj = players[me.key] || {
+        name: me.name, fbId: me.fbId, avatarId: me.avatarId, team: team,
+        score: 0, correct: 0, wrong: 0, skipped: 0, progress: 0,
+        totalTimeSec: 0, done: false, joinedAt: Date.now()
+      };
+      pObj.name = me.name; pObj.avatarId = me.avatarId; pObj.team = team;
+
+      fbPatch("squad_battles/" + encodeURIComponent(code) + "/players/" + encodeURIComponent(me.key), pObj).then(function () {
+        if (!room.players) room.players = {};
+        room.players[me.key] = pObj;
+        showToast("Room " + code + " join ho gaya! (Squad " + team + ")");
+        startPolling();
+        if (room.status === "playing" && Array.isArray(room.questions) && room.questions.length) {
+          state.questions = room.questions;
+          startCountdown();
+        } else {
+          state.phase = "lobby";
+          renderLobby();
+        }
+      });
+    }).catch(function () { showToast("Room join nahi ho paya", true); });
+  }
+
+  function switchTeam(targetTeam) {
+    if (!state.room || state.room.status !== "lobby" || state.myTeam === targetTeam) return;
+    var modeCfg = MODES[state.room.mode] || MODES["2v2"];
+    var cap = targetTeam === "A" ? modeCfg.a : modeCfg.b;
+    if (countTeam(state.room.players, targetTeam) >= cap) {
+      showToast("Squad " + targetTeam + " full hai!", true);
+      return;
+    }
+    state.myTeam = targetTeam;
+    if (state.room.players && state.room.players[state.myKey]) state.room.players[state.myKey].team = targetTeam;
+    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), { team: targetTeam });
+    renderLobby();
+  }
+
+  function startPolling() {
+    if (state.pollId) clearInterval(state.pollId);
+    state.pollId = setInterval(function () {
+      if (!state.roomCode) return;
+      fbGet("squad_battles/" + encodeURIComponent(state.roomCode)).then(function (room) {
+        if (!room) return;
+        state.room = room;
+        if (state.phase === "lobby") {
+          if (room.status === "playing" && Array.isArray(room.questions) && room.questions.length) {
+            state.questions = room.questions;
+            startCountdown();
+          } else {
+            state.selectedMode = room.mode || state.selectedMode;
+            renderLobby();
+          }
+        } else if (state.phase === "playing") {
+          updateLiveScoreboard();
+        } else if (state.phase === "result") {
+          renderResult();
+        }
+      }).catch(function () {});
+    }, POLL_MS);
+  }
+
+  /* ---------- LOBBY UI ---------- */
+  function renderLobby() {
+    var sc = ensureContainers();
+    sc.classList.add("open");
+    var room = state.room || {};
+    var cls = room.cls || getActiveClass();
+    var modeKey = state.isHost ? state.selectedMode : (room.mode || "2v2");
+    var modeCfg = MODES[modeKey] || MODES["2v2"];
+    var players = room.players || {};
+    var teamA = getTeamPlayers(players, "A");
+    var teamB = getTeamPlayers(players, "B");
+
+    var subs = getSubjectsForClass(cls);
+    var curSub = state.selectedSub && subs.indexOf(state.selectedSub) !== -1 ? state.selectedSub : (room.sub || subs[0] || "");
+    var chs = getChaptersForSub(curSub);
+    var curCh = state.selectedCh && chs.indexOf(state.selectedCh) !== -1 ? state.selectedCh : (room.ch || chs[0] || "");
+
+    function renderSlots(list, cap, teamLetter) {
+      var html = "";
+      for (var i = 0; i < cap; i++) {
+        var p = list[i];
+        if (p) {
+          html += '<div class="fb-sq-slot filled ' + teamLetter.toLowerCase() + '">' +
+            avatarCircleHtml(p.avatarId, p.name) +
+            '<span class="fb-sq-pname">' + esc(p.name) + (p.key === state.myKey ? " (Aap)" : "") + (p.key === room.hostKey ? " ★" : "") + '</span>' +
+          '</div>';
+        } else {
+          html += '<button type="button" class="fb-sq-slot empty" data-switch="' + teamLetter + '">+ Slot ' + teamLetter + (i + 1) + '</button>';
+        }
+      }
+      return html;
+    }
+
+    var modeBtnsHtml = Object.keys(MODES).map(function (mk) {
+      return '<button type="button" class="fb-sq-mode ' + (mk === modeKey ? "active" : "") + '" data-mode="' + mk + '"' +
+        (state.isHost ? "" : " disabled") + '>' + mk + '</button>';
+    }).join("");
+
+    var subOpts = subs.map(function (s) {
+      return '<option value="' + esc(s) + '"' + (s === curSub ? " selected" : "") + '>' + esc(displaySubName(s)) + '</option>';
+    }).join("");
+
+    var chOpts = chs.map(function (c) {
+      var n = (allQuestions[curSub] && Array.isArray(allQuestions[curSub][c])) ? allQuestions[curSub][c].length : 0;
+      return '<option value="' + esc(c) + '"' + (c === curCh ? " selected" : "") + '>' + esc(c) + ' (' + n + ' Qs)</option>';
+    }).join("");
+
+    sc.innerHTML =
+      '<div class="fb-sq-wrap">' +
+        '<div class="fb-sq-top">' +
+          '<button type="button" class="fb-sq-back" id="fbSqCloseBtn">← Back</button>' +
+          '<div class="fb-sq-title">⚔️ Squad Clash</div>' +
+          '<button type="button" class="fb-sq-room-pill" id="fbSqCodePill">ROOM: ' + esc(state.roomCode) + '</button>' +
+        '</div>' +
+        '<div class="fb-sq-card">' +
+          '<div class="fb-sq-modes">' + modeBtnsHtml + '</div>' +
+          '<div class="fb-sq-row">' +
+            '<select id="fbSqSubSel" class="fb-sq-sel"' + (state.isHost ? "" : " disabled") + '>' + subOpts + '</select>' +
+            '<select id="fbSqCntSel" class="fb-sq-sel" style="width:90px;flex-shrink:0;"' + (state.isHost ? "" : " disabled") + '>' +
+              '<option value="10"' + (state.selectedCount === 10 ? " selected" : "") + '>10 Qs</option>' +
+              '<option value="15"' + (state.selectedCount === 15 ? " selected" : "") + '>15 Qs</option>' +
+              '<option value="20"' + (state.selectedCount === 20 ? " selected" : "") + '>20 Qs</option>' +
+            '</select>' +
+          '</div>' +
+          '<select id="fbSqChSel" class="fb-sq-sel"' + (state.isHost ? "" : " disabled") + '>' + chOpts + '</select>' +
+          '<div class="fb-sq-teams">' +
+            '<div class="fb-sq-team a"><div class="fb-sq-team-hd"><span>Squad A</span><span>' + teamA.length + '/' + modeCfg.a + '</span></div>' + renderSlots(teamA, modeCfg.a, "A") + '</div>' +
+            '<div class="fb-sq-vs">VS</div>' +
+            '<div class="fb-sq-team b"><div class="fb-sq-team-hd"><span>Squad B</span><span>' + teamB.length + '/' + modeCfg.b + '</span></div>' + renderSlots(teamB, modeCfg.b, "B") + '</div>' +
+          '</div>' +
+          '<div class="fb-sq-actions">' +
+            '<button type="button" class="fb-sq-btn-start" id="fbSqStartBtn"' + (state.isHost ? "" : " disabled") + '>' + (state.isHost ? "▶ Clash Shuru Karein" : "⏳ Host ka intezaar...") + '</button>' +
+            '<button type="button" class="fb-sq-btn-inv" id="fbSqCopyBtn">🔗 Invite Code Copy</button>' +
+          '</div>' +
+          '<button type="button" class="fb-sq-btn-wa" id="fbSqWaBtn">💬 WhatsApp par Invite Link Bhejein</button>' +
+          '<div class="fb-sq-joinbar">' +
+            '<input id="fbSqJoinInput" placeholder="Dusre ka Room Code (FB-409)" maxlength="10" />' +
+            '<button type="button" id="fbSqJoinBtn">JOIN</button>' +
+          '</div>' +
+          '<div class="fb-sq-note">🟢 <b>Live Online Multiplayer</b> • ' + esc(getClassLabel(cls)) + ' Only • Joined: <b>' + (teamA.length + teamB.length) + '/' + (modeCfg.a + modeCfg.b) + '</b></div>' +
+        '</div>' +
+      '</div>';
+
+    document.getElementById("fbSqCloseBtn").onclick = closeScreen;
+    document.getElementById("fbSqCodePill").onclick = copyInviteCode;
+    document.getElementById("fbSqCopyBtn").onclick = copyInviteCode;
+    document.getElementById("fbSqWaBtn").onclick = shareWhatsApp;
+    document.getElementById("fbSqJoinBtn").onclick = function () {
+      joinRoomByCode((document.getElementById("fbSqJoinInput") || {}).value || "");
+    };
+
+    sc.querySelectorAll(".fb-sq-mode").forEach(function (b) {
+      b.onclick = function () {
+        if (!state.isHost) return;
+        state.selectedMode = b.dataset.mode;
+        if (state.room) state.room.mode = state.selectedMode;
+        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { mode: state.selectedMode });
+        renderLobby();
+      };
+    });
+    sc.querySelectorAll("[data-switch]").forEach(function (b) {
+      b.onclick = function () { switchTeam(b.dataset.switch); };
+    });
+
+    if (state.isHost) {
+      document.getElementById("fbSqSubSel").onchange = function (e) {
+        state.selectedSub = e.target.value;
+        var nextChs = getChaptersForSub(state.selectedSub);
+        state.selectedCh = nextChs[0] || "";
+        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { sub: state.selectedSub, ch: state.selectedCh });
+        renderLobby();
+      };
+      document.getElementById("fbSqChSel").onchange = function (e) {
+        state.selectedCh = e.target.value;
+        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { ch: state.selectedCh });
+      };
+      document.getElementById("fbSqCntSel").onchange = function (e) {
+        state.selectedCount = Number(e.target.value) || 10;
+        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { qCount: state.selectedCount });
+      };
+      document.getElementById("fbSqStartBtn").onclick = hostStartMatch;
+    }
+  }
+
+  function getInviteUrl() {
+    try {
+      var u = new URL(window.location.href);
+      u.searchParams.set("squad", state.roomCode);
+      return u.toString();
+    } catch (e) {
+      return "https://bawankumar-cyber.github.io/Focus-Board/?squad=" + encodeURIComponent(state.roomCode);
+    }
+  }
+
+  function copyInviteCode() {
+    var txt = state.roomCode;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(function () {
+        showToast("Room Code copy ho gaya: " + txt);
+      }).catch(function () { showToast("Code: " + txt); });
+    } else {
+      showToast("Room Code: " + txt);
+    }
+  }
+
+  function shareWhatsApp() {
+    var msg = "⚔️ Focus Board Squad Clash (" + state.selectedMode + ") mein aa jao!\n" +
+      "🔑 Room Code: " + state.roomCode + "\n" +
+      "📚 Subject: " + displaySubName(state.selectedSub) + "\n" +
+      "👇 Seedhe join karein:\n" + getInviteUrl();
+    window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  }
+
+  /* ---------- MATCH START & LIVE QUIZ ---------- */
+  function hostStartMatch() {
+    var qs = buildQuestions(state.selectedSub, state.selectedCh, state.selectedCount);
+    if (!qs.length) { showToast("Is chapter mein sawal nahi mile!", true); return; }
+    state.questions = qs;
+    var patch = {
+      status: "playing", startedAt: Date.now(), questions: qs,
+      mode: state.selectedMode, sub: state.selectedSub, ch: state.selectedCh, qCount: qs.length
+    };
+    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), patch).then(function () {
+      if (state.room) Object.assign(state.room, patch);
+      startCountdown();
+    }).catch(function () { showToast("Internet check karein", true); });
+  }
+
+  function startCountdown() {
+    state.phase = "countdown";
+    state.countdownVal = 3;
+    state.qIndex = 0; state.correct = 0; state.wrong = 0; state.skipped = 0;
+    state.score = 0; state.totalTimeSec = 0;
+    renderCountdown();
+    if (state.countdownId) clearInterval(state.countdownId);
+    state.countdownId = setInterval(function () {
+      state.countdownVal--;
+      if (state.countdownVal <= 0) {
+        clearInterval(state.countdownId); state.countdownId = null;
+        state.phase = "playing";
+        renderQuestion();
+      } else {
+        renderCountdown();
+      }
+    }, 850);
+  }
+
+  function renderCountdown() {
+    var sc = ensureContainers();
+    sc.innerHTML =
+      '<div class="fb-sq-wrap"><div class="fb-sq-cd">' +
+        '<div style="font-size:15px;font-weight:800;color:#7dd3fc;margin-bottom:14px;">⚔️ ' + esc(state.selectedMode) + ' Squad Clash Shuru!</div>' +
+        '<div class="fb-sq-cd-num">' + state.countdownVal + '</div>' +
+        '<div style="font-size:13px;color:#cbd5e1;margin-top:16px;">' + esc(displaySubName(state.selectedSub)) + ' • ' + state.questions.length + ' Sawal</div>' +
+      '</div></div>';
+  }
+
+  function updateLiveScoreboard() {
+    var players = (state.room && state.room.players) || {};
+    var elA = document.getElementById("fbSqScoreA");
+    var elB = document.getElementById("fbSqScoreB");
+    if (elA) elA.textContent = String(sumField(getTeamPlayers(players, "A"), "score"));
+    if (elB) elB.textContent = String(sumField(getTeamPlayers(players, "B"), "score"));
+  }
+
+  function renderQuestion() {
+    var sc = ensureContainers();
+    var item = state.questions[state.qIndex];
+    if (!item) { finishMatch(); return; }
+    state.answeredLock = false;
+    state.timeLeft = Q_TIME_SEC;
+    state.qStartMs = Date.now();
+
+    var players = (state.room && state.room.players) || {};
+    var letters = ["A", "B", "C", "D"];
+    var optsHtml = item.options.map(function (opt, idx) {
+      return '<button type="button" class="fb-sq-opt" data-idx="' + idx + '">' +
+        '<span class="k">' + letters[idx] + '</span><span>' + esc(opt) + '</span>' +
+      '</button>';
+    }).join("");
+
+    sc.innerHTML =
+      '<div class="fb-sq-wrap">' +
+        '<div class="fb-sq-top">' +
+          '<button type="button" class="fb-sq-back" id="fbSqLeaveBtn">← Exit</button>' +
+          '<div class="fb-sq-room-pill">ROOM: ' + esc(state.roomCode) + '</div>' +
+        '</div>' +
+        '<div class="fb-sq-scoreboard">' +
+          '<div class="fb-sq-sbox a"><div class="lbl">SQUAD A</div><div class="val" id="fbSqScoreA">' + sumField(getTeamPlayers(players, "A"), "score") + '</div></div>' +
+          '<div class="fb-sq-timer" id="fbSqTimer">⏱ ' + state.timeLeft + 's</div>' +
+          '<div class="fb-sq-sbox b"><div class="lbl">SQUAD B</div><div class="val" id="fbSqScoreB">' + sumField(getTeamPlayers(players, "B"), "score") + '</div></div>' +
+        '</div>' +
+        '<div class="fb-sq-qcard">' +
+          '<div class="fb-sq-qmeta">सवाल ' + (state.qIndex + 1) + ' / ' + state.questions.length + ' • Squad ' + state.myTeam + '</div>' +
+          '<div class="fb-sq-qtext">' + esc(item.q) + '</div>' +
+          optsHtml +
+        '</div>' +
+      '</div>';
+
+    document.getElementById("fbSqLeaveBtn").onclick = closeScreen;
+    sc.querySelectorAll(".fb-sq-opt").forEach(function (btn) {
+      btn.onclick = function () { submitAnswer(Number(btn.dataset.idx)); };
+    });
+
+    if (state.timerId) clearInterval(state.timerId);
+    state.timerId = setInterval(function () {
+      state.timeLeft--;
+      var tEl = document.getElementById("fbSqTimer");
+      if (tEl) tEl.textContent = "⏱ " + Math.max(0, state.timeLeft) + "s";
+      if (state.timeLeft <= 0) {
+        clearInterval(state.timerId); state.timerId = null;
+        submitAnswer(-1);
+      }
+    }, 1000);
+  }
+
+  function submitAnswer(chosenIdx) {
+    if (state.answeredLock) return;
+    state.answeredLock = true;
+    if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+
+    var item = state.questions[state.qIndex];
+    var elapsed = Math.min(Q_TIME_SEC, Math.max(0.2, (Date.now() - state.qStartMs) / 1000));
+    state.totalTimeSec = Math.round((state.totalTimeSec + elapsed) * 10) / 10;
+
+    if (chosenIdx === item.answer) {
+      state.correct++;
+      state.score += 10 + Math.max(0, Math.round((Q_TIME_SEC - elapsed) * 0.4));
+    } else if (chosenIdx === -1) {
+      state.skipped++;
+    } else {
+      state.wrong++;
+    }
+
+    document.querySelectorAll("#fbSquadScreen .fb-sq-opt").forEach(function (b) {
+      var idx = Number(b.dataset.idx);
+      b.disabled = true;
+      if (idx === item.answer) b.classList.add("correct");
+      else if (idx === chosenIdx) b.classList.add("wrong");
+    });
+
+    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
+      score: state.score, correct: state.correct, wrong: state.wrong,
+      skipped: state.skipped, progress: state.qIndex + 1, totalTimeSec: state.totalTimeSec
+    });
+
+    setTimeout(function () {
+      state.qIndex++;
+      if (state.qIndex < state.questions.length) renderQuestion();
+      else finishMatch();
+    }, 750);
+  }
+
+  function finishMatch() {
+    state.phase = "result";
+    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
+      score: state.score, correct: state.correct, wrong: state.wrong, skipped: state.skipped,
+      progress: state.questions.length, totalTimeSec: state.totalTimeSec, done: true
+    }).then(function () {
+      if (state.room && state.room.players && state.room.players[state.myKey]) {
+        Object.assign(state.room.players[state.myKey], {
+          score: state.score, correct: state.correct, wrong: state.wrong,
+          skipped: state.skipped, progress: state.questions.length,
+          totalTimeSec: state.totalTimeSec, done: true
+        });
+      }
+      awardSquadXp();
+      renderResult();
+    });
+  }
+
+  function awardSquadXp() {
+    if (state.xpAwarded) return;
+    state.xpAwarded = true;
+    var xpGain = Math.max(5, state.correct * 3);
+    try {
+      if (typeof window.fbAddXP === "function") window.fbAddXP(xpGain, "Squad Clash");
+    } catch (e) {}
+  }
+
+  /* ---------- PRO ESPORTS TWO-BOX RESULT SCREEN ---------- */
+  function renderResult() {
+    var sc = ensureContainers();
+    var room = state.room || {};
+    var players = room.players || {};
+    var mode = room.mode || state.selectedMode || "2v2";
+    var qCount = Number(room.qCount || state.questions.length || 10);
+
+    var teamA = getTeamPlayers(players, "A");
+    var teamB = getTeamPlayers(players, "B");
+    var allP = teamA.concat(teamB);
+    allP.sort(function (a, b) {
+      if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
+      return (a.totalTimeSec || 999) - (b.totalTimeSec || 999);
+    });
+    var mvp = allP.length && (allP[0].score || 0) > 0 ? allP[0] : null;
+    var mvpKey = mvp ? mvp.key : "";
+
+    var scoreA = sumField(teamA, "score"), scoreB = sumField(teamB, "score");
+    var corrA = sumField(teamA, "correct"), corrB = sumField(teamB, "correct");
+    var wrongA = sumField(teamA, "wrong"), wrongB = sumField(teamB, "wrong");
+    var skipA = sumField(teamA, "skipped"), skipB = sumField(teamB, "skipped");
+    var progA = sumField(teamA, "progress"), progB = sumField(teamB, "progress");
+    var maxProgA = Math.max(qCount, teamA.length * qCount);
+    var maxProgB = Math.max(qCount, teamB.length * qCount);
+    var pctA = Math.min(100, Math.round((progA / maxProgA) * 100));
+    var pctB = Math.min(100, Math.round((progB / maxProgB) * 100));
+
+    var attA = corrA + wrongA + skipA, attB = corrB + wrongB + skipB;
+    var accA = attA > 0 ? Math.round((corrA / attA) * 100) : 0;
+    var accB = attB > 0 ? Math.round((corrB / attB) * 100) : 0;
+    var avgTimeA = teamA.length ? (sumField(teamA, "totalTimeSec") / teamA.length) : 0;
+    var avgTimeB = teamB.length ? (sumField(teamB, "totalTimeSec") / teamB.length) : 0;
+    var allDoneA = teamA.length > 0 && teamA.every(function (p) { return !!p.done; });
+    var allDoneB = teamB.length > 0 && teamB.every(function (p) { return !!p.done; });
+
+    var xpA = Math.max(5, corrA * 3) + (scoreA > scoreB ? 10 : 0);
+    var xpB = Math.max(5, corrB * 3) + (scoreB > scoreA ? 10 : 0);
+
+    function renderTeamBox(list, letter, score, allDone) {
+      var l = letter.toLowerCase();
+      var avStack = list.slice(0, 4).map(function (p) {
+        return avatarCircleHtml(p.avatarId, p.name);
+      }).join("") || avatarCircleHtml("", "?");
+      var membersHtml = list.map(function (p) {
+        var isMvp = p.key === mvpKey;
+        return '<div class="fb-sq-tb-member ' + l + (isMvp ? " mvp" : "") + '">' +
+          '<span class="mn">' + esc(p.name) + (isMvp ? " ★" : "") + '</span>' +
+          '<span class="ms">' + (Number(p.score) || 0) + '</span>' +
+        '</div>';
+      }).join("") || '<div class="fb-sq-tb-member ' + l + '"><span class="mn">No player</span><span class="ms">0</span></div>';
+      return '<div class="fb-sq-teambox ' + l + '">' +
+        '<div class="fb-sq-avstack">' + avStack + '</div>' +
+        '<div class="fb-sq-tb-label">SQUAD ' + letter + '</div>' +
+        '<div class="fb-sq-tb-score">' + score + '</div>' +
+        membersHtml +
+        '<div class="fb-sq-tb-stat">' + (allDone ? "FINISHED" : "PLAYING...") + '</div>' +
+      '</div>';
+    }
+
+    var winnerText = scoreA > scoreB ? "🏆 Squad A Jeeta!" : (scoreB > scoreA ? "🏆 Squad B Jeeta!" : "🤝 Match Draw!");
+    var myXp = state.myTeam === "A" ? xpA : xpB;
+    var subText = "+" + myXp + " Battle XP" + (mvp ? (" • MVP: " + mvp.name + " (" + mvp.score + " pts)") : "");
+
+    sc.innerHTML =
+      '<div class="fb-sq-wrap">' +
+        '<div class="fb-sq-top">' +
+          '<button type="button" class="fb-sq-back" id="fbSqResExitTop">← Exit</button>' +
+          '<div class="fb-sq-sub-pill">' + esc(displaySubName(room.sub || state.selectedSub)) + ' • ' + esc(mode) + ' • ' + esc(state.roomCode) + '</div>' +
+        '</div>' +
+
+        '<div class="fb-sq-card">' +
+          '<div class="fb-sq-res-grid">' +
+            renderTeamBox(teamA, "A", scoreA, allDoneA) +
+            '<div class="fb-sq-vs-mid"><div class="fb-sq-vs-orb">VS</div><div class="fb-sq-vs-mode">' + esc(mode) + '</div></div>' +
+            renderTeamBox(teamB, "B", scoreB, allDoneB) +
+          '</div>' +
+          '<div class="fb-sq-prog-labels"><span>Squad A: ' + progA + '/' + maxProgA + ' Qs</span><span>Squad B: ' + progB + '/' + maxProgB + ' Qs</span></div>' +
+          '<div class="fb-sq-dual-bar">' +
+            '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill a" style="width:' + pctA + '%;"></div></div>' +
+            '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill b" style="width:' + pctB + '%;"></div></div>' +
+          '</div>' +
+        '</div>' +
+
+        '<div class="fb-sq-card">' +
+          '<div class="fb-sq-win-banner">' +
+            '<h2>' + winnerText + '</h2>' +
+            '<p>' + esc(subText) + '</p>' +
+          '</div>' +
+          '<table class="fb-sq-table">' +
+            '<thead><tr><th>तुलना</th><th class="col-a">Squad A</th><th class="col-b">Squad B</th></tr></thead>' +
+            '<tbody>' +
+              '<tr><td>कुल स्कोर (अंक)</td><td class="' + (scoreA >= scoreB ? "win" : "") + '">' + scoreA + '</td><td class="' + (scoreB > scoreA ? "win" : "") + '">' + scoreB + '</td></tr>' +
+              '<tr><td>सही (✓)</td><td class="' + (corrA >= corrB ? "win" : "") + '">' + corrA + ' / ' + maxProgA + '</td><td class="' + (corrB > corrA ? "win" : "") + '">' + corrB + ' / ' + maxProgB + '</td></tr>' +
+              '<tr><td>गलत (×)</td><td class="' + (wrongA < wrongB ? "win" : "") + '">' + wrongA + '</td><td class="' + (wrongB < wrongA ? "win" : "") + '">' + wrongB + '</td></tr>' +
+              '<tr><td>छोड़े (–)</td><td>' + skipA + '</td><td>' + skipB + '</td></tr>' +
+              '<tr><td>सटीकता (%)</td><td class="' + (accA >= accB ? "win" : "") + '">' + accA + '%</td><td class="' + (accB > accA ? "win" : "") + '">' + accB + '%</td></tr>' +
+              '<tr><td>औसत समय</td><td>' + formatTime(avgTimeA) + '</td><td>' + formatTime(avgTimeB) + '</td></tr>' +
+              '<tr><td>XP इनाम</td><td class="' + (xpA >= xpB ? "win" : "") + '">+' + xpA + ' XP</td><td class="' + (xpB > xpA ? "win" : "") + '">+' + xpB + ' XP</td></tr>' +
+            '</tbody>' +
+          '</table>' +
+          '<div class="fb-sq-res-btns">' +
+            '<button type="button" class="fb-sq-btn-rematch" id="fbSqRematchBtn">↻ Rematch</button>' +
+            '<button type="button" class="fb-sq-btn-exit" id="fbSqResExitBtn">← Exit</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+    document.getElementById("fbSqRematchBtn").onclick = function () { createHostRoom(mode); };
+    document.getElementById("fbSqResExitBtn").onclick = closeScreen;
+    document.getElementById("fbSqResExitTop").onclick = closeScreen;
+  }
+
+  /* ---------- PUBLIC OPENER ---------- */
+  window.fbOpenSquadClash = function (joinCode, mode) {
+    ensureContainers();
+    if (joinCode) joinRoomByCode(joinCode);
+    else if (mode && MODES[mode]) createHostRoom(mode);
+    else openModePicker();
+  };
+
+  /* ---------- INTERCEPT STUDENT ID "1v1" TAB ---------- */
+  function bindTabInterceptor() {
+    document.addEventListener("click", function (e) {
+      var tab = e.target && e.target.closest ? e.target.closest('.fb-idm-tab[data-tab="challenge"]') : null;
+      if (!tab) return;
+      if (bypassModePicker) {
+        bypassModePicker = false;
+        return; // Let original 1v1 tab open!
+      }
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      openModePicker();
+    }, true);
+  }
+
+  function boot() {
+    ensureContainers();
+    bindTabInterceptor();
+    // Auto-join if user opens ?squad=FB-409 invite link
+    try {
+      var sp = new URLSearchParams(window.location.search).get("squad");
+      if (sp) setTimeout(function () { joinRoomByCode(sp); }, 650);
+    } catch (e) {}
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+})();
