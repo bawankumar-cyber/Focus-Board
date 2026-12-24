@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=2)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=3)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -8,8 +8,10 @@
  *  2) Pro Esports Two-Box Result Screen (Squad A box vs Squad B box, stacked avatars,
  *     center VS + mode pill, dual progress bars, emerald Winner + MVP banner,
  *     Team Comparison table, gold Rematch + dark Exit buttons).
- *  3) Real online multiplayer sync via Firebase RTDB (/squad_battles/{roomCode}),
- *     100% isolated from existing 1v1 (/id_challenges / battle_1v1.js).
+ *  3) Real online multiplayer sync via Firebase RTDB (/id_challenges/squad_rooms/{roomCode}),
+ *     reusing existing live RTDB permissions while keeping 1v1 auto-IDs untouched.
+ *  4) Host slot always visible & locked; match starts ONLY when ALL slots are full
+ *     and ONLY the Host can start (zero permission popups).
  *  4) Class 10th / 12th strict isolation. Zero private data shared.
  */
 (function () {
@@ -18,6 +20,7 @@
   window.__FB_SQUAD_BATTLE_INIT__ = true;
 
   var DB_URL = "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
+  var ROOM_ROOT = "id_challenges/squad_rooms";
   var SCREEN_ID = "fbSquadScreen";
   var PICKER_ID = "fbModePickerModal";
   var STYLE_ID = "fbSquadStyles";
@@ -292,6 +295,7 @@
       ".fb-sq-joinbar input { flex: 1; height: 37px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.35); background: #0a101e; color: #f8fafc; padding: 0 10px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; box-sizing: border-box; }",
       ".fb-sq-joinbar button { height: 37px; padding: 0 15px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }",
       ".fb-sq-note { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: rgba(16,185,129,0.12); border: 1px solid rgba(52,211,153,0.34); color: #a7f3d0; font-size: 10.5px; line-height: 1.4; }",
+      ".fb-sq-note.wait { background: rgba(245,158,11,0.12); border-color: rgba(251,191,36,0.42); color: #fde68a; }",
 
       /* Quiz Screen */
       ".fb-sq-scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-bottom: 11px; }",
@@ -470,22 +474,42 @@
   }
 
   /* ---------- FIREBASE HELPERS ---------- */
+  function parseFbResponse(r) {
+    return r.json().then(function (data) {
+      if (!r.ok || (data && typeof data === "object" && data.error)) {
+        var msg = (data && data.error) ? String(data.error) : ("HTTP " + r.status);
+        var err = new Error(msg);
+        err.fbError = msg;
+        throw err;
+      }
+      return data;
+    });
+  }
   function fbGet(path) {
-    return fetch(DB_URL + "/" + path + ".json").then(function (r) { return r.json(); });
+    return fetch(DB_URL + "/" + path + ".json?t=" + Date.now()).then(parseFbResponse);
   }
   function fbPatch(path, obj) {
     return fetch(DB_URL + "/" + path + ".json", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(obj)
-    }).then(function (r) { return r.json(); });
+    }).then(parseFbResponse);
   }
   function fbPut(path, obj) {
     return fetch(DB_URL + "/" + path + ".json", {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(obj)
-    }).then(function (r) { return r.json(); });
+    }).then(parseFbResponse);
+  }
+  function roomPath(code) {
+    return ROOM_ROOT + "/" + encodeURIComponent(code);
+  }
+  function isRoomFull(players, modeKey) {
+    var modeCfg = MODES[modeKey] || MODES["2v2"];
+    var aLen = countTeam(players, "A");
+    var bLen = countTeam(players, "B");
+    return aLen >= modeCfg.a && bLen >= modeCfg.b;
   }
 
   function getTeamPlayers(players, team) {
@@ -546,10 +570,10 @@
     };
     state.room = roomObj;
     renderLobby();
-    fbPut("squad_battles/" + state.roomCode, roomObj).then(function () {
+    fbPut(roomPath(state.roomCode), roomObj).then(function () {
       startPolling();
-    }).catch(function () {
-      showToast("Internet check karein (Room sync failed)", true);
+    }).catch(function (err) {
+      showToast("Room sync failed: " + ((err && err.fbError) || "Internet check karein"), true);
     });
   }
 
@@ -561,8 +585,8 @@
     var me = getMe();
     var myCls = getActiveClass();
 
-    fbGet("squad_battles/" + encodeURIComponent(code)).then(function (room) {
-      if (!room || !room.code) { showToast("Room " + code + " nahi mila!", true); return; }
+    fbGet(roomPath(code)).then(function (room) {
+      if (!room || room.error || !room.code) { showToast("Room " + code + " nahi mila!", true); return; }
       if (room.cls && String(room.cls) !== myCls) {
         showToast("Ye Room " + getClassLabel(String(room.cls)) + " ke liye hai!", true);
         return;
@@ -593,7 +617,7 @@
       };
       pObj.name = me.name; pObj.avatarId = me.avatarId; pObj.team = team;
 
-      fbPatch("squad_battles/" + encodeURIComponent(code) + "/players/" + encodeURIComponent(me.key), pObj).then(function () {
+      fbPatch(roomPath(code) + "/players/" + encodeURIComponent(me.key), pObj).then(function () {
         if (!room.players) room.players = {};
         room.players[me.key] = pObj;
         showToast("Room " + code + " join ho gaya! (Squad " + team + ")");
@@ -619,7 +643,7 @@
     }
     state.myTeam = targetTeam;
     if (state.room.players && state.room.players[state.myKey]) state.room.players[state.myKey].team = targetTeam;
-    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), { team: targetTeam });
+    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), { team: targetTeam });
     renderLobby();
   }
 
@@ -627,12 +651,20 @@
     if (state.pollId) clearInterval(state.pollId);
     state.pollId = setInterval(function () {
       if (!state.roomCode) return;
-      fbGet("squad_battles/" + encodeURIComponent(state.roomCode)).then(function (room) {
-        if (!room) return;
+      fbGet(roomPath(state.roomCode)).then(function (room) {
+        if (!room || room.error || !room.code) return;
+        if (!room.players || typeof room.players !== "object") room.players = {};
+        // Keep local host/player entry intact if Firebase momentarily drops it
+        if (state.myKey && !room.players[state.myKey] && state.room && state.room.players && state.room.players[state.myKey]) {
+          room.players[state.myKey] = state.room.players[state.myKey];
+        }
         state.room = room;
         if (state.phase === "lobby") {
           if (room.status === "playing" && Array.isArray(room.questions) && room.questions.length) {
             state.questions = room.questions;
+            state.selectedMode = room.mode || state.selectedMode;
+            state.selectedSub = room.sub || state.selectedSub;
+            state.selectedCh = room.ch || state.selectedCh;
             startCountdown();
           } else {
             state.selectedMode = room.mode || state.selectedMode;
@@ -658,6 +690,15 @@
     var players = room.players || {};
     var teamA = getTeamPlayers(players, "A");
     var teamB = getTeamPlayers(players, "B");
+    var totalJoined = teamA.length + teamB.length;
+    var totalCap = modeCfg.a + modeCfg.b;
+    var isFull = isRoomFull(players, modeKey);
+    var startBtnText = state.isHost
+      ? (isFull ? "▶ Clash Shuru Karein" : ("⏳ Waiting (" + totalJoined + "/" + totalCap + ")"))
+      : (isFull ? "⏳ Host start karega..." : ("⏳ Waiting (" + totalJoined + "/" + totalCap + ")"));
+    var statusNoteHtml = isFull
+      ? ('🟢 <b>Sabhi slots full!</b> ' + (state.isHost ? "Aap match start kar sakte hain" : "Host match start karega") + ' • Joined: <b>' + totalJoined + '/' + totalCap + '</b>')
+      : ('🟠 <b>' + esc(getClassLabel(cls)) + ' Only</b> • Pure slots (' + totalCap + '/' + totalCap + ') bharne par Host start karega • Joined: <b>' + totalJoined + '/' + totalCap + '</b>');
 
     var subs = getSubjectsForClass(cls);
     var curSub = state.selectedSub && subs.indexOf(state.selectedSub) !== -1 ? state.selectedSub : (room.sub || subs[0] || "");
@@ -718,7 +759,7 @@
             '<div class="fb-sq-team b"><div class="fb-sq-team-hd"><span>Squad B</span><span>' + teamB.length + '/' + modeCfg.b + '</span></div>' + renderSlots(teamB, modeCfg.b, "B") + '</div>' +
           '</div>' +
           '<div class="fb-sq-actions">' +
-            '<button type="button" class="fb-sq-btn-start" id="fbSqStartBtn"' + (state.isHost ? "" : " disabled") + '>' + (state.isHost ? "▶ Clash Shuru Karein" : "⏳ Host ka intezaar...") + '</button>' +
+            '<button type="button" class="fb-sq-btn-start" id="fbSqStartBtn"' + ((state.isHost && isFull) ? "" : " disabled") + '>' + startBtnText + '</button>' +
             '<button type="button" class="fb-sq-btn-inv" id="fbSqCopyBtn">🔗 Invite Code Copy</button>' +
           '</div>' +
           '<button type="button" class="fb-sq-btn-wa" id="fbSqWaBtn">💬 WhatsApp par Invite Link Bhejein</button>' +
@@ -726,7 +767,7 @@
             '<input id="fbSqJoinInput" placeholder="Dusre ka Room Code (FB-409)" maxlength="10" />' +
             '<button type="button" id="fbSqJoinBtn">JOIN</button>' +
           '</div>' +
-          '<div class="fb-sq-note">🟢 <b>Live Online Multiplayer</b> • ' + esc(getClassLabel(cls)) + ' Only • Joined: <b>' + (teamA.length + teamB.length) + '/' + (modeCfg.a + modeCfg.b) + '</b></div>' +
+          '<div class="fb-sq-note' + (isFull ? "" : " wait") + '">' + statusNoteHtml + '</div>' +
         '</div>' +
       '</div>';
 
@@ -743,7 +784,7 @@
         if (!state.isHost) return;
         state.selectedMode = b.dataset.mode;
         if (state.room) state.room.mode = state.selectedMode;
-        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { mode: state.selectedMode });
+        fbPatch(roomPath(state.roomCode), { mode: state.selectedMode });
         renderLobby();
       };
     });
@@ -756,16 +797,16 @@
         state.selectedSub = e.target.value;
         var nextChs = getChaptersForSub(state.selectedSub);
         state.selectedCh = nextChs[0] || "";
-        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { sub: state.selectedSub, ch: state.selectedCh });
+        fbPatch(roomPath(state.roomCode), { sub: state.selectedSub, ch: state.selectedCh });
         renderLobby();
       };
       document.getElementById("fbSqChSel").onchange = function (e) {
         state.selectedCh = e.target.value;
-        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { ch: state.selectedCh });
+        fbPatch(roomPath(state.roomCode), { ch: state.selectedCh });
       };
       document.getElementById("fbSqCntSel").onchange = function (e) {
         state.selectedCount = Number(e.target.value) || 10;
-        fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), { qCount: state.selectedCount });
+        fbPatch(roomPath(state.roomCode), { qCount: state.selectedCount });
       };
       document.getElementById("fbSqStartBtn").onclick = hostStartMatch;
     }
@@ -802,17 +843,38 @@
 
   /* ---------- MATCH START & LIVE QUIZ ---------- */
   function hostStartMatch() {
-    var qs = buildQuestions(state.selectedSub, state.selectedCh, state.selectedCount);
-    if (!qs.length) { showToast("Is chapter mein sawal nahi mile!", true); return; }
-    state.questions = qs;
-    var patch = {
-      status: "playing", startedAt: Date.now(), questions: qs,
-      mode: state.selectedMode, sub: state.selectedSub, ch: state.selectedCh, qCount: qs.length
-    };
-    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode), patch).then(function () {
-      if (state.room) Object.assign(state.room, patch);
-      startCountdown();
-    }).catch(function () { showToast("Internet check karein", true); });
+    if (!state.isHost) {
+      showToast("Sirf room banane wala (Host) start kar sakta hai!", true);
+      return;
+    }
+    var modeCfg = MODES[state.selectedMode] || MODES["2v2"];
+    var totalCap = modeCfg.a + modeCfg.b;
+    function launchWithRoom(latestRoom) {
+      var players = (latestRoom && latestRoom.players) || (state.room && state.room.players) || {};
+      var joined = countTeam(players, "A") + countTeam(players, "B");
+      if (!isRoomFull(players, state.selectedMode)) {
+        showToast("Abhi pure slots nahi bhare! (" + joined + "/" + totalCap + " joined)", true);
+        if (latestRoom && !latestRoom.error && latestRoom.code) {
+          state.room = latestRoom;
+          renderLobby();
+        }
+        return;
+      }
+      var qs = buildQuestions(state.selectedSub, state.selectedCh, state.selectedCount);
+      if (!qs.length) { showToast("Is chapter mein sawal nahi mile!", true); return; }
+      state.questions = qs;
+      var patch = {
+        status: "playing", startedAt: Date.now(), questions: qs,
+        mode: state.selectedMode, sub: state.selectedSub, ch: state.selectedCh, qCount: qs.length
+      };
+      fbPatch(roomPath(state.roomCode), patch).then(function () {
+        if (state.room) Object.assign(state.room, patch);
+        startCountdown();
+      }).catch(function () { showToast("Internet check karein", true); });
+    }
+    fbGet(roomPath(state.roomCode)).then(launchWithRoom).catch(function () {
+      launchWithRoom(state.room);
+    });
   }
 
   function startCountdown() {
@@ -928,7 +990,7 @@
       else if (idx === chosenIdx) b.classList.add("wrong");
     });
 
-    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
+    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
       score: state.score, correct: state.correct, wrong: state.wrong,
       skipped: state.skipped, progress: state.qIndex + 1, totalTimeSec: state.totalTimeSec
     });
@@ -942,7 +1004,7 @@
 
   function finishMatch() {
     state.phase = "result";
-    fbPatch("squad_battles/" + encodeURIComponent(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
+    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
       score: state.score, correct: state.correct, wrong: state.wrong, skipped: state.skipped,
       progress: state.questions.length, totalTimeSec: state.totalTimeSec, done: true
     }).then(function () {
@@ -977,6 +1039,7 @@
 
     var teamA = getTeamPlayers(players, "A");
     var teamB = getTeamPlayers(players, "B");
+
     var allP = teamA.concat(teamB);
     allP.sort(function (a, b) {
       if ((b.score || 0) !== (a.score || 0)) return (b.score || 0) - (a.score || 0);
