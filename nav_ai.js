@@ -1,4 +1,4 @@
-/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru (v29) */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -64,6 +64,15 @@
     return prof;
   }
 
+  function getMyAvatarIdSafe() {
+    try {
+      if (typeof window.fbGetMyAvatarId === "function") return window.fbGetMyAvatarId() || "b1";
+      return localStorage.getItem("fb_profile_avatar_v1") || "b1";
+    } catch (e) {
+      return "b1";
+    }
+  }
+
   function getTotalXP() {
     try {
       var saved = localStorage.getItem("studentXP");
@@ -100,6 +109,7 @@
       var ln = parseInt(window.fbLeaderboardLevel || localStorage.getItem("fb_leaderboard_level_v1") || "1", 10);
       if (ln >= 1) myLvlNum = ln;
     } catch (e) {}
+    var myAvatarId = getMyAvatarIdSafe();
 
     var xpPayload = {
       id: uid,
@@ -110,6 +120,7 @@
       lvlNum: myLvlNum,
       streak: myStreakDays,
       bestStreak: myBestStreak,
+      avatarId: myAvatarId,
       updatedAt: Date.now()
     };
 
@@ -132,6 +143,7 @@
           lvlNum: myLvlNum,
           streak: myStreakDays,
           bestStreak: myBestStreak,
+          avatarId: myAvatarId,
           updatedAt: Date.now()
         };
         var realSolvedCount = (Number(stats && stats.correct) || 0) + (Number(stats && stats.wrong) || 0);
@@ -154,7 +166,10 @@
       localStorage.setItem("studentXP", String(updated));
     } catch (e) {}
     renderHomeXP();
-  if (!window.__fbXpLoadBound) { window.__fbXpLoadBound = true; window.addEventListener("load", function () { setTimeout(renderHomeXP, 500); setTimeout(renderHomeXP, 1300); }); }
+    if (!window.__fbXpLoadBound) {
+      window.__fbXpLoadBound = true;
+      window.addEventListener("load", function () { setTimeout(renderHomeXP, 500); setTimeout(renderHomeXP, 1300); });
+    }
     syncUserToFirebase(updated);
     return updated;
   }
@@ -235,7 +250,6 @@
     } else if (actions) {
       if (badge.parentNode !== actions) actions.insertBefore(badge, actions.firstChild);
     } else {
-      // Wait briefly for header/streak button to mount instead of polluting student name bar
       if (!window.__fbXpMountRetry) {
         window.__fbXpMountRetry = 1;
         setTimeout(function () { window.__fbXpMountRetry = 0; renderHomeXP(); }, 350);
@@ -253,7 +267,7 @@
     if (pf) pf.classList.add("hidden");
   }
 
-  /* ---------- APP LOCK (UNLIMITED PASSWORD: LETTERS, NUMBERS, SYMBOLS) ---------- */
+  /* ---------- APP LOCK ---------- */
   window.togglePassVis = function (inputId) {
     var inp = document.getElementById(inputId);
     if (inp) inp.type = inp.type === "password" ? "text" : "password";
@@ -587,6 +601,7 @@
         localStorage.setItem("focusBoardStudentId", userKey);
         localStorage.setItem("focusBoardPass", enteredPass);
         localStorage.setItem("studentXP", String(restoredXP));
+        if (remote.avatarId) localStorage.setItem("fb_profile_avatar_v1", remote.avatarId);
         if (remote.stats && typeof saveStats === "function") {
           saveStats(remote.stats);
         }
@@ -734,7 +749,7 @@
     if (msg) msg.textContent = "✓ Profile save ho gaya!";
   };
 
-  /* ---------- XP LEADERBOARD (PW-STYLE DARK THEME + 10-DAY ZONES) ---------- */
+  /* ---------- XP LEADERBOARD (AVATAR-FIRST + CORNER RANK BADGE) ---------- */
   function ensureXpPwStyles() {
     if (document.getElementById("xpPwStyles")) return;
     var st = document.createElement("style");
@@ -873,29 +888,48 @@
         display: flex; align-items: center; justify-content: space-between;
         background: rgba(30,41,59,0.88);
         border: 1px solid rgba(148,163,184,0.16);
-        border-radius: 14px; padding: 10px 12px; margin-bottom: 9px;
+        border-radius: 14px; padding: 9px 10px; margin-bottom: 9px;
       }
       .xp-pw-row.xp-pw-me {
         border: 1.5px solid #38bdf8;
         background: rgba(56,189,248,0.14);
         box-shadow: 0 0 14px rgba(56,189,248,0.2);
       }
-      .xp-pw-rleft { display: flex; align-items: center; gap: 12px; min-width: 0; }
-      .xp-rank-hex {
-        width: 34px; height: 34px; flex-shrink: 0;
+      .xp-pw-rleft { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .xp-av-wrap { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
+      .xp-av-circle {
+        width: 44px; height: 44px; border-radius: 50%; overflow: hidden;
         display: flex; align-items: center; justify-content: center;
-        font-weight: 900; font-size: 14px; color: #0f172a;
-        clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+        background: linear-gradient(135deg, #334155, #1e293b);
+        border: 2px solid rgba(148,163,184,0.45);
+        color: #f8fafc; font-weight: 800; font-size: 15px;
       }
-      .xp-hex-1 { background: linear-gradient(135deg,#fde047,#f59e0b); }
-      .xp-hex-2 { background: linear-gradient(135deg,#60a5fa,#2563eb); color: #ffffff; }
-      .xp-hex-3 { background: linear-gradient(135deg,#4ade80,#16a34a); color: #ffffff; }
-      .xp-rank-sq {
-        width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px;
+      .xp-av-circle img, .xp-av-circle svg {
+        width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;
+      }
+      .xp-av-wrap.rank-1 .xp-av-circle {
+        border: 2.5px solid #fde047;
+        box-shadow: 0 0 12px rgba(250,204,21,0.68);
+      }
+      .xp-av-wrap.rank-2 .xp-av-circle {
+        border: 2.5px solid #e2e8f0;
+        box-shadow: 0 0 10px rgba(226,232,240,0.58);
+      }
+      .xp-av-wrap.rank-3 .xp-av-circle {
+        border: 2.5px solid #fb923c;
+        box-shadow: 0 0 10px rgba(251,146,60,0.58);
+      }
+      .xp-av-badge {
+        position: absolute; right: -3px; bottom: -2px;
+        min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
         display: flex; align-items: center; justify-content: center;
-        font-weight: 800; font-size: 13px; color: #cbd5e1;
-        background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.25);
+        font-size: 10px; font-weight: 900; line-height: 1;
+        border: 1.5px solid #0f172a; box-sizing: border-box;
       }
+      .xp-av-badge.b1 { background: linear-gradient(135deg,#fde047,#f59e0b); color: #0f172a; }
+      .xp-av-badge.b2 { background: linear-gradient(135deg,#f1f5f9,#94a3b8); color: #0f172a; }
+      .xp-av-badge.b3 { background: linear-gradient(135deg,#fdba74,#c2410c); color: #ffffff; }
+      .xp-av-badge.b-other { background: #1e293b; color: #e2e8f0; border-color: rgba(148,163,184,0.45); }
       .xp-pw-name {
         font-size: 14.5px; font-weight: 700; color: #f8fafc;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -1080,7 +1114,6 @@
         var rxp = parseInt(item.xp, 10);
         if (isNaN(rxp) || rxp < 0) rxp = 0;
 
-        /* Skip completely empty / corrupt nodes */
         if (!rname && rxp === 0) return;
 
         var rstreak = parseInt(item.streak, 10);
@@ -1097,6 +1130,7 @@
             xp: rxp,
             streak: rstreak,
             lvlNum: rlvl,
+            avatarId: item.avatarId || "",
             updatedAt: item.updatedAt || 0
           };
         } else {
@@ -1104,6 +1138,8 @@
           if (item.streak !== undefined && (item.updatedAt || 0) >= (existing.updatedAt || 0)) existing.streak = rstreak;
           else if (rstreak > (existing.streak || 0)) existing.streak = rstreak;
           if (rlvl > (existing.lvlNum || 1)) existing.lvlNum = rlvl;
+          if (item.avatarId && (item.updatedAt || 0) >= (existing.updatedAt || 0)) existing.avatarId = item.avatarId;
+          else if (item.avatarId && !existing.avatarId) existing.avatarId = item.avatarId;
           if (item.cls) existing.cls = rcls;
           if (rname && rname !== "Guest Student" && rname !== "Student") {
             existing.name = rname;
@@ -1116,7 +1152,6 @@
         }
       }
 
-      /* Read BOTH /xp_leaderboard and /users so every joined student appears */
       var fetches = await Promise.all([
         fetch(dbURL + "/xp_leaderboard.json").then(function (r) { return r.json(); }).catch(function () { return null; }),
         fetch(dbURL + "/users.json").then(function (r) { return r.json(); }).catch(function () { return null; })
@@ -1126,17 +1161,12 @@
       var usersData = fetches[1];
 
       if (lbData && typeof lbData === "object") {
-        Object.keys(lbData).forEach(function (k) {
-          absorbRecord(k, lbData[k]);
-        });
+        Object.keys(lbData).forEach(function (k) { absorbRecord(k, lbData[k]); });
       }
       if (usersData && typeof usersData === "object") {
-        Object.keys(usersData).forEach(function (k) {
-          absorbRecord(k, usersData[k]);
-        });
+        Object.keys(usersData).forEach(function (k) { absorbRecord(k, usersData[k]); });
       }
 
-      /* Ensure current user is ALWAYS present with real name & highest XP */
       var myEntry = merged[uid];
       if (!myEntry) {
         var liveMySt = 0;
@@ -1152,6 +1182,7 @@
           xp: myXP,
           streak: liveMySt,
           lvlNum: Math.max(1, parseInt(window.fbLeaderboardLevel || "1", 10) || 1),
+          avatarId: getMyAvatarIdSafe(),
           updatedAt: Date.now()
         };
       } else {
@@ -1162,12 +1193,12 @@
         } else {
           myEntry.xp = myXP;
         }
+        myEntry.avatarId = getMyAvatarIdSafe();
         if (myProf.name && myProf.name !== "Guest Student") {
           myEntry.name = myProf.name;
         }
       }
 
-      /* Separate leaderboard by class: 10th sees only 10th, 12th sees only 12th */
       var rows = Object.keys(merged).map(function (k) { return merged[k]; }).filter(function (r) {
         if (!r) return false;
         if (r.id === uid) return true;
@@ -1187,7 +1218,6 @@
       window.fbLeaderboardLevel = myLevel;
       try { localStorage.setItem("fb_leaderboard_level_v1", String(myLevel)); } catch (e) {}
 
-      /* Render Podium Level Carousel */
       var shieldsHtml = "";
       [-2, -1, 0, 1, 2].forEach(function (offset) {
         var lvl = myLevel + offset;
@@ -1205,14 +1235,10 @@
         '<div class="xp-lvl-label">Level ' + myLevel + '</div>' +
         '<div class="xp-lvl-sub">⚡ ' + myXP + ' XP • ' + getLevelInfo(myXP) + '</div>';
 
-      /* Render 10-Day Countdown + 3-Zone Graph */
       var b = getZoneBounds(total);
       var pct = getMarkerPercent(myRank, total);
       var myZone = getZoneForRank(myRank, total);
       var zoneColor = myZone === "promotion" ? "#4ade80" : (myZone === "safety" ? "#fbbf24" : "#f87171");
-      var leftLabel = total;
-      var midLabel = b.safetyEnd;
-      var proLabel = b.promoEnd;
 
       zoneEl.innerHTML =
         '<div class="xp-update-banner">' +
@@ -1236,12 +1262,11 @@
         '  </div>' +
         '</div>' +
         '<div class="xp-zone-scale">' +
-        '  <span>' + leftLabel + '</span><span>Ranks</span>' +
-        '  <span>' + midLabel + '</span><span>Ranks</span>' +
-        '  <span>' + proLabel + '</span><span>Ranks</span><span>1</span>' +
+        '  <span>' + total + '</span><span>Ranks</span>' +
+        '  <span>' + b.safetyEnd + '</span><span>Ranks</span>' +
+        '  <span>' + b.promoEnd + '</span><span>Ranks</span><span>1</span>' +
         '</div>';
 
-      /* Render Clean Single-Line PW-Style Ranking List */
       listEl.innerHTML = "";
       if (rows.length === 0) {
         listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Abhi koi ranking data nahi hai.</p>';
@@ -1252,9 +1277,23 @@
         var isMe = item.id === uid;
         row.className = "xp-pw-row" + (isMe ? " xp-pw-me" : "");
         var rank = idx + 1;
-        var badgeHtml = rank <= 3
-          ? '<span class="xp-rank-hex xp-hex-' + rank + '">' + rank + '</span>'
-          : '<span class="xp-rank-sq">' + rank + '</span>';
+
+        var rowAvId = item.avatarId || "";
+        if (isMe) rowAvId = getMyAvatarIdSafe();
+        var avInner = "";
+        if (rowAvId && typeof window.fbGetAvatarHtml === "function") {
+          avInner = window.fbGetAvatarHtml(rowAvId);
+        } else {
+          var initTxt = String(item.name || "S").trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
+          avInner = escapeHtml(initTxt || "S");
+        }
+        var wrapCls = rank <= 3 ? (" rank-" + rank) : "";
+        var bCls = rank <= 3 ? ("b" + rank) : "b-other";
+        var avBadgeHtml =
+          '<div class="xp-av-wrap' + wrapCls + '">' +
+          '  <div class="xp-av-circle">' + avInner + '</div>' +
+          '  <span class="xp-av-badge ' + bCls + '">' + rank + '</span>' +
+          '</div>';
 
         var rowLvl = Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
         if (isMe) rowLvl = myLevel;
@@ -1277,7 +1316,7 @@
           msBadgeHtml = ' <span class="xp-ms-badge" title="Legend • 100+ दिन">👑</span>';
         }
         row.innerHTML =
-          '<div class="xp-pw-rleft">' + badgeHtml +
+          '<div class="xp-pw-rleft">' + avBadgeHtml +
           '  <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">' +
           '    <div style="display:flex;align-items:center;gap:4px;min-width:0;"><span class="xp-pw-name"></span>' + msBadgeHtml + '</div>' +
           '    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
@@ -1366,7 +1405,6 @@
     };
   }
 
-
   function ensureQuoteFooter() {
     var home = document.getElementById("homeScreen");
     if (!home || document.getElementById("pwQuoteFooter")) return;
@@ -1379,15 +1417,10 @@
     home.appendChild(box);
   }
 
-
-
-
-
-  /* ---------- PDF NOTES SUPPORT (DRIVE LINK + PHONE PDF UPLOAD) ---------- */
+  /* ---------- PDF NOTES SUPPORT ---------- */
   function normalizePdfLink(url) {
     var u = String(url || "").trim();
     if (!u) return "";
-    // Convert Google Drive /file/d/<ID>/view... to /preview for easy viewing
     var m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
     if (m && m[1]) {
       return "https://drive.google.com/file/d/" + m[1] + "/view?usp=sharing";
@@ -1649,7 +1682,7 @@
     }
   };
 
-  /* ---------- AUTO APP UPDATE CHECK & 1-TAP REFRESH ---------- */
+  /* ---------- AUTO APP UPDATE CHECK ---------- */
   var CURRENT_APP_VERSION = "9";
 
   window.forceUpdateApp = async function (targetVer) {
@@ -1711,7 +1744,7 @@
     } catch (e) {}
   }
 
-  /* ---------- 1-TAP PWA INSTALL APP BUTTON ---------- */
+  /* ---------- PWA INSTALL ---------- */
   var _deferredInstallPrompt = null;
 
   function isAppInstalled() {
@@ -1774,7 +1807,7 @@
     alert("📲 App install karne ke liye Chrome browser ke upar-daayein ⋮ (3 dots) menu mein 'Install app' ya 'Add to Home screen' par tap karein.");
   };
 
-  /* ---------- NOTIFICATION SOUND EFFECT (WEB AUDIO CHIME) ---------- */
+  /* ---------- NOTIFICATION SOUND ---------- */
   var _fbAudioCtx = null;
   function getAudioCtx() {
     if (!_fbAudioCtx) {
@@ -2046,7 +2079,7 @@
     nMatches.sort(function (a, b) { return b.score - a.score; });
     nMatches = nMatches.slice(0, 2);
 
-var __aigImg = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
+    var __aigImg = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
     var __aigIco = (__aigImg && __aigImg.src) ? '<img src="' + __aigImg.src + '" alt="AI Guru" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;display:inline-block;" />' : "";
     var replyHtml = "";
     if (qMatches.length > 0 || nMatches.length > 0) {
