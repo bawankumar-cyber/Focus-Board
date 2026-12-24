@@ -154,27 +154,93 @@
       localStorage.setItem("studentXP", String(updated));
     } catch (e) {}
     renderHomeXP();
+  if (!window.__fbXpLoadBound) { window.__fbXpLoadBound = true; window.addEventListener("load", function () { setTimeout(renderHomeXP, 500); setTimeout(renderHomeXP, 1300); }); }
     syncUserToFirebase(updated);
     return updated;
   }
 
+  function ensureHeaderXpStyles() {
+    if (document.getElementById("fbHdrXpCss")) return;
+    var st = document.createElement("style");
+    st.id = "fbHdrXpCss";
+    st.textContent = [
+      ".app-header .header-actions .fb-hdr-xp-btn {",
+      "  height: 32px !important;",
+      "  min-height: 32px !important;",
+      "  padding: 0 9px !important;",
+      "  border-radius: 999px !important;",
+      "  border: 1px solid rgba(56, 189, 248, 0.55) !important;",
+      "  background: linear-gradient(135deg, rgba(14, 116, 144, 0.34), rgba(79, 70, 229, 0.34)) !important;",
+      "  color: #e0f2fe !important;",
+      "  font-size: 12px !important;",
+      "  font-weight: 800 !important;",
+      "  line-height: 1 !important;",
+      "  display: inline-flex !important;",
+      "  align-items: center !important;",
+      "  gap: 4px !important;",
+      "  white-space: nowrap !important;",
+      "  cursor: pointer !important;",
+      "  flex-shrink: 0 !important;",
+      "  box-shadow: 0 0 10px rgba(56, 189, 248, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;",
+      "  transition: transform 0.14s ease, filter 0.14s ease !important;",
+      "  -webkit-tap-highlight-color: transparent;",
+      "}",
+      ".app-header .header-actions .fb-hdr-xp-btn:active { transform: scale(0.95) !important; }",
+      ".app-header .header-actions .fb-hdr-xp-btn svg { width: 12px; height: 12px; flex-shrink: 0; }",
+      "body.light-mode .app-header .header-actions .fb-hdr-xp-btn {",
+      "  background: linear-gradient(135deg, #e0f2fe, #e0e7ff) !important;",
+      "  border-color: #0284c7 !important;",
+      "  color: #0c4a6e !important;",
+      "  box-shadow: 0 1px 4px rgba(2, 132, 199, 0.18) !important;",
+      "}",
+      "@media (max-width: 390px) {",
+      "  .app-header .header-actions { gap: 5px !important; }",
+      "  .app-header .header-actions .fb-streak-btn,",
+      "  .app-header .header-actions .fb-hdr-xp-btn,",
+      "  .app-header .header-actions #fbGoldCoinBtn { padding: 0 8px !important; font-size: 12px !important; }",
+      "}"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+
   function renderHomeXP() {
-    var bar = document.querySelector("#homeScreen .profile-bar");
-    if (!bar) return;
+    ensureHeaderXpStyles();
+    var actions = document.querySelector(".app-header .header-actions");
+    var streakBtn = document.getElementById("fbStreakBtn") || document.querySelector(".fb-streak-btn");
     var badge = document.getElementById("homeXpBadge");
+
     if (!badge) {
       badge = document.createElement("button");
       badge.type = "button";
       badge.id = "homeXpBadge";
-      badge.className = "xp-pill";
+      badge.className = "xp-pill fb-hdr-xp-btn";
       badge.onclick = function () {
         openXpLeaderboard();
       };
-      bar.appendChild(badge);
     }
+
     var xp = getTotalXP();
-    badge.textContent = "⚡ " + xp + " XP 🏆";
-    badge.title = "XP Leaderboard dekhein (" + getLevelInfo(xp) + ")";
+    badge.innerHTML =
+      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="color:#38bdf8;">' +
+      '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>' +
+      '</svg><span>' + xp + '</span>';
+    badge.setAttribute("data-xp", String(xp));
+    badge.setAttribute("aria-label", xp + " XP - Leaderboard dekhein");
+    badge.title = xp + " XP • Leaderboard dekhein (" + getLevelInfo(xp) + ")";
+
+    if (streakBtn && streakBtn.parentNode) {
+      if (streakBtn.nextSibling !== badge) {
+        streakBtn.insertAdjacentElement("afterend", badge);
+      }
+    } else if (actions) {
+      if (badge.parentNode !== actions) actions.insertBefore(badge, actions.firstChild);
+    } else {
+      // Wait briefly for header/streak button to mount instead of polluting student name bar
+      if (!window.__fbXpMountRetry) {
+        window.__fbXpMountRetry = 1;
+        setTimeout(function () { window.__fbXpMountRetry = 0; renderHomeXP(); }, 350);
+      }
+    }
   }
 
   function applyProfileToUI(name, cls, contact) {
