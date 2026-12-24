@@ -1,8 +1,8 @@
-const CACHE_NAME = "focus-board-v214";
+const CACHE_NAME = "focus-board-v216";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./squad_battle.js?v=12",
+  "./squad_battle.js?v=13",
   "./logo.png?v=3",
   "./icon-192.png?v=3",
   "./splash-icon-512.png?v=2",
