@@ -132,11 +132,14 @@
           lvlNum: myLvlNum,
           streak: myStreakDays,
           bestStreak: myBestStreak,
-          stats: stats,
           updatedAt: Date.now()
         };
+        var realSolvedCount = (Number(stats && stats.correct) || 0) + (Number(stats && stats.wrong) || 0);
+        if (realSolvedCount > 0) {
+          userPayload.stats = stats;
+        }
         await fetch(dbURL + "/users/" + encodeURIComponent(uid) + ".json", {
-          method: "PUT",
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(userPayload)
         });
