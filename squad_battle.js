@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=13)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=14)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -12,7 +12,8 @@
  *     reusing existing live RTDB permissions while keeping 1v1 auto-IDs untouched.
  *  4) Host slot always visible & locked; match starts ONLY when ALL slots are full
  *     and ONLY the Host can start (zero permission popups).
- *  4) Class 10th / 12th strict isolation. Zero private data shared.
+ *  5) Class 10th / 12th strict isolation. Zero private data shared.
+ *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
  */
 (function () {
   "use strict";
@@ -37,11 +38,11 @@
 
   var MODES = {
     "1v1": { a: 1, b: 1, label: "1v1", sub: "Classic Duel", tag: "LIVE", color: "#f59e0b", bg: "#2a1e10", pillBg: "#442e14" },
-    "2v2": { a: 2, b: 2, label: "2v2", sub: "Duo Clash",    tag: "LIVE",    color: "#38bdf8", bg: "#0f223a", pillBg: "#163a5c" },
-    "3v3": { a: 3, b: 3, label: "3v3", sub: "Trio Clash",   tag: "LIVE",    color: "#2dd4bf", bg: "#0d272a", pillBg: "#124244" },
-    "4v4": { a: 4, b: 4, label: "4v4", sub: "Full Squad",   tag: "LIVE",    color: "#a855f7", bg: "#231438", pillBg: "#381e58" },
-    "1v2": { a: 1, b: 2, label: "1v2", sub: "Solo vs Duo",  tag: "LIVE",    color: "#fb923c", bg: "#2e1810", pillBg: "#4c2616" },
-    "1v4": { a: 1, b: 4, label: "1v4", sub: "Solo vs 4",    tag: "LIVE",    color: "#f43f5e", bg: "#2e1220", pillBg: "#4c1a30" }
+    "2v2": { a: 2, b: 2, label: "2v2", sub: "Duo Clash",    tag: "LIVE", color: "#38bdf8", bg: "#0f223a", pillBg: "#163a5c" },
+    "3v3": { a: 3, b: 3, label: "3v3", sub: "Trio Clash",   tag: "LIVE", color: "#2dd4bf", bg: "#0d272a", pillBg: "#124244" },
+    "4v4": { a: 4, b: 4, label: "4v4", sub: "Full Squad",   tag: "LIVE", color: "#a855f7", bg: "#231438", pillBg: "#381e58" },
+    "1v2": { a: 1, b: 2, label: "1v2", sub: "Solo vs Duo",  tag: "LIVE", color: "#fb923c", bg: "#2e1810", pillBg: "#4c2616" },
+    "1v4": { a: 1, b: 4, label: "1v4", sub: "Solo vs 4",    tag: "LIVE", color: "#f43f5e", bg: "#2e1220", pillBg: "#4c1a30" }
   };
 
   var bypassModePicker = false;
@@ -944,7 +945,6 @@
       '</div>';
     }).join("") : ('<div class="fb-inv-empty">' + (state.inviteTab === "online" ? "Abhi koi dost online nahi dikha.<br>All Friends tab ya WhatsApp share try karein!" : "Koi student nahi mila.") + '</div>');
 
-    // Keep search input focus intact if already focused
     var prevInput = document.getElementById("fbInvSearchInp");
     var wasFocused = prevInput && document.activeElement === prevInput;
     var caret = wasFocused ? prevInput.selectionStart : null;
@@ -1064,7 +1064,6 @@
     }
 
     if (isUserInActiveQuiz()) {
-      // Compact non-blocking SIDE toast card while user is solving a quiz
       var itc = document.getElementById("fbSquadInviteToastCard");
       itc.innerHTML =
         '<div class="fb-itc-top">' +
@@ -1084,7 +1083,6 @@
       return;
     }
 
-    // Full center glowing popup on Home / anywhere else in app
     var im = document.getElementById("fbSquadIncomingModal");
     im.innerHTML =
       '<div class="fb-inc-card">' +
@@ -1105,6 +1103,7 @@
     document.getElementById("fbIncAccBtn").onclick = acceptInvite;
     document.getElementById("fbIncRejBtn").onclick = rejectInvite;
   }
+
   function isRoomFull(players, modeKey) {
     var modeCfg = MODES[modeKey] || MODES["2v2"];
     var aLen = countTeam(players, "A");
@@ -1910,7 +1909,17 @@
       '</div>';
     }
 
-    var winnerText = scoreA > scoreB ? ("🏆 Group " + ord.left + " Jeeta!") : (scoreB > scoreA ? ("🏆 Group " + ord.right + " Jeeta!") : "🤝 Match Draw!");
+    // Accuracy (%) ke aadhar par vijeta (Tie hone par kam ausat samay wala jeetega)
+    var winnerText = "🤝 Match Draw!";
+    if (accA > accB) {
+      winnerText = "🏆 Group " + ord.left + " Jeeta! (" + accA + "%)";
+    } else if (accB > accA) {
+      winnerText = "🏆 Group " + ord.right + " Jeeta! (" + accB + "%)";
+    } else if (avgTimeA < avgTimeB) {
+      winnerText = "🏆 Group " + ord.left + " Jeeta! (Tez Samay)";
+    } else if (avgTimeB < avgTimeA) {
+      winnerText = "🏆 Group " + ord.right + " Jeeta! (Tez Samay)";
+    }
     var myXp = xpA;
     var subText = "+" + myXp + " Battle XP" + (mvp ? (" • MVP: " + mvp.name + " (" + mvp.score + " pts)") : "");
 
@@ -1927,7 +1936,7 @@
             '<div class="fb-sq-vs-mid"><div class="fb-sq-vs-orb">VS</div><div class="fb-sq-vs-mode">' + esc(mode) + '</div></div>' +
             renderTeamBox(teamB, ord.right, scoreB, allDoneB) +
           '</div>' +
-          '<div class="fb-sq-prog-labels"><span>Squad A: ' + progA + '/' + maxProgA + ' Qs</span><span>Squad B: ' + progB + '/' + maxProgB + ' Qs</span></div>' +
+          '<div class="fb-sq-prog-labels"><span>Group ' + ord.left + ': ' + progA + '/' + maxProgA + ' Qs</span><span>Group ' + ord.right + ': ' + progB + '/' + maxProgB + ' Qs</span></div>' +
           '<div class="fb-sq-dual-bar">' +
             '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill a" style="width:' + pctA + '%;"></div></div>' +
             '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill b" style="width:' + pctB + '%;"></div></div>' +
