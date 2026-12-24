@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=4)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=6)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -21,6 +21,9 @@
 
   var DB_URL = "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
   var ROOM_ROOT = "id_challenges/squad_rooms";
+  var PRESENCE_ROOT = "id_challenges/squad_presence";
+  var INVITES_ROOT = "id_challenges/squad_invites";
+  var INVITE_COOLDOWN_SEC = 10;
   var SCREEN_ID = "fbSquadScreen";
   var PICKER_ID = "fbModePickerModal";
   var STYLE_ID = "fbSquadStyles";
@@ -63,7 +66,17 @@
     countdownId: null,
     countdownVal: 3,
     answeredLock: false,
-    xpAwarded: false
+    xpAwarded: false,
+    inviteOpen: false,
+    inviteTab: "online",
+    inviteSearch: "",
+    presenceList: [],
+    inviteCooldowns: {},
+    cooldownTimerId: null,
+    presenceTimerId: null,
+    invitePollId: null,
+    dismissedInvites: {},
+    activeInvite: null
   };
 
   function esc(s) {
@@ -378,6 +391,66 @@
       ".fb-sq-btn-rematch { height: 44px; border-radius: 13px; border: 1px solid #fef08a; background: linear-gradient(135deg, #fde047, #f59e0b); color: #0f172a; font-size: 13.5px; font-weight: 900; cursor: pointer; }",
       ".fb-sq-btn-exit { height: 44px; border-radius: 13px; border: 1px solid #64748b; background: #182236; color: #e2e8f0; font-size: 13.5px; font-weight: 800; cursor: pointer; }",
 
+      ".fb-sq-btn-ffinv { width: 100%; height: 37px; margin-top: 8px; border-radius: 10px; border: 1.5px solid rgba(251,191,36,0.75); background: linear-gradient(135deg, rgba(120,82,20,0.55), rgba(74,50,14,0.65)); color: #fef08a; font-size: 12px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }",
+      "#fbSquadInviteDrawer { position: fixed; inset: 0; z-index: 99996; display: none; justify-content: flex-end; background: rgba(5,9,20,0.58); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
+      "#fbSquadInviteDrawer.open { display: flex; }",
+      ".fb-inv-panel { width: 84%; max-width: 330px; height: 100%; background: #0d1527; border-left: 2px solid #fbbf24; box-shadow: -12px 0 36px rgba(0,0,0,0.65); display: flex; flex-direction: column; padding: 14px 12px 12px; box-sizing: border-box; color: #f8fafc; }",
+      ".fb-inv-hd { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }",
+      ".fb-inv-hd h3 { margin: 0; font-size: 15px; font-weight: 900; color: #fef08a; }",
+      ".fb-inv-close { width: 30px; height: 30px; border-radius: 9px; border: 1px solid rgba(148,163,184,0.45); background: #1e293b; color: #e2e8f0; font-weight: 900; cursor: pointer; }",
+      ".fb-inv-pills { display: flex; gap: 6px; margin-bottom: 9px; }",
+      ".fb-inv-pill { flex: 1; text-align: center; font-size: 9.5px; font-weight: 800; padding: 4px 7px; border-radius: 999px; }",
+      ".fb-inv-pill.cls { background: #1c2a44; border: 1px solid #38bdf8; color: #bae6fd; }",
+      ".fb-inv-pill.rm { background: #302410; border: 1px solid #fbbf24; color: #fef08a; }",
+      ".fb-inv-search { display: flex; gap: 6px; margin-bottom: 9px; }",
+      ".fb-inv-search input { flex: 1; height: 35px; border-radius: 9px; border: 1px solid #475569; background: #080d1a; color: #f8fafc; padding: 0 10px; font-size: 11.5px; box-sizing: border-box; }",
+      ".fb-inv-search button { width: 35px; height: 35px; border-radius: 9px; border: 1px solid #475569; background: #1e293b; color: #e2e8f0; font-size: 14px; font-weight: 800; cursor: pointer; }",
+      ".fb-inv-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 9px; }",
+      ".fb-inv-tab { height: 29px; border-radius: 8px; border: 1px solid #384b6e; background: #141e34; color: #cbd5e1; font-size: 10.5px; font-weight: 800; cursor: pointer; }",
+      ".fb-inv-tab.active { background: #fbbf24; border-color: #fbbf24; color: #0f172a; }",
+      ".fb-inv-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 7px; padding-right: 2px; }",
+      ".fb-inv-row { display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 12px; background: #131e36; border: 1px solid #334466; }",
+      ".fb-inv-avwrap { position: relative; flex-shrink: 0; }",
+      ".fb-inv-avwrap .fb-sq-av { width: 34px; height: 34px; border-width: 2px; }",
+      ".fb-inv-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border-radius: 50%; border: 2px solid #0d1527; }",
+      ".fb-inv-dot.online { background: #22c55e; }",
+      ".fb-inv-dot.playing { background: #fb923c; }",
+      ".fb-inv-dot.offline { background: #94a3b8; }",
+      ".fb-inv-info { flex: 1; min-width: 0; }",
+      ".fb-inv-name { font-size: 11.5px; font-weight: 800; color: #f8fafc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".fb-inv-sub { font-size: 9px; font-weight: 600; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".fb-inv-sub.online { color: #6ee7b7; }",
+      ".fb-inv-sub.playing { color: #fdba74; }",
+      ".fb-inv-sub.offline { color: #94a3b8; }",
+      ".fb-inv-act-add { width: 36px; height: 34px; border: none; border-radius: 10px; background: #fbbf24; color: #0f172a; font-size: 20px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+      ".fb-inv-act-add:active { transform: scale(0.92); }",
+      ".fb-inv-act-cd { min-width: 44px; height: 28px; padding: 0 7px; border-radius: 8px; background: #0e483a; border: 1px solid #34d399; color: #a7f3d0; font-size: 10px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+      ".fb-inv-act-play { min-width: 50px; height: 28px; padding: 0 7px; border-radius: 8px; background: #442010; border: 1px solid #fb923c; color: #fdba74; font-size: 9.5px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+      ".fb-inv-act-off { min-width: 42px; height: 28px; padding: 0 7px; border-radius: 8px; background: #1e293b; border: 1px solid #475569; color: #94a3b8; font-size: 9.5px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }",
+      ".fb-inv-foot { margin-top: 9px; padding: 7px 9px; border-radius: 9px; background: rgba(16,185,129,0.14); border: 1px solid rgba(52,211,153,0.42); color: #a7f3d0; font-size: 9.5px; font-weight: 800; text-align: center; }",
+      ".fb-inv-empty { text-align: center; padding: 26px 12px; font-size: 11.5px; color: #94a3b8; line-height: 1.5; }",
+      "#fbSquadIncomingModal { position: fixed; inset: 0; z-index: 99998; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(5,9,20,0.72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
+      "#fbSquadIncomingModal.open { display: flex; }",
+      ".fb-inc-card { width: 100%; max-width: 340px; border-radius: 22px; background: linear-gradient(180deg, #101b36 0%, #0b1428 100%); border: 2px solid #fbbf24; box-shadow: 0 0 28px rgba(251,191,36,0.28), 0 18px 44px rgba(0,0,0,0.7); padding: 18px 16px 16px; text-align: center; color: #f8fafc; box-sizing: border-box; }",
+      ".fb-inc-badge { display: inline-block; font-size: 9px; font-weight: 900; letter-spacing: 0.7px; padding: 4px 11px; border-radius: 999px; background: #442c10; border: 1px solid #fbbf24; color: #fef08a; margin-bottom: 12px; }",
+      ".fb-inc-av .fb-sq-av { width: 58px; height: 58px; border-width: 3px; border-color: #fde047; font-size: 20px; }",
+      ".fb-inc-name { font-size: 18px; font-weight: 900; margin: 10px 0 3px; }",
+      ".fb-inc-sub { font-size: 12px; color: #cbd5e1; margin: 0 0 12px; }",
+      ".fb-inc-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }",
+      ".fb-inc-btns { display: grid; grid-template-columns: 1.35fr 1fr; gap: 9px; }",
+      ".fb-inc-acc { height: 42px; border: none; border-radius: 12px; background: linear-gradient(135deg, #10b981, #34d399); color: #052e22; font-size: 13px; font-weight: 900; cursor: pointer; }",
+      ".fb-inc-rej { height: 42px; border-radius: 12px; border: 1px solid #f87171; background: #261622; color: #fecaca; font-size: 12.5px; font-weight: 800; cursor: pointer; }",
+      "#fbSquadInviteToastCard { position: fixed; top: 14px; right: 12px; z-index: 99998; width: 268px; max-width: calc(100vw - 24px); display: none; border-radius: 16px; background: linear-gradient(135deg, #101d3b 0%, #0b1428 100%); border: 1.8px solid #fbbf24; box-shadow: 0 10px 28px rgba(0,0,0,0.68), 0 0 18px rgba(251,191,36,0.22); padding: 10px 11px; box-sizing: border-box; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; animation: fbSideIn 0.2s ease-out; }",
+      "#fbSquadInviteToastCard.open { display: block; }",
+      "@keyframes fbSideIn { from { opacity: 0; transform: translateX(30px); } to { opacity: 1; transform: translateX(0); } }",
+      ".fb-itc-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }",
+      ".fb-itc-top .fb-sq-av { width: 34px; height: 34px; border-width: 2px; border-color: #fde047; flex-shrink: 0; }",
+      ".fb-itc-meta { flex: 1; min-width: 0; }",
+      ".fb-itc-name { font-size: 12px; font-weight: 900; color: #fef08a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".fb-itc-sub { font-size: 9.5px; color: #cbd5e1; margin-top: 1px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }",
+      ".fb-itc-btns { display: grid; grid-template-columns: 1fr auto; gap: 6px; }",
+      ".fb-itc-acc { height: 31px; border: none; border-radius: 9px; background: linear-gradient(135deg, #10b981, #34d399); color: #052e22; font-size: 11px; font-weight: 900; cursor: pointer; }",
+      ".fb-itc-rej { width: 31px; height: 31px; border-radius: 9px; border: 1px solid #f87171; background: #261622; color: #fecaca; font-size: 12px; font-weight: 900; cursor: pointer; }",
       "#fbSquadToast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(16px); z-index: 99999; padding: 9px 16px; border-radius: 999px; font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: nowrap; }",
       "#fbSquadToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }",
       "#fbSquadToast.ok { background: #0f766e; color: #f0fdfa; border: 1px solid #2dd4bf; }",
@@ -397,6 +470,21 @@
       var mp = document.createElement("div");
       mp.id = PICKER_ID;
       document.body.appendChild(mp);
+    }
+    if (!document.getElementById("fbSquadInviteDrawer")) {
+      var dr = document.createElement("div");
+      dr.id = "fbSquadInviteDrawer";
+      document.body.appendChild(dr);
+    }
+    if (!document.getElementById("fbSquadInviteToastCard")) {
+      var itc = document.createElement("div");
+      itc.id = "fbSquadInviteToastCard";
+      document.body.appendChild(itc);
+    }
+    if (!document.getElementById("fbSquadIncomingModal")) {
+      var im = document.createElement("div");
+      im.id = "fbSquadIncomingModal";
+      document.body.appendChild(im);
     }
     if (!document.getElementById("fbSquadToast")) {
       var t = document.createElement("div");
@@ -474,6 +562,8 @@
     var sc = document.getElementById(SCREEN_ID);
     if (sc) sc.classList.remove("open");
     state.phase = "lobby";
+    closeInviteDrawer();
+    publishPresence("online");
   }
 
   /* ---------- FIREBASE HELPERS ---------- */
@@ -505,8 +595,323 @@
       body: JSON.stringify(obj)
     }).then(parseFbResponse);
   }
+  function fbDelete(path) {
+    return fetch(DB_URL + "/" + path + ".json", { method: "DELETE" }).catch(function () {});
+  }
   function roomPath(code) {
     return ROOM_ROOT + "/" + encodeURIComponent(code);
+  }
+  function presencePath(key) {
+    return PRESENCE_ROOT + "/" + encodeURIComponent(key);
+  }
+  function invitesPath(targetKey, roomCode) {
+    var base = INVITES_ROOT + "/" + encodeURIComponent(targetKey);
+    return roomCode ? (base + "/" + encodeURIComponent(roomCode)) : base;
+  }
+
+  /* ---------- PRESENCE & FREE FIRE INVITE DRAWER ---------- */
+  function publishPresence(forcedStatus) {
+    var me = getMe();
+    if (!me.key) return;
+    var st = forcedStatus || (state.phase === "playing" || state.phase === "countdown" ? "playing" : "online");
+    var payload = {
+      name: me.name,
+      fbId: me.fbId,
+      avatarId: me.avatarId,
+      cls: getActiveClass(),
+      status: st,
+      lastSeen: Date.now()
+    };
+    fbPut(presencePath(me.key), payload).catch(function () {});
+  }
+
+  function startPresenceLoop() {
+    publishPresence();
+    if (state.presenceTimerId) clearInterval(state.presenceTimerId);
+    state.presenceTimerId = setInterval(function () { publishPresence(); }, 25000);
+  }
+
+  function getCooldownLeft(targetKey) {
+    var until = state.inviteCooldowns[targetKey] || 0;
+    return Math.max(0, Math.ceil((until - Date.now()) / 1000));
+  }
+
+  function startCooldownTicker() {
+    if (state.cooldownTimerId) return;
+    state.cooldownTimerId = setInterval(function () {
+      var anyActive = false;
+      Object.keys(state.inviteCooldowns).forEach(function (k) {
+        if (getCooldownLeft(k) > 0) anyActive = true;
+        else delete state.inviteCooldowns[k];
+      });
+      if (state.inviteOpen) renderInviteDrawer();
+      if (!anyActive) {
+        clearInterval(state.cooldownTimerId);
+        state.cooldownTimerId = null;
+      }
+    }, 1000);
+  }
+
+  function sendFriendInvite(targetKey, targetName) {
+    if (!state.roomCode) { showToast("Pehle room banayein!", true); return; }
+    var left = getCooldownLeft(targetKey);
+    if (left > 0) return;
+    var me = getMe();
+    var inv = {
+      roomCode: state.roomCode,
+      mode: state.selectedMode,
+      cls: getActiveClass(),
+      sub: displaySubName(state.selectedSub),
+      qCount: getChapterQuestionCount(state.selectedSub, state.selectedCh),
+      fromKey: me.key,
+      fromName: me.name,
+      fromAvatarId: me.avatarId,
+      sentAt: Date.now()
+    };
+    state.inviteCooldowns[targetKey] = Date.now() + INVITE_COOLDOWN_SEC * 1000;
+    startCooldownTicker();
+    renderInviteDrawer();
+    fbPut(invitesPath(targetKey, state.roomCode), inv).then(function () {
+      showToast(targetName + " ko invite bhej diya!");
+    }).catch(function () {
+      showToast("Invite send nahi ho paya", true);
+    });
+  }
+
+  function fetchFriendsList() {
+    var me = getMe();
+    var myCls = getActiveClass();
+    var now = Date.now();
+    fbGet(PRESENCE_ROOT).then(function (map) {
+      var list = [];
+      if (map && typeof map === "object" && !map.error) {
+        Object.keys(map).forEach(function (k) {
+          var p = map[k];
+          if (!p || k === me.key) return;
+          if (String(p.cls || "12") !== myCls) return;
+          var age = now - (Number(p.lastSeen) || 0);
+          var st = "offline";
+          if (age < 75000) st = (p.status === "playing") ? "playing" : "online";
+          list.push({
+            key: k,
+            name: String(p.name || "Student"),
+            fbId: String(p.fbId || ""),
+            avatarId: String(p.avatarId || ""),
+            status: st
+          });
+        });
+      }
+      var order = { online: 0, playing: 1, offline: 2 };
+      list.sort(function (a, b) {
+        if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+        return a.name.localeCompare(b.name);
+      });
+      state.presenceList = list;
+      if (state.inviteOpen) renderInviteDrawer();
+    }).catch(function () {
+      if (state.inviteOpen) renderInviteDrawer();
+    });
+  }
+
+  function openInviteDrawer() {
+    ensureContainers();
+    state.inviteOpen = true;
+    publishPresence("online");
+    renderInviteDrawer();
+    fetchFriendsList();
+  }
+
+  function closeInviteDrawer() {
+    state.inviteOpen = false;
+    var dr = document.getElementById("fbSquadInviteDrawer");
+    if (dr) dr.classList.remove("open");
+  }
+
+  function renderInviteDrawer() {
+    var dr = document.getElementById("fbSquadInviteDrawer");
+    if (!dr) return;
+    dr.classList.add("open");
+    var myCls = getActiveClass();
+    var q = String(state.inviteSearch || "").trim().toLowerCase();
+    var onlineCount = state.presenceList.filter(function (p) { return p.status === "online"; }).length;
+    var filtered = state.presenceList.filter(function (p) {
+      if (state.inviteTab === "online" && p.status !== "online") return false;
+      if (q && p.name.toLowerCase().indexOf(q) === -1 && p.fbId.toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+
+    var rowsHtml = filtered.length ? filtered.map(function (p) {
+      var stLabel = p.status === "online" ? "Online" : (p.status === "playing" ? "In Battle" : "Offline");
+      var cdLeft = getCooldownLeft(p.key);
+      var actHtml = "";
+      if (p.status === "playing") {
+        actHtml = '<span class="fb-inv-act-play">Playing</span>';
+      } else if (p.status === "offline") {
+        actHtml = '<span class="fb-inv-act-off">Off</span>';
+      } else if (cdLeft > 0) {
+        actHtml = '<span class="fb-inv-act-cd">' + cdLeft + 's</span>';
+      } else {
+        actHtml = '<button type="button" class="fb-inv-act-add" data-invkey="' + esc(p.key) + '" data-invname="' + esc(p.name) + '" title="Invite">+</button>';
+      }
+      return '<div class="fb-inv-row">' +
+        '<div class="fb-inv-avwrap">' + avatarCircleHtml(p.avatarId, p.name) + '<span class="fb-inv-dot ' + p.status + '"></span></div>' +
+        '<div class="fb-inv-info">' +
+          '<div class="fb-inv-name">' + esc(p.name) + '</div>' +
+          '<div class="fb-inv-sub ' + p.status + '">' + stLabel + (p.fbId ? (" • " + esc(p.fbId)) : "") + '</div>' +
+        '</div>' +
+        actHtml +
+      '</div>';
+    }).join("") : ('<div class="fb-inv-empty">' + (state.inviteTab === "online" ? "Abhi koi dost online nahi dikha.<br>All Friends tab ya WhatsApp share try karein!" : "Koi student nahi mila.") + '</div>');
+
+    // Keep search input focus intact if already focused
+    var prevInput = document.getElementById("fbInvSearchInp");
+    var wasFocused = prevInput && document.activeElement === prevInput;
+    var caret = wasFocused ? prevInput.selectionStart : null;
+
+    dr.innerHTML =
+      '<div class="fb-inv-panel">' +
+        '<div class="fb-inv-hd">' +
+          '<h3>+ Invite Friends</h3>' +
+          '<button type="button" class="fb-inv-close" id="fbInvCloseBtn">✕</button>' +
+        '</div>' +
+        '<div class="fb-inv-pills">' +
+          '<span class="fb-inv-pill cls">' + esc(getClassLabel(myCls)) + '</span>' +
+          '<span class="fb-inv-pill rm">ROOM: ' + esc(state.roomCode) + '</span>' +
+        '</div>' +
+        '<div class="fb-inv-search">' +
+          '<input id="fbInvSearchInp" placeholder="Name ya FB-ID search..." value="' + esc(state.inviteSearch) + '" />' +
+          '<button type="button" id="fbInvRefreshBtn" title="Refresh">↻</button>' +
+        '</div>' +
+        '<div class="fb-inv-tabs">' +
+          '<button type="button" class="fb-inv-tab ' + (state.inviteTab === "online" ? "active" : "") + '" id="fbInvTabOnline">Online (' + onlineCount + ')</button>' +
+          '<button type="button" class="fb-inv-tab ' + (state.inviteTab === "all" ? "active" : "") + '" id="fbInvTabAll">All Friends</button>' +
+        '</div>' +
+        '<div class="fb-inv-list">' + rowsHtml + '</div>' +
+        '<div class="fb-inv-foot">Direct + Invite • 10s baad dobara bhej sakte hain</div>' +
+      '</div>';
+
+    dr.onclick = function (ev) { if (ev.target === dr) closeInviteDrawer(); };
+    document.getElementById("fbInvCloseBtn").onclick = closeInviteDrawer;
+    document.getElementById("fbInvRefreshBtn").onclick = fetchFriendsList;
+    document.getElementById("fbInvTabOnline").onclick = function () { state.inviteTab = "online"; renderInviteDrawer(); };
+    document.getElementById("fbInvTabAll").onclick = function () { state.inviteTab = "all"; renderInviteDrawer(); };
+    var inp = document.getElementById("fbInvSearchInp");
+    inp.oninput = function (e) { state.inviteSearch = e.target.value; renderInviteDrawer(); };
+    if (wasFocused) {
+      inp.focus();
+      try { if (caret != null) inp.setSelectionRange(caret, caret); } catch (e) {}
+    }
+    dr.querySelectorAll("[data-invkey]").forEach(function (btn) {
+      btn.onclick = function () { sendFriendInvite(btn.dataset.invkey, btn.dataset.invname); };
+    });
+  }
+
+  function startIncomingInvitePoll() {
+    if (state.invitePollId) clearInterval(state.invitePollId);
+    state.invitePollId = setInterval(function () {
+      if (state.phase === "playing" || state.phase === "countdown") return;
+      var me = getMe();
+      if (!me.key) return;
+      fbGet(invitesPath(me.key)).then(function (map) {
+        if (!map || typeof map !== "object" || map.error) return;
+        var now = Date.now();
+        var newest = null;
+        Object.keys(map).forEach(function (rc) {
+          var inv = map[rc];
+          if (!inv || !inv.roomCode || !inv.sentAt) return;
+          if (now - Number(inv.sentAt) > 65000) return;
+          if (String(inv.cls || "12") !== getActiveClass()) return;
+          var sig = inv.roomCode + "_" + inv.sentAt;
+          if (state.dismissedInvites[sig]) return;
+          if (!newest || Number(inv.sentAt) > Number(newest.sentAt)) newest = inv;
+        });
+        if (newest) showIncomingInviteModal(newest);
+      }).catch(function () {});
+    }, 3500);
+  }
+
+  function isUserInActiveQuiz() {
+    if (state.phase === "playing" || state.phase === "countdown") return true;
+    var qIds = ["quizScreen", "quizContainer", "fb1v1Screen"];
+    for (var i = 0; i < qIds.length; i++) {
+      var el = document.getElementById(qIds[i]);
+      if (!el) continue;
+      if (el.classList && (el.classList.contains("active") || el.classList.contains("open"))) return true;
+      var st = window.getComputedStyle ? window.getComputedStyle(el) : null;
+      if (st && st.display !== "none" && st.visibility !== "hidden" && el.offsetHeight > 120) return true;
+    }
+    return false;
+  }
+
+  function hideAllIncomingInviteUI() {
+    var im = document.getElementById("fbSquadIncomingModal");
+    var itc = document.getElementById("fbSquadInviteToastCard");
+    if (im) im.classList.remove("open");
+    if (itc) itc.classList.remove("open");
+  }
+
+  function showIncomingInviteModal(inv) {
+    ensureContainers();
+    var sig = inv.roomCode + "_" + inv.sentAt;
+    if (state.activeInvite && state.activeInvite.sig === sig) return;
+    state.activeInvite = { sig: sig, inv: inv };
+    hideAllIncomingInviteUI();
+
+    function acceptInvite() {
+      state.dismissedInvites[sig] = true;
+      state.activeInvite = null;
+      hideAllIncomingInviteUI();
+      fbDelete(invitesPath(getMe().key, inv.roomCode));
+      joinRoomByCode(inv.roomCode);
+    }
+    function rejectInvite() {
+      state.dismissedInvites[sig] = true;
+      state.activeInvite = null;
+      hideAllIncomingInviteUI();
+      fbDelete(invitesPath(getMe().key, inv.roomCode));
+    }
+
+    if (isUserInActiveQuiz()) {
+      // Compact non-blocking SIDE toast card while user is solving a quiz
+      var itc = document.getElementById("fbSquadInviteToastCard");
+      itc.innerHTML =
+        '<div class="fb-itc-top">' +
+          avatarCircleHtml(inv.fromAvatarId, inv.fromName) +
+          '<div class="fb-itc-meta">' +
+            '<div class="fb-itc-name">' + esc(inv.fromName || "Friend") + ' ★</div>' +
+            '<div class="fb-itc-sub">' + esc(inv.mode || "2v2") + ' • ROOM: ' + esc(inv.roomCode) + ' • ' + (Number(inv.qCount) || 0) + ' Qs</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="fb-itc-btns">' +
+          '<button type="button" class="fb-itc-acc" id="fbItcAccBtn">Accept &amp; Join</button>' +
+          '<button type="button" class="fb-itc-rej" id="fbItcRejBtn" aria-label="Reject">✕</button>' +
+        '</div>';
+      itc.classList.add("open");
+      document.getElementById("fbItcAccBtn").onclick = acceptInvite;
+      document.getElementById("fbItcRejBtn").onclick = rejectInvite;
+      return;
+    }
+
+    // Full center glowing popup on Home / anywhere else in app
+    var im = document.getElementById("fbSquadIncomingModal");
+    im.innerHTML =
+      '<div class="fb-inc-card">' +
+        '<div class="fb-inc-badge">LIVE SQUAD INVITE</div>' +
+        '<div class="fb-inc-av">' + avatarCircleHtml(inv.fromAvatarId, inv.fromName) + '</div>' +
+        '<div class="fb-inc-name">' + esc(inv.fromName || "Friend") + ' ★</div>' +
+        '<div class="fb-inc-sub">ne aapko <b>' + esc(inv.mode || "2v2") + '</b> Battle mein bulaya!</div>' +
+        '<div class="fb-inc-pills">' +
+          '<span class="fb-inv-pill rm">ROOM: ' + esc(inv.roomCode) + '</span>' +
+          '<span class="fb-inv-pill cls">' + esc(inv.sub || "Quiz") + ' • ' + (Number(inv.qCount) || 0) + ' Qs</span>' +
+        '</div>' +
+        '<div class="fb-inc-btns">' +
+          '<button type="button" class="fb-inc-acc" id="fbIncAccBtn">Accept &amp; Join</button>' +
+          '<button type="button" class="fb-inc-rej" id="fbIncRejBtn">Reject</button>' +
+        '</div>' +
+      '</div>';
+    im.classList.add("open");
+    document.getElementById("fbIncAccBtn").onclick = acceptInvite;
+    document.getElementById("fbIncRejBtn").onclick = rejectInvite;
   }
   function isRoomFull(players, modeKey) {
     var modeCfg = MODES[modeKey] || MODES["2v2"];
@@ -762,6 +1167,7 @@
             '<button type="button" class="fb-sq-btn-start" id="fbSqStartBtn"' + ((state.isHost && isFull) ? "" : " disabled") + '>' + startBtnText + '</button>' +
             '<button type="button" class="fb-sq-btn-inv" id="fbSqCopyBtn">🔗 Invite Code Copy</button>' +
           '</div>' +
+          '<button type="button" class="fb-sq-btn-ffinv" id="fbSqFfInvBtn">➕ Invite Online Friends</button>' +
           '<button type="button" class="fb-sq-btn-wa" id="fbSqWaBtn">💬 WhatsApp par Invite Link Bhejein</button>' +
           '<div class="fb-sq-joinbar">' +
             '<input id="fbSqJoinInput" placeholder="Dusre ka Room Code (FB-409)" maxlength="10" />' +
@@ -774,6 +1180,7 @@
     document.getElementById("fbSqCloseBtn").onclick = closeScreen;
     document.getElementById("fbSqCodePill").onclick = copyInviteCode;
     document.getElementById("fbSqCopyBtn").onclick = copyInviteCode;
+    document.getElementById("fbSqFfInvBtn").onclick = openInviteDrawer;
     document.getElementById("fbSqWaBtn").onclick = shareWhatsApp;
     document.getElementById("fbSqJoinBtn").onclick = function () {
       joinRoomByCode((document.getElementById("fbSqJoinInput") || {}).value || "");
@@ -898,6 +1305,7 @@
       if (state.countdownVal <= 0) {
         clearInterval(state.countdownId); state.countdownId = null;
         state.phase = "playing";
+        publishPresence("playing");
         renderQuestion();
       } else {
         renderCountdown();
@@ -1179,6 +1587,8 @@
   function boot() {
     ensureContainers();
     bindTabInterceptor();
+    startPresenceLoop();
+    startIncomingInvitePoll();
     // Auto-join if user opens ?squad=FB-409 invite link
     try {
       var sp = new URLSearchParams(window.location.search).get("squad");
