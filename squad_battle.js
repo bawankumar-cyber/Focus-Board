@@ -1,9 +1,9 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=3)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=4)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
  *     NO extra button clutter below #fbChSendBtn!
- *     - Choosing "1v1" opens the original Friend ID Battle tab untouched.
+ *     - ALL modes including "1v1" open the unified Live Squad Clash lobby!
  *     - Choosing "2v2 / 3v3 / 4v4 / 1v2 / 1v4" opens the live Squad Clash lobby in that mode.
  *  2) Pro Esports Two-Box Result Screen (Squad A box vs Squad B box, stacked avatars,
  *     center VS + mode pill, dual progress bars, emerald Winner + MVP banner,
@@ -28,7 +28,7 @@
   var Q_TIME_SEC = 15;
 
   var MODES = {
-    "1v1": { a: 1, b: 1, label: "1v1", sub: "Classic Duel", tag: "CLASSIC", color: "#f59e0b", bg: "#2a1e10", pillBg: "#442e14" },
+    "1v1": { a: 1, b: 1, label: "1v1", sub: "Classic Duel", tag: "LIVE", color: "#f59e0b", bg: "#2a1e10", pillBg: "#442e14" },
     "2v2": { a: 2, b: 2, label: "2v2", sub: "Duo Clash",    tag: "LIVE",    color: "#38bdf8", bg: "#0f223a", pillBg: "#163a5c" },
     "3v3": { a: 3, b: 3, label: "3v3", sub: "Trio Clash",   tag: "LIVE",    color: "#2dd4bf", bg: "#0d272a", pillBg: "#124244" },
     "4v4": { a: 4, b: 4, label: "4v4", sub: "Full Squad",   tag: "LIVE",    color: "#a855f7", bg: "#231438", pillBg: "#381e58" },
@@ -164,6 +164,17 @@
     });
   }
 
+  function getChapterQuestionCount(subKey, chKey) {
+    try {
+      if (typeof allQuestions !== "undefined" && allQuestions && allQuestions[subKey] && Array.isArray(allQuestions[subKey][chKey])) {
+        return allQuestions[subKey][chKey].filter(function (x) {
+          return x && x.q && Array.isArray(x.options) && x.options.length >= 2 && typeof x.answer === "number";
+        }).length;
+      }
+    } catch (e) {}
+    return 0;
+  }
+
   function shuffle(arr) {
     var a = arr.slice();
     for (var i = a.length - 1; i > 0; i--) {
@@ -173,16 +184,16 @@
     return a;
   }
 
-  function buildQuestions(subKey, chKey, count) {
+  function buildQuestions(subKey, chKey) {
     var pool = [];
     try {
-      if (allQuestions && allQuestions[subKey] && Array.isArray(allQuestions[subKey][chKey])) {
+      if (typeof allQuestions !== "undefined" && allQuestions && allQuestions[subKey] && Array.isArray(allQuestions[subKey][chKey])) {
         pool = allQuestions[subKey][chKey].filter(function (x) {
           return x && x.q && Array.isArray(x.options) && x.options.length >= 2 && typeof x.answer === "number";
         });
       }
     } catch (e) {}
-    return shuffle(pool).slice(0, Math.min(count, pool.length)).map(function (item) {
+    return shuffle(pool).map(function (item) {
       return {
         q: String(item.q),
         options: item.options.slice(0, 4).map(String),
@@ -268,6 +279,7 @@
 
       ".fb-sq-row { display: flex; gap: 8px; margin-bottom: 8px; }",
       ".fb-sq-sel { width: 100%; height: 37px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.32); background: #0a101e; color: #e2e8f0; padding: 0 9px; font-size: 12px; font-weight: 600; box-sizing: border-box; }",
+      ".fb-sq-qbadge { height: 37px; min-width: 86px; padding: 0 11px; border-radius: 10px; border: 1px solid rgba(251,191,36,0.52); background: rgba(68,46,20,0.65); color: #fef08a; font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; white-space: nowrap; box-sizing: border-box; }",
 
       ".fb-sq-teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 7px; margin: 11px 0; }",
       ".fb-sq-team { border-radius: 13px; padding: 8px; min-height: 88px; display: flex; flex-direction: column; gap: 6px; }",
@@ -421,7 +433,7 @@
           '<input id="fbMpJoinInput" placeholder="Room Code (e.g. FB-409)" maxlength="10" />' +
           '<button type="button" id="fbMpJoinBtn">JOIN</button>' +
         '</div>' +
-        '<div class="fb-mp-foot">1v1 → Friend ID Battle • 2v2–1v4 → Live Squad Lobby</div>' +
+        '<div class="fb-mp-foot">Sabhi modes (1v1–1v4) → Live Squad Clash Lobby</div>' +
       '</div>';
 
     mp.classList.add("open");
@@ -440,17 +452,8 @@
       btn.onclick = function () {
         var mode = btn.dataset.pick;
         closeModePicker();
-        if (mode === "1v1") {
-          // Open original Friend ID 1v1 tab cleanly
-          var tabBtn = document.querySelector('.fb-idm-tab[data-tab="challenge"]');
-          if (tabBtn) {
-            bypassModePicker = true;
-            tabBtn.click();
-          }
-        } else {
-          state.selectedMode = mode;
-          createHostRoom(mode);
-        }
+        state.selectedMode = mode;
+        createHostRoom(mode);
       };
     });
   }
@@ -544,6 +547,7 @@
 
     state.selectedSub = subKey;
     state.selectedCh = chKey;
+    state.selectedCount = getChapterQuestionCount(subKey, chKey);
     state.roomCode = genRoomCode();
     state.isHost = true;
     state.myKey = me.key;
@@ -606,7 +610,7 @@
       state.selectedMode = room.mode || "2v2";
       state.selectedSub = room.sub || "";
       state.selectedCh = room.ch || "";
-      state.selectedCount = Number(room.qCount) || 10;
+      state.selectedCount = Number(room.qCount) || getChapterQuestionCount(room.sub, room.ch);
       state.xpAwarded = false;
       state.room = room;
 
@@ -746,11 +750,7 @@
           '<div class="fb-sq-modes">' + modeBtnsHtml + '</div>' +
           '<div class="fb-sq-row">' +
             '<select id="fbSqSubSel" class="fb-sq-sel"' + (state.isHost ? "" : " disabled") + '>' + subOpts + '</select>' +
-            '<select id="fbSqCntSel" class="fb-sq-sel" style="width:90px;flex-shrink:0;"' + (state.isHost ? "" : " disabled") + '>' +
-              '<option value="10"' + (state.selectedCount === 10 ? " selected" : "") + '>10 Qs</option>' +
-              '<option value="15"' + (state.selectedCount === 15 ? " selected" : "") + '>15 Qs</option>' +
-              '<option value="20"' + (state.selectedCount === 20 ? " selected" : "") + '>20 Qs</option>' +
-            '</select>' +
+            '<div class="fb-sq-qbadge" id="fbSqQBadge">' + getChapterQuestionCount(curSub, curCh) + ' Qs</div>' +
           '</div>' +
           '<select id="fbSqChSel" class="fb-sq-sel"' + (state.isHost ? "" : " disabled") + '>' + chOpts + '</select>' +
           '<div class="fb-sq-teams">' +
@@ -797,16 +797,25 @@
         state.selectedSub = e.target.value;
         var nextChs = getChaptersForSub(state.selectedSub);
         state.selectedCh = nextChs[0] || "";
-        fbPatch(roomPath(state.roomCode), { sub: state.selectedSub, ch: state.selectedCh });
+        state.selectedCount = getChapterQuestionCount(state.selectedSub, state.selectedCh);
+        if (state.room) {
+          state.room.sub = state.selectedSub;
+          state.room.ch = state.selectedCh;
+          state.room.qCount = state.selectedCount;
+        }
+        fbPatch(roomPath(state.roomCode), { sub: state.selectedSub, ch: state.selectedCh, qCount: state.selectedCount });
         renderLobby();
       };
       document.getElementById("fbSqChSel").onchange = function (e) {
         state.selectedCh = e.target.value;
-        fbPatch(roomPath(state.roomCode), { ch: state.selectedCh });
-      };
-      document.getElementById("fbSqCntSel").onchange = function (e) {
-        state.selectedCount = Number(e.target.value) || 10;
-        fbPatch(roomPath(state.roomCode), { qCount: state.selectedCount });
+        state.selectedCount = getChapterQuestionCount(state.selectedSub, state.selectedCh);
+        if (state.room) {
+          state.room.ch = state.selectedCh;
+          state.room.qCount = state.selectedCount;
+        }
+        var qb = document.getElementById("fbSqQBadge");
+        if (qb) qb.textContent = state.selectedCount + " Qs";
+        fbPatch(roomPath(state.roomCode), { ch: state.selectedCh, qCount: state.selectedCount });
       };
       document.getElementById("fbSqStartBtn").onclick = hostStartMatch;
     }
@@ -860,7 +869,7 @@
         }
         return;
       }
-      var qs = buildQuestions(state.selectedSub, state.selectedCh, state.selectedCount);
+      var qs = buildQuestions(state.selectedSub, state.selectedCh);
       if (!qs.length) { showToast("Is chapter mein sawal nahi mile!", true); return; }
       state.questions = qs;
       var patch = {
@@ -1035,7 +1044,7 @@
     var room = state.room || {};
     var players = room.players || {};
     var mode = room.mode || state.selectedMode || "2v2";
-    var qCount = Number(room.qCount || state.questions.length || 10);
+    var qCount = Number(room.qCount || state.questions.length || getChapterQuestionCount(room.sub || state.selectedSub, room.ch || state.selectedCh) || 1);
 
     var teamA = getTeamPlayers(players, "A");
     var teamB = getTeamPlayers(players, "B");
