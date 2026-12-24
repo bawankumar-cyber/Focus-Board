@@ -1,4 +1,4 @@
-/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru (v29) */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru (v30) */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -749,7 +749,7 @@
     if (msg) msg.textContent = "✓ Profile save ho gaya!";
   };
 
-  /* ---------- XP LEADERBOARD (AVATAR-FIRST + CORNER RANK BADGE) ---------- */
+  /* ---------- XP LEADERBOARD (TOP 3 CREST + RIBBON MEDAL + AVATAR-FIRST) ---------- */
   function ensureXpPwStyles() {
     if (document.getElementById("xpPwStyles")) return;
     var st = document.createElement("style");
@@ -896,9 +896,14 @@
         box-shadow: 0 0 14px rgba(56,189,248,0.2);
       }
       .xp-pw-rleft { display: flex; align-items: center; gap: 10px; min-width: 0; }
-      .xp-av-wrap { position: relative; width: 44px; height: 44px; flex-shrink: 0; }
+      .xp-top-crest {
+        width: 34px; height: 34px; flex-shrink: 0;
+        display: flex; align-items: center; justify-content: center;
+        filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45));
+      }
+      .xp-av-wrap { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
       .xp-av-circle {
-        width: 44px; height: 44px; border-radius: 50%; overflow: hidden;
+        width: 46px; height: 46px; border-radius: 50%; overflow: hidden;
         display: flex; align-items: center; justify-content: center;
         background: linear-gradient(135deg, #334155, #1e293b);
         border: 2px solid rgba(148,163,184,0.45);
@@ -909,15 +914,22 @@
       }
       .xp-av-wrap.rank-1 .xp-av-circle {
         border: 2.5px solid #fde047;
-        box-shadow: 0 0 12px rgba(250,204,21,0.68);
+        box-shadow: 0 0 14px rgba(250,204,21,0.72), 0 0 4px rgba(253,224,71,0.9);
       }
       .xp-av-wrap.rank-2 .xp-av-circle {
         border: 2.5px solid #e2e8f0;
-        box-shadow: 0 0 10px rgba(226,232,240,0.58);
+        box-shadow: 0 0 12px rgba(226,232,240,0.62), 0 0 4px rgba(248,250,252,0.85);
       }
       .xp-av-wrap.rank-3 .xp-av-circle {
         border: 2.5px solid #fb923c;
-        box-shadow: 0 0 10px rgba(251,146,60,0.58);
+        box-shadow: 0 0 12px rgba(251,146,60,0.62), 0 0 4px rgba(253,186,116,0.85);
+      }
+      .xp-av-ribbon {
+        position: absolute; right: -5px; bottom: -6px;
+        width: 24px; height: 26px; display: flex;
+        align-items: center; justify-content: center;
+        pointer-events: none;
+        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
       }
       .xp-av-badge {
         position: absolute; right: -3px; bottom: -2px;
@@ -926,9 +938,6 @@
         font-size: 10px; font-weight: 900; line-height: 1;
         border: 1.5px solid #0f172a; box-sizing: border-box;
       }
-      .xp-av-badge.b1 { background: linear-gradient(135deg,#fde047,#f59e0b); color: #0f172a; }
-      .xp-av-badge.b2 { background: linear-gradient(135deg,#f1f5f9,#94a3b8); color: #0f172a; }
-      .xp-av-badge.b3 { background: linear-gradient(135deg,#fdba74,#c2410c); color: #ffffff; }
       .xp-av-badge.b-other { background: #1e293b; color: #e2e8f0; border-color: rgba(148,163,184,0.45); }
       .xp-pw-name {
         font-size: 14.5px; font-weight: 700; color: #f8fafc;
@@ -985,6 +994,51 @@
     var pSpan = Math.max(1, b.promoEnd);
     var pPos = (b.promoEnd - rank) / pSpan;
     return Math.max(58, Math.min(93, 58 + pPos * 33));
+  }
+
+  function getTopCrestSvg(r) {
+    var cols = r === 1
+      ? { g1: "#fef08a", g2: "#f59e0b", g3: "#b45309", txt: "#451a03" }
+      : r === 2
+        ? { g1: "#f8fafc", g2: "#cbd5e1", g3: "#64748b", txt: "#0f172a" }
+        : { g1: "#fdba74", g2: "#ea580c", g3: "#9a3412", txt: "#431407" };
+    var id = "xpCrestG" + r;
+    return (
+      '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="' + cols.g1 + '"/>' +
+      '<stop offset="55%" stop-color="' + cols.g2 + '"/>' +
+      '<stop offset="100%" stop-color="' + cols.g3 + '"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M12 12 L15 6 L20 10 L25 6 L28 12 Z" fill="url(#' + id + ')"/>' +
+      '<circle cx="20" cy="22" r="10.5" fill="url(#' + id + ')" stroke="' + cols.g1 + '" stroke-width="1.2"/>' +
+      '<path d="M8 22 C8 16 11 12 12 11 M32 22 C32 16 29 12 28 11 M9 28 C12 33 16 35 20 35 C24 35 28 33 31 28" fill="none" stroke="url(#' + id + ')" stroke-width="2.3" stroke-linecap="round"/>' +
+      '<path d="M20 16.5 L21.7 20 L25.5 20.5 L22.7 23.1 L23.4 26.8 L20 25 L16.6 26.8 L17.3 23.1 L14.5 20.5 L18.3 20 Z" fill="' + cols.txt + '"/>' +
+      '</svg>'
+    );
+  }
+
+  function getRibbonBadgeSvg(r) {
+    var cols = r === 1
+      ? { g1: "#fef08a", g2: "#f59e0b", g3: "#b45309", rib: "#d97706", txt: "#1c1917" }
+      : r === 2
+        ? { g1: "#f8fafc", g2: "#cbd5e1", g3: "#64748b", rib: "#475569", txt: "#0f172a" }
+        : { g1: "#fdba74", g2: "#ea580c", g3: "#9a3412", rib: "#9a3412", txt: "#ffffff" };
+    var id = "xpRibG" + r;
+    return (
+      '<svg viewBox="0 0 28 30" width="24" height="26" aria-hidden="true">' +
+      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="' + cols.g1 + '"/>' +
+      '<stop offset="55%" stop-color="' + cols.g2 + '"/>' +
+      '<stop offset="100%" stop-color="' + cols.g3 + '"/>' +
+      '</linearGradient></defs>' +
+      '<path d="M8 16 L6 28 L12 24.5 L14 28 L14 16 Z" fill="' + cols.rib + '"/>' +
+      '<path d="M20 16 L22 28 L16 24.5 L14 28 L14 16 Z" fill="' + cols.g3 + '"/>' +
+      '<circle cx="14" cy="11.5" r="9" fill="url(#' + id + ')" stroke="#0f172a" stroke-width="1.3"/>' +
+      '<circle cx="14" cy="11.5" r="6.8" fill="none" stroke="' + cols.g1 + '" stroke-width="0.9" stroke-dasharray="2 1.2"/>' +
+      '<text x="14" y="15.2" text-anchor="middle" font-size="10.5" font-weight="900" fill="' + cols.txt + '" font-family="system-ui,sans-serif">' + r + '</text>' +
+      '</svg>'
+    );
   }
 
   window.showXpZoneRules = function () {
@@ -1287,12 +1341,18 @@
           var initTxt = String(item.name || "S").trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
           avInner = escapeHtml(initTxt || "S");
         }
+
         var wrapCls = rank <= 3 ? (" rank-" + rank) : "";
-        var bCls = rank <= 3 ? ("b" + rank) : "b-other";
+        var crestHtml = rank <= 3 ? ('<div class="xp-top-crest">' + getTopCrestSvg(rank) + '</div>') : "";
+        var rankBadgeOnAv = rank <= 3
+          ? ('<span class="xp-av-ribbon">' + getRibbonBadgeSvg(rank) + '</span>')
+          : ('<span class="xp-av-badge b-other">' + rank + '</span>');
+
         var avBadgeHtml =
+          crestHtml +
           '<div class="xp-av-wrap' + wrapCls + '">' +
           '  <div class="xp-av-circle">' + avInner + '</div>' +
-          '  <span class="xp-av-badge ' + bCls + '">' + rank + '</span>' +
+          '  ' + rankBadgeOnAv +
           '</div>';
 
         var rowLvl = Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
