@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=10)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=11)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -682,9 +682,14 @@
   }
 
   /* ---------- PRESENCE & FREE FIRE INVITE DRAWER ---------- */
+  function isValidStudentFbId(id) {
+    var s = String(id || "").trim().toUpperCase();
+    return /^FB-[A-Z0-9]+-[A-Z0-9]+(-[A-Z0-9]+)?$/.test(s) && s.indexOf("GUEST") === -1;
+  }
+
   function publishPresence(forcedStatus, useKeepalive) {
     var me = getMe();
-    if (!me.key) return;
+    if (!me.key || !isValidStudentFbId(me.fbId)) return;
     var st = forcedStatus || (state.phase === "playing" || state.phase === "countdown" ? "playing" : "online");
     var payload = {
       name: me.name,
@@ -831,6 +836,10 @@
           var p = map[k];
           if (!p || k === me.key) return;
           if (String(p.cls || "12") !== myCls) return;
+          var fId = String(p.fbId || "").trim().toUpperCase();
+          var fName = String(p.name || "").trim();
+          if (!isValidStudentFbId(fId)) return;
+          if (!fName || fName.toLowerCase() === "student") return;
           var rawAge = now - (Number(p.lastSeen) || 0);
           var age = rawAge < 0 ? 0 : rawAge;
           var st = "offline";
@@ -839,8 +848,8 @@
           }
           list.push({
             key: k,
-            name: String(p.name || "Student"),
-            fbId: String(p.fbId || ""),
+            name: fName,
+            fbId: fId,
             avatarId: String(p.avatarId || ""),
             status: st
           });
