@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=6)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=7)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -24,6 +24,10 @@
   var PRESENCE_ROOT = "id_challenges/squad_presence";
   var INVITES_ROOT = "id_challenges/squad_invites";
   var INVITE_COOLDOWN_SEC = 10;
+  var PRESENCE_PING_MS = 5000;
+  var PRESENCE_OFFLINE_MS = 12000;
+  var ROOM_PLAYER_TIMEOUT_MS = 14000;
+  var DRAWER_REFRESH_MS = 3500;
   var SCREEN_ID = "fbSquadScreen";
   var PICKER_ID = "fbModePickerModal";
   var STYLE_ID = "fbSquadStyles";
@@ -75,6 +79,7 @@
     cooldownTimerId: null,
     presenceTimerId: null,
     invitePollId: null,
+    drawerTimerId: null,
     dismissedInvites: {},
     activeInvite: null
   };
@@ -558,7 +563,12 @@
   }
 
   function closeScreen() {
+    if (state.phase === "lobby" && !state.isHost) {
+      leaveCurrentRoomSlot(true);
+    }
     stopTimers();
+    state.roomCode = "";
+    state.room = null;
     var sc = document.getElementById(SCREEN_ID);
     if (sc) sc.classList.remove("open");
     state.phase = "lobby";
@@ -610,7 +620,7 @@
   }
 
   /* ---------- PRESENCE & FREE FIRE INVITE DRAWER ---------- */
-  function publishPresence(forcedStatus) {
+  function publishPresence(forcedStatus, useKeepalive) {
     var me = getMe();
     if (!me.key) return;
     var st = forcedStatus || (state.phase === "playing" || state.phase === "countdown" ? "playing" : "online");
@@ -620,15 +630,81 @@
       avatarId: me.avatarId,
       cls: getActiveClass(),
       status: st,
-      lastSeen: Date.now()
+      lastSeen: st === "offline" ? 0 : Date.now()
     };
+    var url = DB_URL + "/" + presencePath(me.key) + ".json";
+    if (useKeepalive) {
+      try {
+        fetch(url, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          keepalive: true
+        }).catch(function () {});
+        return;
+      } catch (e) {}
+    }
     fbPut(presencePath(me.key), payload).catch(function () {});
   }
 
+  function leaveCurrentRoomSlot(useKeepalive) {
+    if (!state.roomCode || !state.myKey || state.isHost) return;
+    if (state.room && state.room.status && state.room.status !== "lobby") return;
+    var url = DB_URL + "/" + roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey) + ".json";
+    if (useKeepalive) {
+      try {
+        fetch(url, { method: "DELETE", keepalive: true }).catch(function () {});
+        return;
+      } catch (e) {}
+    }
+    fbDelete(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey));
+  }
+
+  function pingMyRoomSlot() {
+    if (!state.roomCode || !state.myKey || !state.room || state.room.status !== "lobby") return;
+    var now = Date.now();
+    if (state.room.players && state.room.players[state.myKey]) {
+      state.room.players[state.myKey].lastPing = now;
+    }
+    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), { lastPing: now }).catch(function () {});
+  }
+
   function startPresenceLoop() {
-    publishPresence();
+    publishPresence(document.hidden ? "offline" : "online");
     if (state.presenceTimerId) clearInterval(state.presenceTimerId);
-    state.presenceTimerId = setInterval(function () { publishPresence(); }, 25000);
+    state.presenceTimerId = setInterval(function () {
+      if (document.hidden) return;
+      publishPresence();
+      if (state.roomCode && state.phase === "lobby") pingMyRoomSlot();
+    }, PRESENCE_PING_MS);
+  }
+
+  function bindExitHooks() {
+    window.addEventListener("pagehide", function () {
+      publishPresence("offline", true);
+      leaveCurrentRoomSlot(true);
+    });
+    window.addEventListener("beforeunload", function () {
+      publishPresence("offline", true);
+      leaveCurrentRoomSlot(true);
+    });
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) {
+        publishPresence("offline", true);
+        if (state.phase === "lobby" && !state.isHost) leaveCurrentRoomSlot(true);
+      } else {
+        publishPresence("online");
+        if (state.roomCode && state.phase === "lobby" && state.room && !state.isHost) {
+          var me = getMe();
+          var reEntry = {
+            name: me.name, fbId: me.fbId, avatarId: me.avatarId, team: state.myTeam || "B",
+            score: 0, correct: 0, wrong: 0, skipped: 0, progress: 0,
+            totalTimeSec: 0, done: false, joinedAt: Date.now(), lastPing: Date.now()
+          };
+          fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(me.key), reEntry).catch(function () {});
+        }
+      }
+    });
   }
 
   function getCooldownLeft(targetKey) {
@@ -691,7 +767,9 @@
           if (String(p.cls || "12") !== myCls) return;
           var age = now - (Number(p.lastSeen) || 0);
           var st = "offline";
-          if (age < 75000) st = (p.status === "playing") ? "playing" : "online";
+          if (p.status !== "offline" && age < PRESENCE_OFFLINE_MS) {
+            st = (p.status === "playing") ? "playing" : "online";
+          }
           list.push({
             key: k,
             name: String(p.name || "Student"),
@@ -719,10 +797,15 @@
     publishPresence("online");
     renderInviteDrawer();
     fetchFriendsList();
+    if (state.drawerTimerId) clearInterval(state.drawerTimerId);
+    state.drawerTimerId = setInterval(function () {
+      if (state.inviteOpen && !document.hidden) fetchFriendsList();
+    }, DRAWER_REFRESH_MS);
   }
 
   function closeInviteDrawer() {
     state.inviteOpen = false;
+    if (state.drawerTimerId) { clearInterval(state.drawerTimerId); state.drawerTimerId = null; }
     var dr = document.getElementById("fbSquadInviteDrawer");
     if (dr) dr.classList.remove("open");
   }
@@ -975,7 +1058,7 @@
     roomObj.players[me.key] = {
       name: me.name, fbId: me.fbId, avatarId: me.avatarId, team: "A",
       score: 0, correct: 0, wrong: 0, skipped: 0, progress: 0,
-      totalTimeSec: 0, done: false, joinedAt: Date.now()
+      totalTimeSec: 0, done: false, joinedAt: Date.now(), lastPing: Date.now()
     };
     state.room = roomObj;
     renderLobby();
@@ -1024,7 +1107,7 @@
         score: 0, correct: 0, wrong: 0, skipped: 0, progress: 0,
         totalTimeSec: 0, done: false, joinedAt: Date.now()
       };
-      pObj.name = me.name; pObj.avatarId = me.avatarId; pObj.team = team;
+      pObj.name = me.name; pObj.avatarId = me.avatarId; pObj.team = team; pObj.lastPing = Date.now();
 
       fbPatch(roomPath(code) + "/players/" + encodeURIComponent(me.key), pObj).then(function () {
         if (!room.players) room.players = {};
@@ -1063,8 +1146,21 @@
       fbGet(roomPath(state.roomCode)).then(function (room) {
         if (!room || room.error || !room.code) return;
         if (!room.players || typeof room.players !== "object") room.players = {};
-        // Keep local host/player entry intact if Firebase momentarily drops it
-        if (state.myKey && !room.players[state.myKey] && state.room && state.room.players && state.room.players[state.myKey]) {
+        if (room.status === "lobby") {
+          var now = Date.now();
+          Object.keys(room.players).forEach(function (pk) {
+            if (pk === room.hostKey || pk === state.myKey) return;
+            var pp = room.players[pk];
+            var lp = Number(pp && (pp.lastPing || pp.joinedAt)) || 0;
+            if (now - lp > ROOM_PLAYER_TIMEOUT_MS) {
+              delete room.players[pk];
+              if (state.isHost) {
+                fbDelete(roomPath(state.roomCode) + "/players/" + encodeURIComponent(pk));
+              }
+            }
+          });
+        }
+        if (state.myKey && !room.players[state.myKey] && state.isHost && state.room && state.room.players && state.room.players[state.myKey]) {
           room.players[state.myKey] = state.room.players[state.myKey];
         }
         state.room = room;
@@ -1266,8 +1362,26 @@
     var modeCfg = MODES[state.selectedMode] || MODES["2v2"];
     var totalCap = modeCfg.a + modeCfg.b;
     function launchWithRoom(latestRoom) {
-      var players = (latestRoom && latestRoom.players) || (state.room && state.room.players) || {};
+      var players = Object.assign({}, (latestRoom && latestRoom.players) || (state.room && state.room.players) || {});
+      var now = Date.now();
+      var removedOffline = false;
+      Object.keys(players).forEach(function (pk) {
+        if (pk === state.myKey) return;
+        var pp = players[pk];
+        var lp = Number(pp && (pp.lastPing || pp.joinedAt)) || 0;
+        if (now - lp > ROOM_PLAYER_TIMEOUT_MS) {
+          delete players[pk];
+          removedOffline = true;
+          fbDelete(roomPath(state.roomCode) + "/players/" + encodeURIComponent(pk));
+        }
+      });
       var joined = countTeam(players, "A") + countTeam(players, "B");
+      if (removedOffline) {
+        if (state.room) state.room.players = players;
+        renderLobby();
+        showToast("Koi player offline ho gaya! Abhi " + joined + "/" + totalCap + " hi active hain.", true);
+        return;
+      }
       if (!isRoomFull(players, state.selectedMode)) {
         showToast("Abhi pure slots nahi bhare! (" + joined + "/" + totalCap + " joined)", true);
         if (latestRoom && !latestRoom.error && latestRoom.code) {
@@ -1588,6 +1702,7 @@
     ensureContainers();
     bindTabInterceptor();
     startPresenceLoop();
+    bindExitHooks();
     startIncomingInvitePoll();
     // Auto-join if user opens ?squad=FB-409 invite link
     try {
