@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=11)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=12)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -1264,16 +1264,50 @@
             state.selectedMode = room.mode || state.selectedMode;
             renderLobby();
           }
-        } else if (state.phase === "playing") {
-          if (state.myKey && room.players && room.players[state.myKey]) {
-            if ((Number(room.players[state.myKey].score) || 0) < state.score) {
-              room.players[state.myKey].score = state.score;
-              room.players[state.myKey].correct = state.correct;
+        } else if (state.phase === "playing" || state.phase === "result") {
+          var isRes = (state.phase === "result");
+          var snap = (isRes && state.finalSnapshot) ? state.finalSnapshot : null;
+          var myCorr = snap ? snap.correct : state.correct;
+          var myWrong = snap ? snap.wrong : state.wrong;
+          var mySkip = snap ? snap.skipped : state.skipped;
+          var myScore = snap ? snap.score : state.score;
+          var myProg = snap ? snap.progress : (myCorr + myWrong + mySkip);
+          var myTime = snap ? snap.totalTimeSec : state.totalTimeSec;
+
+          if (state.myKey) {
+            if (!room.players || typeof room.players !== "object") room.players = {};
+            var rp = room.players[state.myKey] || {};
+            var remoteProg = Number(rp.progress) || 0;
+            var remoteDone = !!rp.done;
+            var stale = (
+              !room.players[state.myKey] ||
+              remoteProg < myProg ||
+              (Number(rp.score) || 0) < myScore ||
+              (Number(rp.correct) || 0) < myCorr ||
+              (isRes && (!remoteDone || Number(rp.correct) !== myCorr || Number(rp.wrong) !== myWrong || Number(rp.skipped) !== mySkip || remoteProg !== myProg))
+            );
+            if (stale) {
+              var syncObj = {
+                score: myScore,
+                correct: myCorr,
+                wrong: myWrong,
+                skipped: mySkip,
+                progress: myProg,
+                totalTimeSec: myTime,
+                done: isRes
+              };
+              room.players[state.myKey] = Object.assign({}, rp, {
+                name: rp.name || getMe().name,
+                team: rp.team || state.myTeam,
+                avatarId: rp.avatarId || getMe().avatarId
+              }, syncObj);
+              if (state.roomCode) {
+                fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), syncObj).catch(function () {});
+              }
             }
           }
-          updateLiveScoreboard();
-        } else if (state.phase === "result") {
-          renderResult();
+          if (isRes) renderResult();
+          else updateLiveScoreboard();
         }
       }).catch(function () {});
     }, POLL_MS);
@@ -1507,7 +1541,7 @@
     try { window.history.pushState({ fbSquadLock: 1 }, ""); } catch (e) {}
     state.countdownVal = 3;
     state.qIndex = 0; state.correct = 0; state.wrong = 0; state.skipped = 0;
-    state.score = 0; state.totalTimeSec = 0;
+    state.score = 0; state.totalTimeSec = 0; state.finalSnapshot = null;
     renderCountdown();
     if (state.countdownId) clearInterval(state.countdownId);
     state.countdownId = setInterval(function () {
@@ -1646,21 +1680,30 @@
 
   function finishMatch() {
     state.phase = "result";
-    function showDone() {
-      if (state.room && state.room.players && state.room.players[state.myKey]) {
-        Object.assign(state.room.players[state.myKey], {
-          score: state.score, correct: state.correct, wrong: state.wrong,
-          skipped: state.skipped, progress: state.questions.length,
-          totalTimeSec: state.totalTimeSec, done: true
-        });
-      }
-      awardSquadXp();
-      renderResult();
+    var totalAttempted = state.correct + state.wrong + state.skipped;
+    var finalProg = Math.max(state.questions.length || 0, totalAttempted);
+    var snap = {
+      score: state.score,
+      correct: state.correct,
+      wrong: state.wrong,
+      skipped: state.skipped,
+      progress: finalProg,
+      totalTimeSec: state.totalTimeSec,
+      done: true
+    };
+    state.finalSnapshot = snap;
+    if (state.room && state.room.players && state.myKey) {
+      state.room.players[state.myKey] = Object.assign({}, state.room.players[state.myKey] || {
+        name: getMe().name, team: state.myTeam, avatarId: getMe().avatarId
+      }, snap);
     }
-    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), {
-      score: state.score, correct: state.correct, wrong: state.wrong, skipped: state.skipped,
-      progress: state.questions.length, totalTimeSec: state.totalTimeSec, done: true
-    }).then(showDone).catch(showDone);
+    awardSquadXp();
+    renderResult();
+    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), snap)
+      .then(function () {
+        if (state.phase === "result") renderResult();
+      })
+      .catch(function () {});
   }
 
   function awardSquadXp() {
@@ -1677,6 +1720,11 @@
     var sc = ensureContainers();
     var room = state.room || {};
     var players = room.players || {};
+    if (state.finalSnapshot && state.myKey) {
+      players[state.myKey] = Object.assign({}, players[state.myKey] || {
+        name: getMe().name, team: state.myTeam, avatarId: getMe().avatarId
+      }, state.finalSnapshot);
+    }
     var mode = room.mode || state.selectedMode || "2v2";
     var qCount = Number(room.qCount || state.questions.length || getChapterQuestionCount(room.sub || state.selectedSub, room.ch || state.selectedCh) || 1);
 
