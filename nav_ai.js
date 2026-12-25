@@ -1,4 +1,4 @@
-/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru (v30) */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru (v31) */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -749,7 +749,7 @@
     if (msg) msg.textContent = "✓ Profile save ho gaya!";
   };
 
-  /* ---------- XP LEADERBOARD (TOP 3 CREST + RIBBON MEDAL + AVATAR-FIRST) ---------- */
+  /* ---------- XP LEADERBOARD (TOP 3 ROYAL CREST + RIBBON MEDAL + AVATAR-FIRST) ---------- */
   function ensureXpPwStyles() {
     if (document.getElementById("xpPwStyles")) return;
     var st = document.createElement("style");
@@ -897,10 +897,12 @@
       }
       .xp-pw-rleft { display: flex; align-items: center; gap: 10px; min-width: 0; }
       .xp-top-crest {
-        width: 34px; height: 34px; flex-shrink: 0;
+        width: 44px; height: 44px; flex-shrink: 0;
         display: flex; align-items: center; justify-content: center;
-        filter: drop-shadow(0 2px 6px rgba(0,0,0,0.45));
       }
+      .xp-top-crest.c1 { filter: drop-shadow(0 0 8px rgba(250,204,21,0.65)); }
+      .xp-top-crest.c2 { filter: drop-shadow(0 0 8px rgba(226,232,240,0.55)); }
+      .xp-top-crest.c3 { filter: drop-shadow(0 0 8px rgba(251,146,60,0.55)); }
       .xp-av-wrap { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
       .xp-av-circle {
         width: 46px; height: 46px; border-radius: 50%; overflow: hidden;
@@ -997,23 +999,72 @@
   }
 
   function getTopCrestSvg(r) {
-    var cols = r === 1
-      ? { g1: "#fef08a", g2: "#f59e0b", g3: "#b45309", txt: "#451a03" }
-      : r === 2
-        ? { g1: "#f8fafc", g2: "#cbd5e1", g3: "#64748b", txt: "#0f172a" }
-        : { g1: "#fdba74", g2: "#ea580c", g3: "#9a3412", txt: "#431407" };
-    var id = "xpCrestG" + r;
+    if (r === 1) {
+      return (
+        '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">' +
+        '<defs>' +
+        '<linearGradient id="c1g" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="c1d" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#92400e"/>' +
+        '</linearGradient>' +
+        '</defs>' +
+        '<path d="M18 19 L22 7 L32 15 L42 7 L46 19 Z" fill="url(#c1g)" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<circle cx="22" cy="7" r="2.2" fill="#fef9c3"/><circle cx="32" cy="6" r="2.5" fill="#fef9c3"/><circle cx="42" cy="7" r="2.2" fill="#fef9c3"/>' +
+        '<path d="M10 34 C8 25 12 18 17 16 M8 42 C10 49 16 55 26 57 M54 34 C56 25 52 18 47 16 M56 42 C54 49 48 55 38 57" fill="none" stroke="url(#c1g)" stroke-width="3.2" stroke-linecap="round"/>' +
+        '<ellipse cx="10" cy="30" rx="4.2" ry="2" transform="rotate(-35 10 30)" fill="url(#c1g)"/>' +
+        '<ellipse cx="10" cy="39" rx="4.2" ry="2" transform="rotate(-10 10 39)" fill="url(#c1g)"/>' +
+        '<ellipse cx="14" cy="48" rx="4.2" ry="2" transform="rotate(25 14 48)" fill="url(#c1g)"/>' +
+        '<ellipse cx="21" cy="54" rx="4.2" ry="2" transform="rotate(50 21 54)" fill="url(#c1g)"/>' +
+        '<ellipse cx="54" cy="30" rx="4.2" ry="2" transform="rotate(35 54 30)" fill="url(#c1g)"/>' +
+        '<ellipse cx="54" cy="39" rx="4.2" ry="2" transform="rotate(10 54 39)" fill="url(#c1g)"/>' +
+        '<ellipse cx="50" cy="48" rx="4.2" ry="2" transform="rotate(-25 50 48)" fill="url(#c1g)"/>' +
+        '<ellipse cx="43" cy="54" rx="4.2" ry="2" transform="rotate(-50 43 54)" fill="url(#c1g)"/>' +
+        '<circle cx="32" cy="36" r="16.5" fill="url(#c1d)" stroke="#fef08a" stroke-width="2"/>' +
+        '<circle cx="32" cy="36" r="12.5" fill="none" stroke="#fef9c3" stroke-width="1" stroke-dasharray="2.5 2"/>' +
+        '<path d="M32 23.5 L35.2 31.2 L43.5 31.8 L37.1 37.1 L39.1 45.2 L32 40.8 L24.9 45.2 L26.9 37.1 L20.5 31.8 L28.8 31.2 Z" fill="#fef9c3" stroke="#78350f" stroke-width="0.9"/>' +
+        '</svg>'
+      );
+    }
+    if (r === 2) {
+      return (
+        '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">' +
+        '<defs>' +
+        '<linearGradient id="c2g" x1="0" y1="0" x2="1" y2="1">' +
+        '<stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="c2d" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="#f1f5f9"/><stop offset="100%" stop-color="#64748b"/>' +
+        '</linearGradient>' +
+        '</defs>' +
+        '<path d="M20 19 L24 9 L32 16 L40 9 L44 19 Z" fill="url(#c2g)" stroke="#334155" stroke-width="1.2" stroke-linejoin="round"/>' +
+        '<path d="M4 26 L20 31 L18 39 L6 35 Z M8 37 L20 39 L19 46 L10 43 Z M60 26 L44 31 L46 39 L58 35 Z M56 37 L44 39 L45 46 L54 43 Z" fill="url(#c2g)" stroke="#334155" stroke-width="0.9" stroke-linejoin="round"/>' +
+        '<polygon points="32,19 47,28 47,44 32,53 17,44 17,28" fill="url(#c2d)" stroke="#f8fafc" stroke-width="1.8"/>' +
+        '<path d="M32 24.5 L35 31.6 L42.8 32.1 L36.8 37.1 L38.6 44.6 L32 40.5 L25.4 44.6 L27.2 37.1 L21.2 32.1 L29 31.6 Z" fill="#ffffff" stroke="#334155" stroke-width="0.9"/>' +
+        '</svg>'
+      );
+    }
     return (
-      '<svg viewBox="0 0 40 40" width="34" height="34" aria-hidden="true">' +
-      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0%" stop-color="' + cols.g1 + '"/>' +
-      '<stop offset="55%" stop-color="' + cols.g2 + '"/>' +
-      '<stop offset="100%" stop-color="' + cols.g3 + '"/>' +
-      '</linearGradient></defs>' +
-      '<path d="M12 12 L15 6 L20 10 L25 6 L28 12 Z" fill="url(#' + id + ')"/>' +
-      '<circle cx="20" cy="22" r="10.5" fill="url(#' + id + ')" stroke="' + cols.g1 + '" stroke-width="1.2"/>' +
-      '<path d="M8 22 C8 16 11 12 12 11 M32 22 C32 16 29 12 28 11 M9 28 C12 33 16 35 20 35 C24 35 28 33 31 28" fill="none" stroke="url(#' + id + ')" stroke-width="2.3" stroke-linecap="round"/>' +
-      '<path d="M20 16.5 L21.7 20 L25.5 20.5 L22.7 23.1 L23.4 26.8 L20 25 L16.6 26.8 L17.3 23.1 L14.5 20.5 L18.3 20 Z" fill="' + cols.txt + '"/>' +
+      '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">' +
+      '<defs>' +
+      '<linearGradient id="c3g" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0%" stop-color="#fed7aa"/><stop offset="45%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/>' +
+      '</linearGradient>' +
+      '<linearGradient id="c3d" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#7c2d12"/>' +
+      '</linearGradient>' +
+      '</defs>' +
+      '<path d="M11 32 C9 23 13 17 18 15 M9 41 C11 48 17 54 27 56 M53 32 C55 23 51 17 46 15 M55 41 C53 48 47 54 37 56" fill="none" stroke="url(#c3g)" stroke-width="3.2" stroke-linecap="round"/>' +
+      '<ellipse cx="10" cy="29" rx="4" ry="2" transform="rotate(-35 10 29)" fill="url(#c3g)"/>' +
+      '<ellipse cx="10" cy="38" rx="4" ry="2" transform="rotate(-10 10 38)" fill="url(#c3g)"/>' +
+      '<ellipse cx="14" cy="47" rx="4" ry="2" transform="rotate(25 14 47)" fill="url(#c3g)"/>' +
+      '<ellipse cx="54" cy="29" rx="4" ry="2" transform="rotate(35 54 29)" fill="url(#c3g)"/>' +
+      '<ellipse cx="54" cy="38" rx="4" ry="2" transform="rotate(10 54 38)" fill="url(#c3g)"/>' +
+      '<ellipse cx="50" cy="47" rx="4" ry="2" transform="rotate(-25 50 47)" fill="url(#c3g)"/>' +
+      '<polygon points="32,16 47.5,25 47.5,43 32,52 16.5,43 16.5,25" fill="url(#c3d)" stroke="#fed7aa" stroke-width="1.8"/>' +
+      '<polygon points="32,20.5 43.5,27.2 43.5,40.8 32,47.5 20.5,40.8 20.5,27.2" fill="none" stroke="#ffedd5" stroke-width="0.9"/>' +
+      '<path d="M32 23.5 L34.9 30.6 L42.6 31.1 L36.7 36.1 L38.5 43.6 L32 39.5 L25.5 43.6 L27.3 36.1 L21.4 31.1 L29.1 30.6 Z" fill="#ffedd5" stroke="#7c2d12" stroke-width="0.9"/>' +
       '</svg>'
     );
   }
@@ -1343,7 +1394,7 @@
         }
 
         var wrapCls = rank <= 3 ? (" rank-" + rank) : "";
-        var crestHtml = rank <= 3 ? ('<div class="xp-top-crest">' + getTopCrestSvg(rank) + '</div>') : "";
+        var crestHtml = rank <= 3 ? ('<div class="xp-top-crest c' + rank + '">' + getTopCrestSvg(rank) + '</div>') : "";
         var rankBadgeOnAv = rank <= 3
           ? ('<span class="xp-av-ribbon">' + getRibbonBadgeSvg(rank) + '</span>')
           : ('<span class="xp-av-badge b-other">' + rank + '</span>');
