@@ -1,4 +1,4 @@
-/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v18)
+/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v19)
  * - Places a circular Profile Avatar button on the right corner of Row 1 (opposite Focus Board logo/name)
  * - Removes/hides the old "Edit Profile" card inside the 3-line side menu
  * - Tapping the avatar/camera badge opens Boys & Girls illustrated SVG character picker (NO gallery upload)
@@ -172,18 +172,21 @@
       var pct = Math.min(100, Math.round((progressDays / ms.days) * 100));
       var left = Math.max(0, ms.days - progressDays);
       var isYr = ms.id === "year1";
+      var miniTag = (typeof window.fbRenderStreakMiniTag === "function") ? window.fbRenderStreakMiniTag(ms.id) : "";
+      var rightSeal = (isYr && typeof window.fbRenderYearSeal === "function") ? window.fbRenderYearSeal() : "";
       return (
         '<div class="fb-ms-item' + (achieved ? ' done' : '') + '"' +
-          (isYr ? ' style="border-color:rgba(239,68,68,0.65);background:rgba(127,29,29,0.18);"' : '') + '>' +
-          '<div class="fb-ms-ico">' + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(ms.id, 32) : ms.icon) + '</div>' +
+          (isYr ? ' style="border:1.5px solid #ef4444;background:rgba(127,29,29,0.22);box-shadow:0 0 18px rgba(239,68,68,0.38);"' : '') + '>' +
+          '<div class="fb-ms-ico" style="width:44px;height:44px;">' + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(ms.id, 36) : ms.icon) + '</div>' +
           '<div class="fb-ms-info">' +
             '<div class="fb-ms-name-row">' +
-              '<strong>' + ms.name + '</strong>' +
+              '<span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px;"><strong>' + ms.name + '</strong>' + miniTag + '</span>' +
               '<span class="fb-ms-chip ' + (achieved ? 'ok' : 'lock') + '">' + (achieved ? '✓ हासिल' : (left + ' दिन बाकी')) + '</span>' +
             '</div>' +
             '<div class="fb-ms-sub">' + ms.desc + ' (' + ms.days + ' दिन)</div>' +
             '<div class="fb-ms-bar"><div class="fb-ms-bar-fill" style="width:' + pct + '%;' + (isYr ? 'background:linear-gradient(90deg,#ef4444,#f59e0b);' : '') + '"></div></div>' +
           '</div>' +
+          rightSeal +
         '</div>'
       );
     }).join("");
