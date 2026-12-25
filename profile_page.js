@@ -1,4 +1,4 @@
-/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v17)
+/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v18)
  * - Places a circular Profile Avatar button on the right corner of Row 1 (opposite Focus Board logo/name)
  * - Removes/hides the old "Edit Profile" card inside the 3-line side menu
  * - Tapping the avatar/camera badge opens Boys & Girls illustrated SVG character picker (NO gallery upload)
@@ -136,7 +136,8 @@
     { id: "week", name: "Week Warrior", hindi: "साप्ताहिक योद्धा", days: 7, icon: "🥉", desc: "लगातार 7 दिन पढ़ाई" },
     { id: "fortnight", name: "Fortnight Fighter", hindi: "पखवाड़ा फाइटर", days: 15, icon: "🥈", desc: "लगातार 15 दिन पढ़ाई" },
     { id: "monthly", name: "Monthly Master", hindi: "मंथली मास्टर", days: 30, icon: "🥇", desc: "लगातार 30 दिन पढ़ाई" },
-    { id: "legend", name: "Legend", hindi: "लेजेंड", days: 100, icon: "👑", desc: "लगातार 100 दिन पढ़ाई" }
+    { id: "legend", name: "Legend", hindi: "लेजेंड", days: 100, icon: "👑", desc: "लगातार 100 दिन पढ़ाई" },
+    { id: "year1", name: "1 Year Veteran", hindi: "1 साल वेटरन", days: 365, icon: "🔥", desc: "लगातार 365 दिन पढ़ाई" }
   ];
 
   function getWeekDaysData(history) {
@@ -170,8 +171,10 @@
       var achieved = progressDays >= ms.days;
       var pct = Math.min(100, Math.round((progressDays / ms.days) * 100));
       var left = Math.max(0, ms.days - progressDays);
+      var isYr = ms.id === "year1";
       return (
-        '<div class="fb-ms-item' + (achieved ? ' done' : '') + '">' +
+        '<div class="fb-ms-item' + (achieved ? ' done' : '') + '"' +
+          (isYr ? ' style="border-color:rgba(239,68,68,0.65);background:rgba(127,29,29,0.18);"' : '') + '>' +
           '<div class="fb-ms-ico">' + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(ms.id, 32) : ms.icon) + '</div>' +
           '<div class="fb-ms-info">' +
             '<div class="fb-ms-name-row">' +
@@ -179,7 +182,7 @@
               '<span class="fb-ms-chip ' + (achieved ? 'ok' : 'lock') + '">' + (achieved ? '✓ हासिल' : (left + ' दिन बाकी')) + '</span>' +
             '</div>' +
             '<div class="fb-ms-sub">' + ms.desc + ' (' + ms.days + ' दिन)</div>' +
-            '<div class="fb-ms-bar"><div class="fb-ms-bar-fill" style="width:' + pct + '%;"></div></div>' +
+            '<div class="fb-ms-bar"><div class="fb-ms-bar-fill" style="width:' + pct + '%;' + (isYr ? 'background:linear-gradient(90deg,#ef4444,#f59e0b);' : '') + '"></div></div>' +
           '</div>' +
         '</div>'
       );
@@ -1001,7 +1004,7 @@
     var weekDays = getWeekDaysData(stats.streakHistory);
     var msBase = Math.max(stats.streak || 0, stats.bestStreak || 0);
     var achievedCount = STREAK_MILESTONES.filter(function (m) { return msBase >= m.days; }).length;
-    var legendPct = Math.min(100, Math.round((msBase / 100) * 100));
+    var legendPct = Math.min(100, Math.round((msBase / 365) * 100));
     var nextMs = null;
     for (var mi = 0; mi < STREAK_MILESTONES.length; mi++) {
       if (msBase < STREAK_MILESTONES[mi].days) { nextMs = STREAK_MILESTONES[mi]; break; }
@@ -1050,7 +1053,7 @@
         '<div class="fb-mot-wk-row">' + weekHtml + '</div>' +
         '<div class="fb-mot-ms-head">' +
           '<span class="fb-mot-ms-title">🏅 Streak Milestones Achieved</span>' +
-          '<span class="fb-mot-ms-count">' + achievedCount + '/4</span>' +
+          '<span class="fb-mot-ms-count">' + achievedCount + '/5</span>' +
         '</div>' +
         '<div class="fb-mot-ms-track"><div class="fb-mot-ms-fill" style="width:' + legendPct + '%;"></div></div>' +
         '<div class="fb-mot-ms-ends">' +
@@ -1073,8 +1076,11 @@
         (function () {
           var tier = (typeof window.fbGetStreakTier === "function") ? window.fbGetStreakTier(msBase) : null;
           var badgeSvg = (tier && typeof window.fbRenderStreakBadge === "function") ? window.fbRenderStreakBadge(tier.id, 18) : "";
+          var isYr = tier && tier.id === "year1";
           var streakChip = tier
-            ? '<span class="fb-prof-badge" style="background:rgba(250,204,21,0.16);border:1px solid rgba(251,191,36,0.55);color:#fef08a;gap:6px;" title="' + tier.title + '">' + badgeSvg + ' ' + tier.name + '</span>'
+            ? '<span class="fb-prof-badge' + (isYr ? ' fb-yr-pill' : '') + '" ' +
+              (isYr ? '' : 'style="background:rgba(250,204,21,0.16);border:1px solid rgba(251,191,36,0.55);color:#fef08a;gap:6px;" ') +
+              'title="' + tier.title + '">' + badgeSvg + ' ' + tier.name + '</span>'
             : '';
           return '<div class="fb-prof-badges">' +
             '<span class="fb-prof-badge lvl">🏅 Level ' + stats.level + '</span>' +
