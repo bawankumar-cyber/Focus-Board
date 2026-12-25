@@ -1,4 +1,4 @@
-/* Focus Board — Premium 3D Animated Streak Milestone Badges (v=1) */
+/* Focus Board — Premium 3D Animated Streak Milestone Badges (v=2) */
 (function () {
   "use strict";
 
@@ -11,6 +11,10 @@
       ".fb-sb-wrap{display:inline-flex;align-items:center;justify-content:center;position:relative;perspective:180px;vertical-align:middle;flex-shrink:0;overflow:visible;cursor:help;}",
       ".fb-sb-inner{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;transform-style:preserve-3d;will-change:transform,filter;}",
       ".fb-sb-svg{width:100%;height:100%;display:block;overflow:visible;}",
+      /* 1 Year Veteran: Crimson Red Winged Shield + Subtle Smoke/Mist Aura */
+      ".fb-sb-year1{isolation:isolate;}",
+      ".fb-sb-year1::before{content:'';position:absolute;inset:-4px -6px;border-radius:999px;z-index:-1;background:radial-gradient(ellipse at center,rgba(239,68,68,0.58) 0%,rgba(185,28,28,0.24) 55%,transparent 80%);filter:blur(4px);animation:fbYrMist 2.6s ease-in-out infinite alternate;pointer-events:none;}",
+      ".fb-sb-year1 .fb-sb-inner{animation:fbSbSway3D 3.6s ease-in-out infinite, fbSbGlowYear1 2s ease-in-out infinite;}",
       /* Legend: Continuous 360° 3D Spin + Royal Golden Halo */
       ".fb-sb-legend .fb-sb-inner{animation:fbSbSpin360 3.2s linear infinite, fbSbGlowLegend 2.1s ease-in-out infinite;}",
       /* Monthly Master: 3D Diamond Spin + Bright Gold Pulse */
@@ -21,18 +25,24 @@
       ".fb-sb-week .fb-sb-inner{animation:fbSbSway3D 4.2s ease-in-out infinite, fbSbGlowBronze 2.8s ease-in-out infinite;}",
       /* Sparkling glint star on top corner */
       ".fb-sb-glint{position:absolute;top:-2px;right:-2px;width:36%;height:36%;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#ffffff 0%,rgba(255,255,255,0.85) 28%,rgba(254,240,138,0) 72%);opacity:0;animation:fbSbSparkle 2.4s ease-in-out infinite;}",
+      ".fb-sb-year1 .fb-sb-glint{animation-duration:1.6s;background:radial-gradient(circle,#fef9c3 0%,rgba(248,113,113,0.9) 35%,transparent 75%);}",
       ".fb-sb-legend .fb-sb-glint{animation-duration:1.7s;}",
       ".fb-sb-monthly .fb-sb-glint{animation-duration:2.1s;animation-delay:0.3s;}",
       ".fb-sb-fortnight .fb-sb-glint{animation-duration:2.5s;animation-delay:0.6s;}",
       ".fb-sb-week .fb-sb-glint{animation-duration:2.8s;animation-delay:0.9s;}",
+      /* Profile Pill Tag for 1 Year Veteran (Red + Mist Glow) */
+      ".fb-prof-badge.fb-yr-pill{position:relative;isolation:isolate;background:linear-gradient(135deg,#991b1b 0%,#dc2626 52%,#7f1d1d 100%)!important;border:1.4px solid #fde047!important;color:#fef9c3!important;box-shadow:0 0 12px rgba(239,68,68,0.58),inset 0 1px 0 rgba(254,240,138,0.45);}",
+      ".fb-prof-badge.fb-yr-pill::before{content:'';position:absolute;inset:-5px -8px;border-radius:999px;z-index:-1;background:radial-gradient(ellipse at center,rgba(239,68,68,0.55) 0%,rgba(153,27,27,0.25) 55%,transparent 80%);filter:blur(5px);animation:fbYrMist 2.6s ease-in-out infinite alternate;pointer-events:none;}",
+      "@keyframes fbYrMist{0%{opacity:0.55;transform:scale(0.94) translateY(1px);}100%{opacity:0.95;transform:scale(1.1) translateY(-1px);}}",
       "@keyframes fbSbSpin360{0%{transform:rotateX(10deg) rotateY(0deg);}50%{transform:rotateX(-6deg) rotateY(180deg);}100%{transform:rotateX(10deg) rotateY(360deg);}}",
       "@keyframes fbSbSway3D{0%{transform:rotateX(6deg) rotateY(-28deg) scale(1);}50%{transform:rotateX(-6deg) rotateY(28deg) scale(1.06);}100%{transform:rotateX(6deg) rotateY(-28deg) scale(1);}}",
+      "@keyframes fbSbGlowYear1{0%,100%{filter:drop-shadow(0 0 3px rgba(239,68,68,0.8)) drop-shadow(0 0 9px rgba(185,28,28,0.5));}50%{filter:drop-shadow(0 0 6px rgba(254,240,138,0.95)) drop-shadow(0 0 14px rgba(239,68,68,0.9));}}",
       "@keyframes fbSbGlowLegend{0%,100%{filter:drop-shadow(0 0 3px rgba(251,191,36,0.75)) drop-shadow(0 0 8px rgba(245,158,11,0.45));}50%{filter:drop-shadow(0 0 6px rgba(254,240,138,1)) drop-shadow(0 0 13px rgba(251,191,36,0.85));}}",
       "@keyframes fbSbGlowGold{0%,100%{filter:drop-shadow(0 0 2px rgba(250,204,21,0.65));}50%{filter:drop-shadow(0 0 6px rgba(254,240,138,0.95)) drop-shadow(0 0 10px rgba(234,179,8,0.65));}}",
       "@keyframes fbSbGlowSilver{0%,100%{filter:drop-shadow(0 0 2px rgba(148,163,184,0.65));}50%{filter:drop-shadow(0 0 6px rgba(226,232,240,0.95)) drop-shadow(0 0 10px rgba(56,189,248,0.55));}}",
       "@keyframes fbSbGlowBronze{0%,100%{filter:drop-shadow(0 0 2px rgba(217,119,6,0.65));}50%{filter:drop-shadow(0 0 5px rgba(251,191,36,0.85)) drop-shadow(0 0 9px rgba(180,83,9,0.55));}}",
       "@keyframes fbSbSparkle{0%,62%,100%{opacity:0;transform:scale(0.3);}78%{opacity:1;transform:scale(1.15);}}",
-      "@media (prefers-reduced-motion:reduce){.fb-sb-inner,.fb-sb-glint{animation:none!important;}}"
+      "@media (prefers-reduced-motion:reduce){.fb-sb-inner,.fb-sb-glint,.fb-sb-year1::before,.fb-prof-badge.fb-yr-pill::before{animation:none!important;}}"
     ].join("\n");
     var st = document.createElement("style");
     st.id = STYLE_ID;
@@ -68,12 +78,41 @@
       hindi: "लेजेंड",
       days: 100,
       title: "Legend • 100+ दिन"
+    },
+    year1: {
+      id: "year1",
+      name: "1 YR",
+      hindi: "1 साल वेटरन",
+      days: 365,
+      title: "1 Year Veteran • 365+ दिन"
     }
   };
 
   function getSvgMarkup(tierId) {
+    if (tierId === "year1") {
+      // 3D Crimson-Red Winged 1 YR Veteran Shield
+      return (
+        '<svg class="fb-sb-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
+          '<defs>' +
+            '<linearGradient id="fbYrG" x1="0" y1="0" x2="1" y2="1">' +
+              '<stop offset="0%" stop-color="#f87171"/>' +
+              '<stop offset="48%" stop-color="#dc2626"/>' +
+              '<stop offset="100%" stop-color="#7f1d1d"/>' +
+            '</linearGradient>' +
+            '<linearGradient id="fbYrRim" x1="0" y1="0" x2="1" y2="1">' +
+              '<stop offset="0%" stop-color="#fef08a"/>' +
+              '<stop offset="50%" stop-color="#f59e0b"/>' +
+              '<stop offset="100%" stop-color="#b45309"/>' +
+            '</linearGradient>' +
+          '</defs>' +
+          '<path d="M5 17 L13 21 L11 29 L4 25 Z M43 17 L35 21 L37 29 L44 25 Z" fill="url(#fbYrRim)" opacity="0.92"/>' +
+          '<path d="M24 5 L39 11 L37.5 28 C36 36 30.8 41 24 44 C17.2 41 12 36 10.5 28 L9 11 Z" fill="url(#fbYrG)" stroke="url(#fbYrRim)" stroke-width="2" stroke-linejoin="round"/>' +
+          '<text x="24" y="23" text-anchor="middle" font-size="13" font-weight="900" fill="#fef9c3" font-family="system-ui,sans-serif">1</text>' +
+          '<text x="24" y="34" text-anchor="middle" font-size="9.5" font-weight="900" fill="#fef08a" letter-spacing="0.5" font-family="system-ui,sans-serif">YR</text>' +
+        '</svg>'
+      );
+    }
     if (tierId === "legend") {
-      // 3D Royal King Crown with Ruby, Emerald, Sapphire Jewels
       return (
         '<svg class="fb-sb-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
           '<defs>' +
@@ -105,7 +144,6 @@
       );
     }
     if (tierId === "monthly") {
-      // 3D Gold Hex Diamond Emblem
       return (
         '<svg class="fb-sb-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
           '<defs>' +
@@ -129,7 +167,6 @@
       );
     }
     if (tierId === "fortnight") {
-      // 3D Silver Winged Star Crest
       return (
         '<svg class="fb-sb-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
           '<defs>' +
@@ -153,7 +190,6 @@
         '</svg>'
       );
     }
-    // Week Warrior: 3D Bronze Spark Shield Crest
     return (
       '<svg class="fb-sb-svg" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
         '<defs>' +
@@ -177,6 +213,7 @@
   function resolveTier(daysOrId) {
     if (typeof daysOrId === "string" && TIERS[daysOrId]) return TIERS[daysOrId];
     var d = Math.max(0, parseInt(daysOrId, 10) || 0);
+    if (d >= 365) return TIERS.year1;
     if (d >= 100) return TIERS.legend;
     if (d >= 30) return TIERS.monthly;
     if (d >= 15) return TIERS.fortnight;
@@ -193,7 +230,12 @@
     var sz = Math.max(14, parseInt(sizePx, 10) || 20);
     return (
       '<span class="fb-sb-wrap fb-sb-' + tier.id + '" title="' + tier.title + '" style="width:' + sz + 'px;height:' + sz + 'px;">' +
-        '<span class="fb-sb-inner">' + (function(){ var u = '_' + (++_uidSeq); return getSvgMarkup(tier.id).replace(/id="(fb[A-Za-z]+)"/g, 'id="$1' + u + '"').replace(/url\(#(fb[A-Za-z]+)\)/g, 'url(#$1' + u + ')'); })() + '</span>' +
+        '<span class="fb-sb-inner">' + (function () {
+          var u = '_' + (++_uidSeq);
+          return getSvgMarkup(tier.id)
+            .replace(/id="(fb[A-Za-z]+)"/g, 'id="$1' + u + '"')
+            .replace(/url\(#(fb[A-Za-z]+)\)/g, 'url(#$1' + u + ')');
+        })() + '</span>' +
         '<span class="fb-sb-glint"></span>' +
       '</span>'
     );
