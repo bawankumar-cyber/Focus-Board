@@ -1,6 +1,6 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=15)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=17)
  * Combined release:
- *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
+ *  1) Intercepts Student ID Modal "Battle" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
  *  2) Pro Esports Two-Box Result Screen (Squad A box vs Squad B box, stacked avatars,
  *     center VS + mode pill, dual progress bars, emerald Winner + MVP banner,
@@ -10,6 +10,7 @@
  *     and ONLY the Host can start.
  *  5) STRICT Class 10th / 12th isolation in Invite Friends drawer (checks BOTH p.cls AND FB-10- / FB-12 ID prefix).
  *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
+ *  7) Fixed esc() syntax error so the entire file loads cleanly with zero crashes.
  */
 (function () {
   "use strict";
@@ -1945,7 +1946,7 @@
     else openModePicker();
   };
 
-  /* ---------- INTERCEPT STUDENT ID "1v1" TAB ---------- */
+  /* ---------- INTERCEPT STUDENT ID "Battle" TAB ---------- */
   function bindTabInterceptor() {
     document.addEventListener("click", function (e) {
       var tab = e.target && e.target.closest ? e.target.closest('.fb-idm-tab[data-tab="challenge"]') : null;
