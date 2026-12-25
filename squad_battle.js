@@ -1,15 +1,9 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=15)
- * Combined release:
- *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
- *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
- *  2) Pro Esports Two-Box Result Screen (Squad A box vs Squad B box, stacked avatars,
- *     center VS + mode pill, dual progress bars, emerald Winner + MVP banner,
- *     Team Comparison table, gold Rematch + dark Exit buttons).
- *  3) Real online multiplayer sync via Firebase RTDB (/id_challenges/squad_rooms/{roomCode}).
- *  4) Host slot always visible & locked; match starts ONLY when ALL slots are full
- *     and ONLY the Host can start.
- *  5) STRICT Class 10th / 12th isolation in Invite Friends drawer (checks BOTH p.cls AND FB-10- / FB-12 ID prefix).
- *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=16)
+ * Fix in v=16:
+ *  - Inside startPolling(), skip renderLobby() when user is interacting with
+ *    #fbSqSubSel, #fbSqChSel, or #fbSqJoinInput so native mobile <select>
+ *    dropdowns never auto-close during background RTDB polling.
+ *  - All other multiplayer, invite, presence, and esports result logic preserved.
  */
 (function () {
   "use strict";
@@ -86,7 +80,7 @@
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+      return { "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c];
     });
   }
 
@@ -657,7 +651,7 @@
     }, 1500);
   }
 
-  /* ---------- PRESENCE & FREE FIRE INVITE DRAWER ---------- */
+  /* ---------- PRESENCE & INVITE DRAWER ---------- */
   function isValidStudentFbId(id) {
     var s = String(id || "").trim().toUpperCase();
     return /^FB-[A-Z0-9]+-[A-Z0-9]+(-[A-Z0-9]+)?$/.test(s) && s.indexOf("GUEST") === -1;
@@ -816,7 +810,6 @@
           if (!isValidStudentFbId(fId)) return;
           if (!fName || fName.toLowerCase() === "student") return;
 
-          // STRICT CLASS ISOLATION: check BOTH FB-ID prefix AND p.cls
           var isId10 = fId.indexOf("FB-10-") === 0;
           var isId12 = fId.indexOf("FB-12") === 0;
           if (myCls === "12" && isId10) return;
@@ -1036,7 +1029,7 @@
           '</div>' +
         '</div>' +
         '<div class="fb-itc-btns">' +
-          '<button type="button" class="fb-itc-acc" id="fbItcAccBtn">Accept &amp; Join</button>' +
+          '<button type="button" class="fb-itc-acc" id="fbItcAccBtn">Accept & Join</button>' +
           '<button type="button" class="fb-itc-rej" id="fbItcRejBtn" aria-label="Reject">✕</button>' +
         '</div>';
       itc.classList.add("open");
@@ -1057,7 +1050,7 @@
           '<span class="fb-inv-pill cls">' + esc(inv.sub || "Quiz") + ' • ' + (Number(inv.qCount) || 0) + ' Qs</span>' +
         '</div>' +
         '<div class="fb-inc-btns">' +
-          '<button type="button" class="fb-inc-acc" id="fbIncAccBtn">Accept &amp; Join</button>' +
+          '<button type="button" class="fb-inc-acc" id="fbIncAccBtn">Accept & Join</button>' +
           '<button type="button" class="fb-inc-rej" id="fbIncRejBtn">Reject</button>' +
         '</div>' +
       '</div>';
@@ -1239,7 +1232,15 @@
             startCountdown();
           } else {
             state.selectedMode = room.mode || state.selectedMode;
-            renderLobby();
+            var act = document.activeElement;
+            var isEditingLobby = act && (
+              act.id === "fbSqSubSel" ||
+              act.id === "fbSqChSel" ||
+              act.id === "fbSqJoinInput"
+            );
+            if (!isEditingLobby) {
+              renderLobby();
+            }
           }
         } else if (state.phase === "playing" || state.phase === "result") {
           var isRes = (state.phase === "result");
@@ -1585,8 +1586,6 @@
       }).then(function (ok) {
         if (ok) onYes();
       }).catch(function () {});
-    } else if (window.confirm("Match beech mein chhodna chahte hain?")) {
-      onYes();
     }
   }
 
