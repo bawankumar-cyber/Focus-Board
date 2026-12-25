@@ -173,15 +173,11 @@
         </clipPath>
       </defs>
 
-      <!-- 3) Outer Yellow-Green-Teal Gradient Circle -->
       <circle class="fb-sp-ring-stroke" cx="256" cy="256" r="228" fill="none" stroke="url(#fbRingGrad)" stroke-width="11" stroke-linecap="round" />
 
-      <!-- 1) FB Metallic Letters — Zoom Out into Exact Position -->
       <g class="fb-sp-letters" clip-path="url(#fbWaveCutLetters)">
-        <!-- Bold F -->
         <path fill="url(#fbMetalF)" stroke="#111214" stroke-width="2"
           d="M104,126 H236 V176 H160 V198 H231 V244 H160 V336 H104 Z" />
-        <!-- Bold B -->
         <path fill="url(#fbMetalB)" stroke="#0d0e10" stroke-width="2"
           d="M246,126 H344 C394,126 420,148 420,182 C420,206 406,222 384,230 C412,238 428,256 428,284 C428,318 398,342 346,342 H246 Z
              M304,174 V208 H344 C359,208 366,200 366,191 C366,181 359,174 344,174 Z
@@ -189,13 +185,11 @@
           fill-rule="evenodd" />
       </g>
 
-      <!-- 2a) Yellow/Orange Wave Swoosh — Draws Left to Right -->
       <g clip-path="url(#fbClipYellow)">
         <path fill="url(#fbWaveYellow)"
           d="M84,376 Q142,292 246,326 Q356,368 450,334 Q388,412 248,370 Q154,340 84,376 Z" />
       </g>
 
-      <!-- 2b) Black Wave Swoosh — Draws Left to Right Right After Yellow -->
       <g clip-path="url(#fbClipBlack)">
         <path fill="#0a0a0a"
           d="M90,384 Q158,344 252,374 Q344,404 410,398 Q336,442 238,402 Q162,372 90,384 Z" />
@@ -261,7 +255,6 @@
     </div>
   </header>
 
-  <!-- HOME SCREEN -->
   <div id="homeScreen">
     <div class="profile-bar">
       <div>
@@ -305,7 +298,6 @@
     <button class="perf-main-btn" onclick="openPerformance()">📊 My Performance</button>
   </div>
 
-  <!-- STUDY SCREEN (BOTTOM TAB) -->
   <div id="studyScreen" class="hidden">
     <h2 style="margin-bottom:10px;">📚 Study &amp; Notes</h2>
     <p style="font-size:12px;color:#94a3b8;margin-bottom:12px;">Kisi bhi subject ko chun kar chapters, quizzes aur PDF notes padhein:</p>
@@ -353,7 +345,6 @@
     </div>
   </div>
 
-  <!-- AI GURU SCREEN (BOTTOM TAB) -->
   <div id="aiGuruScreen" class="hidden">
     <div class="ai-header-box">
       <h2 style="display:flex;align-items:center;gap:8px;"><span id="fbAiGuruHdrLogo" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:11px;font-weight:900;flex-shrink:0;">AI</span><span>AI Guru</span></h2>
@@ -374,14 +365,12 @@
     </div>
   </div>
 
-  <!-- CHAPTER SCREEN -->
   <div id="chapterScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2 id="chapterTitle">Chapters</h2>
     <div id="chapterList"></div>
   </div>
 
-  <!-- QUIZ SCREEN (PW-STYLE EXAM UI) -->
   <div id="quizScreen" class="hidden">
     <div class="exam-top-bar">
       <div>
@@ -414,7 +403,6 @@
     </div>
   </div>
 
-  <!-- RESULT SUMMARY SCREEN (PW-STYLE RESULT, LEADERBOARD & SOLUTIONS) -->
   <div id="resultSummaryScreen" class="hidden">
     <div class="res-header-card">
       <h2 id="resTestTitle" class="res-title">Test Result</h2>
@@ -521,14 +509,12 @@
     </div>
   </div>
 
-  <!-- NOTES SCREEN -->
   <div id="notesScreen" class="hidden">
     <button class="back-btn" onclick="backToChapters()">← Back to Chapters</button>
     <h2 id="notesTitle">Notes</h2>
     <div id="notesFeed"></div>
   </div>
 
-  <!-- DOUBT SCREEN -->
   <div id="doubtScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>💬 Ask a Doubt</h2>
@@ -545,7 +531,6 @@
     <div id="doubtFeed"></div>
   </div>
 
-  <!-- PERFORMANCE SCREEN -->
   <div id="performanceScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>📊 My Performance</h2>
@@ -574,14 +559,12 @@
     <button class="danger-btn" onclick="resetPerformance()">🗑️ Reset Performance</button>
   </div>
 
-  <!-- NOTIFICATIONS SCREEN -->
   <div id="notifScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>🔔 Live Notifications</h2>
     <div id="notifFeed"></div>
   </div>
 
-  <!-- ADMIN SCREEN -->
   <div id="adminScreen" class="hidden">
     <button class="back-btn" onclick="goHome()">← Back to Home</button>
     <h2>🔐 Admin Panel</h2>
@@ -634,7 +617,6 @@
   </div>
 </div>
 
-<!-- 1-LINE 4-TAB BOTTOM NAV -->
 <nav id="bottomNav" class="bottom-nav">
   <button id="navBtnHome" class="bnav-btn active" onclick="switchBottomTab('home')">
     <span class="bnav-ico">🏠</span>
@@ -793,7 +775,7 @@
       }
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=224").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=225").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
@@ -805,26 +787,10 @@
   }
 </script>
 <style id="fbQuickBalanceFix">
-  /* 1) Focus Board Logo & Name — genuinely thick BOLD + classy White & Gold (no rainbow gradient) */
-  html body .app-header .fb-live-logo-wrap {
-    width: 56px !important;
-    height: 56px !important;
-  }
-  html body .app-header .fb-live-logo-disc {
-    width: 50px !important;
-    height: 50px !important;
-  }
-  html body .app-header .fb-logo {
-    width: 50px !important;
-    height: 50px !important;
-    min-width: 50px !important;
-  }
-  html body .app-header .fb-live-logo-disc .fb-logo {
-    width: 100% !important;
-    height: 100% !important;
-    min-width: 0 !important;
-    transform: scale(1.14) !important;
-  }
+  html body .app-header .fb-live-logo-wrap { width: 56px !important; height: 56px !important; }
+  html body .app-header .fb-live-logo-disc { width: 50px !important; height: 50px !important; }
+  html body .app-header .fb-logo { width: 50px !important; height: 50px !important; min-width: 50px !important; }
+  html body .app-header .fb-live-logo-disc .fb-logo { width: 100% !important; height: 100% !important; min-width: 0 !important; transform: scale(1.14) !important; }
   html body .app-header .brand-text h1,
   html body .app-header #appTitle {
     font-family: "Roboto", "Noto Sans", system-ui, -apple-system, sans-serif !important;
@@ -841,104 +807,52 @@
     paint-order: stroke fill !important;
     text-shadow: none !important;
   }
-  html body .app-header #appTitle .fb-t-focus {
-    color: #f8fafc !important;
-    -webkit-text-fill-color: #f8fafc !important;
-    font-weight: 900 !important;
-  }
-  html body .app-header #appTitle .fb-t-board {
-    color: #f59e0b !important;
-    -webkit-text-fill-color: #f59e0b !important;
-    font-weight: 900 !important;
-  }
+  html body .app-header #appTitle .fb-t-focus { color: #f8fafc !important; -webkit-text-fill-color: #f8fafc !important; font-weight: 900 !important; }
+  html body .app-header #appTitle .fb-t-board { color: #f59e0b !important; -webkit-text-fill-color: #f59e0b !important; font-weight: 900 !important; }
   html body.light-mode .app-header #appTitle,
   html body.light-theme .app-header #appTitle,
   html[data-theme="light"] body .app-header #appTitle,
   html body.light-mode .app-header #appTitle .fb-t-focus,
   html body.light-theme .app-header #appTitle .fb-t-focus,
-  html[data-theme="light"] body .app-header #appTitle .fb-t-focus {
-    color: #0f172a !important;
-    -webkit-text-fill-color: #0f172a !important;
-  }
+  html[data-theme="light"] body .app-header #appTitle .fb-t-focus { color: #0f172a !important; -webkit-text-fill-color: #0f172a !important; }
   html body.light-mode .app-header #appTitle .fb-t-board,
   html body.light-theme .app-header #appTitle .fb-t-board,
-  html[data-theme="light"] body .app-header #appTitle .fb-t-board {
-    color: #d97706 !important;
-    -webkit-text-fill-color: #d97706 !important;
-  }
-
-  /* 2) Model Paper card thoda compact aur balanced */
-  html body #fbModelPaperHomeCard {
-    padding: 10px 13px !important;
-    margin: 8px 0 10px 0 !important;
-    border-radius: 13px !important;
-    gap: 10px !important;
-  }
-  html body #fbModelPaperHomeCard .fb-mp-hc-left {
-    gap: 10px !important;
-  }
-  html body #fbModelPaperHomeCard .fb-mp-hc-ico {
-    width: 36px !important;
-    height: 36px !important;
-    border-radius: 10px !important;
-    font-size: 19px !important;
-  }
-  html body #fbModelPaperHomeCard .fb-mp-hc-title {
-    font-size: 14.5px !important;
-    line-height: 1.2 !important;
-  }
-  html body #fbModelPaperHomeCard .fb-mp-hc-sub {
-    font-size: 11px !important;
-    margin-top: 2px !important;
-  }
-  html body #fbModelPaperHomeCard .fb-mp-hc-badge {
-    font-size: 10.5px !important;
-    padding: 3px 8px !important;
-  }
-  html body #fbModelPaperHomeCard .fb-mp-hc-arrow {
-    font-size: 16px !important;
-  }
+  html[data-theme="light"] body .app-header #appTitle .fb-t-board { color: #d97706 !important; -webkit-text-fill-color: #d97706 !important; }
+  html body #fbModelPaperHomeCard { padding: 10px 13px !important; margin: 8px 0 10px 0 !important; border-radius: 13px !important; gap: 10px !important; }
+  html body #fbModelPaperHomeCard .fb-mp-hc-left { gap: 10px !important; }
+  html body #fbModelPaperHomeCard .fb-mp-hc-ico { width: 36px !important; height: 36px !important; border-radius: 10px !important; font-size: 19px !important; }
+  html body #fbModelPaperHomeCard .fb-mp-hc-title { font-size: 14.5px !important; line-height: 1.2 !important; }
+  html body #fbModelPaperHomeCard .fb-mp-hc-sub { font-size: 11px !important; margin-top: 2px !important; }
+  html body #fbModelPaperHomeCard .fb-mp-hc-badge { font-size: 10.5px !important; padding: 3px 8px !important; }
+  html body #fbModelPaperHomeCard .fb-mp-hc-arrow { font-size: 16px !important; }
 </style>
 <script id="fbChapterNumberingFix">
 (function () {
   "use strict";
-  var TARGET_SUBJECTS = {
-    "History": true,
-    "Geography": true,
-    "Political Science": true,
-    "Hindi": true
-  };
+  var TARGET_SUBJECTS = { "History": true, "Geography": true, "Political Science": true, "Hindi": true };
   var ALREADY_NUM_RE = /^(\d+\s*[\.\):\-]|(Prose|Poetry|Story|Unit|Ch|Chapter|अध्याय|पाठ)\s*\d+)/i;
   var activeSubj = "";
-
   function applyChapterNumbers(subject) {
     var listDiv = document.getElementById("chapterList");
     if (!listDiv) return;
     var subj = subject || activeSubj || (typeof window.currentSubject === "string" ? window.currentSubject : "");
     if (!subj || !TARGET_SUBJECTS[subj]) return;
-
     var num = 0;
     var kids = listDiv.children;
     for (var i = 0; i < kids.length; i++) {
       var el = kids[i];
       if (!el) continue;
-      if (el.tagName === "H3") {
-        num = 0;
-        continue;
-      }
+      if (el.tagName === "H3") { num = 0; continue; }
       if (!el.classList || !el.classList.contains("chapter-card")) continue;
       var strong = el.querySelector("strong");
       if (!strong || strong.dataset.fbNumbered === "1") continue;
       var raw = (strong.textContent || "").trim();
       if (!raw) continue;
       num++;
-      if (!ALREADY_NUM_RE.test(raw)) {
-        strong.textContent = num + ". " + raw;
-      }
+      if (!ALREADY_NUM_RE.test(raw)) strong.textContent = num + ". " + raw;
       strong.dataset.fbNumbered = "1";
     }
   }
-
   function hook() {
     if (typeof window.openChapters === "function" && !window.openChapters._fbNumWrapped) {
       var prev = window.openChapters;
@@ -956,21 +870,16 @@
     var listDiv = document.getElementById("chapterList");
     if (listDiv && !listDiv.dataset.fbNumObs && typeof MutationObserver !== "undefined") {
       listDiv.dataset.fbNumObs = "1";
-      new MutationObserver(function () {
-        applyChapterNumbers(activeSubj);
-      }).observe(listDiv, { childList: true });
+      new MutationObserver(function () { applyChapterNumbers(activeSubj); }).observe(listDiv, { childList: true });
     }
   }
-
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", hook);
-  } else {
-    hook();
-  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook);
+  else hook();
   window.addEventListener("load", hook);
   window.fbApplyChapterNumbers = applyChapterNumbers;
 })();
 </script>
 <script src="squad_battle.js?v=15"></script>
+<script src="squad_select_guard.js?v=1"></script>
 </body>
 </html>
