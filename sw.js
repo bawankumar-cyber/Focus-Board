@@ -145,8 +145,14 @@ function fetchWithTimeout(req, ms) {
   return new Promise((resolve, reject) => {
     const timer = setTimeout(() => reject(new Error("timeout")), ms);
     fetch(req)
-      .then((res) => { clearTimeout(timer); resolve(res); })
-      .catch((err) => { clearTimeout(timer); reject(err); });
+      .then((res) => {
+        clearTimeout(timer);
+        resolve(res);
+      })
+      .catch((err) => {
+        clearTimeout(timer);
+        reject(err);
+      });
   });
 }
 
@@ -176,7 +182,13 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.map((key) => { if (key !== CACHE_NAME) return caches.delete(key); })))
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME) return caches.delete(key);
+          })
+        )
+      )
       .then(() => self.clients.claim())
   );
 });
@@ -203,7 +215,10 @@ self.addEventListener("fetch", (event) => {
               return res;
             })
             .catch(() => cached);
-          if (cached) { event.waitUntil(netUpdate); return cached; }
+          if (cached) {
+            event.waitUntil(netUpdate);
+            return cached;
+          }
           return netUpdate;
         })
     );
@@ -211,25 +226,30 @@ self.addEventListener("fetch", (event) => {
   }
 
   const isSameOrigin = req.url.startsWith(self.location.origin);
+
   if (isSameOrigin) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) {
-          fetch(req).then((res) => {
+          fetch(req)
+            .then((res) => {
+              if (res && res.ok) {
+                const clone = res.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(req, clone).catch(() => {}));
+              }
+            })
+            .catch(() => {});
+          return cached;
+        }
+        return fetch(req)
+          .then((res) => {
             if (res && res.ok) {
               const clone = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(req, clone).catch(() => {}));
             }
-          }).catch(() => {});
-          return cached;
-        }
-        return fetch(req).then((res) => {
-          if (res && res.ok) {
-            const clone = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone).catch(() => {}));
-          }
-          return res;
-        }).catch(() => caches.match(req, { ignoreSearch: true }));
+            return res;
+          })
+          .catch(() => caches.match(req, { ignoreSearch: true }));
       })
     );
     return;
@@ -243,7 +263,9 @@ self.addEventListener("notificationclick", (event) => {
   event.waitUntil(
     clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
       for (const client of list) {
-        if (client.url.includes("Focus-Board") && "focus" in client) return client.focus();
+        if (client.url.includes("Focus-Board") && "focus" in client) {
+          return client.focus();
+        }
       }
       if (clients.openWindow) return clients.openWindow("./index.html");
     })
