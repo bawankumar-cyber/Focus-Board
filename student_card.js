@@ -807,6 +807,10 @@
   function switchModalTab(tabName) {
     var modal = document.getElementById(MODAL_ID);
     if (!modal) return;
+    if (tabName === "challenge" && typeof window.fbOpenSquadClash === "function") {
+      window.fbOpenSquadClash();
+      return;
+    }
     modal.querySelectorAll(".fb-idm-tab").forEach(function (t) {
       t.classList.toggle("active", t.dataset.tab === tabName);
     });
@@ -847,7 +851,7 @@
           '<div class="fb-idm-tabs">' +
             '<button type="button" class="fb-idm-tab active" data-tab="card">🪪 Card</button>' +
             '<button type="button" class="fb-idm-tab" data-tab="verify">🔍 Verify</button>' +
-            '<button type="button" class="fb-idm-tab" data-tab="challenge">⚔️ 1v1</button>' +
+            '<button type="button" class="fb-idm-tab" data-tab="challenge">⚔️ Battle</button>' +
             '<button type="button" class="fb-idm-tab" data-tab="mission">🎯 Mission</button>' +
           '</div>' +
           /* TAB 1: ID CARD + QR + DOWNLOAD */
