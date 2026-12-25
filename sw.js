@@ -1,8 +1,8 @@
-const CACHE_NAME = "focus-board-v218";
+const CACHE_NAME = "focus-board-v219";
 const APP_SHELL = [
   "./",
   "./index.html",
-  "./squad_battle.js?v=14",
+  "./squad_battle.js?v=15",
   "./logo.png?v=3",
   "./icon-192.png?v=3",
   "./splash-icon-512.png?v=2",
@@ -180,7 +180,6 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   if (!req.url.startsWith("http")) return;
 
-  // 1) Navigation (index.html): instant cache-first (0ms) + silent background refresh
   if (req.mode === "navigate") {
     event.respondWith(
       caches.match("./index.html", { ignoreSearch: true })
@@ -210,12 +209,10 @@ self.addEventListener("fetch", (event) => {
 
   const isSameOrigin = req.url.startsWith(self.location.origin);
 
-  // 2) Same-origin JS / CSS / Images / Manifest: CACHE-FIRST (instant 0ms, zero old-UI flash!)
   if (isSameOrigin) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) {
-          // Silently keep cache fresh in background
           fetch(req)
             .then((res) => {
               if (res && res.ok) {
@@ -240,7 +237,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3) External requests (Firebase, OneSignal, etc.): normal network
   event.respondWith(fetch(req));
 });
 
