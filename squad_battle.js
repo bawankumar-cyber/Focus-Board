@@ -1,18 +1,14 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=14)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=15)
  * Combined release:
  *  1) Intercepts Student ID Modal "1v1" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
- *     NO extra button clutter below #fbChSendBtn!
- *     - ALL modes including "1v1" open the unified Live Squad Clash lobby!
- *     - Choosing "2v2 / 3v3 / 4v4 / 1v2 / 1v4" opens the live Squad Clash lobby in that mode.
  *  2) Pro Esports Two-Box Result Screen (Squad A box vs Squad B box, stacked avatars,
  *     center VS + mode pill, dual progress bars, emerald Winner + MVP banner,
  *     Team Comparison table, gold Rematch + dark Exit buttons).
- *  3) Real online multiplayer sync via Firebase RTDB (/id_challenges/squad_rooms/{roomCode}),
- *     reusing existing live RTDB permissions while keeping 1v1 auto-IDs untouched.
+ *  3) Real online multiplayer sync via Firebase RTDB (/id_challenges/squad_rooms/{roomCode}).
  *  4) Host slot always visible & locked; match starts ONLY when ALL slots are full
- *     and ONLY the Host can start (zero permission popups).
- *  5) Class 10th / 12th strict isolation. Zero private data shared.
+ *     and ONLY the Host can start.
+ *  5) STRICT Class 10th / 12th isolation in Invite Friends drawer (checks BOTH p.cls AND FB-10- / FB-12 ID prefix).
  *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
  */
 (function () {
@@ -48,7 +44,7 @@
   var bypassModePicker = false;
 
   var state = {
-    phase: "lobby", // lobby | countdown | playing | result
+    phase: "lobby",
     roomCode: "",
     room: null,
     isHost: false,
@@ -240,23 +236,9 @@
     var st = document.createElement("style");
     st.id = STYLE_ID;
     st.textContent = [
-      /* 1) BATTLE MODE PICKER POPUP */
-      "#fbModePickerModal {",
-      "  position: fixed; inset: 0; z-index: 99990; display: none;",
-      "  align-items: center; justify-content: center; padding: 16px;",
-      "  background: rgba(5, 9, 18, 0.72);",
-      "  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);",
-      "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;",
-      "}",
+      "#fbModePickerModal { position: fixed; inset: 0; z-index: 99990; display: none; align-items: center; justify-content: center; padding: 16px; background: rgba(5, 9, 18, 0.72); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
       "#fbModePickerModal.open { display: flex; }",
-      ".fb-mp-card {",
-      "  width: 100%; max-width: 390px; border-radius: 22px;",
-      "  background: linear-gradient(180deg, #0f1930 0%, #0b1324 100%);",
-      "  border: 1.5px solid rgba(251, 191, 36, 0.78);",
-      "  box-shadow: 0 0 28px rgba(251, 191, 36, 0.22), 0 20px 48px rgba(0, 0, 0, 0.65);",
-      "  padding: 18px 16px 15px; box-sizing: border-box; color: #f8fafc;",
-      "  animation: fbMpPop 0.18s ease-out;",
-      "}",
+      ".fb-mp-card { width: 100%; max-width: 390px; border-radius: 22px; background: linear-gradient(180deg, #0f1930 0%, #0b1324 100%); border: 1.5px solid rgba(251, 191, 36, 0.78); box-shadow: 0 0 28px rgba(251, 191, 36, 0.22), 0 20px 48px rgba(0, 0, 0, 0.65); padding: 18px 16px 15px; box-sizing: border-box; color: #f8fafc; animation: fbMpPop 0.18s ease-out; }",
       "@keyframes fbMpPop { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: scale(1); } }",
       ".fb-mp-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }",
       ".fb-mp-badge { font-size: 9.5px; font-weight: 900; letter-spacing: 0.7px; padding: 4px 10px; border-radius: 999px; background: #442a10; border: 1px solid rgba(251,191,36,0.7); color: #fef08a; }",
@@ -264,11 +246,7 @@
       ".fb-mp-title { font-size: 18px; font-weight: 900; color: #f8fafc; margin: 0 0 3px; }",
       ".fb-mp-sub { font-size: 11.5px; color: #94a3b8; margin: 0 0 13px; }",
       ".fb-mp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 13px; }",
-      ".fb-mp-opt {",
-      "  border-radius: 14px; padding: 10px 6px 9px; text-align: center; cursor: pointer;",
-      "  display: flex; flex-direction: column; align-items: center; gap: 4px;",
-      "  transition: transform 0.14s ease, filter 0.14s ease; box-sizing: border-box;",
-      "}",
+      ".fb-mp-opt { border-radius: 14px; padding: 10px 6px 9px; text-align: center; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 4px; transition: transform 0.14s ease, filter 0.14s ease; box-sizing: border-box; }",
       ".fb-mp-opt:active { transform: scale(0.95); filter: brightness(1.1); }",
       ".fb-mp-opt .tag { font-size: 8px; font-weight: 900; letter-spacing: 0.5px; padding: 2px 7px; border-radius: 99px; }",
       ".fb-mp-opt .lbl { font-size: 20px; font-weight: 900; color: #f8fafc; line-height: 1.08; }",
@@ -277,14 +255,7 @@
       ".fb-mp-join input { flex: 1; height: 38px; border-radius: 11px; border: 1px solid rgba(100,116,139,0.55); background: #0a101e; color: #f8fafc; padding: 0 11px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; box-sizing: border-box; }",
       ".fb-mp-join button { height: 38px; padding: 0 16px; border: none; border-radius: 11px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 900; cursor: pointer; }",
       ".fb-mp-foot { text-align: center; font-size: 10px; color: #94a3b8; }",
-
-      /* 2) FULL-SCREEN SQUAD CLASH */
-      "#fbSquadScreen {",
-      "  position: fixed; inset: 0; z-index: 99992; display: none; flex-direction: column;",
-      "  background: radial-gradient(circle at top, #132145 0%, #090e1c 56%, #060a14 100%);",
-      "  color: #f8fafc; overflow-y: auto; -webkit-overflow-scrolling: touch;",
-      "  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;",
-      "}",
+      "#fbSquadScreen { position: fixed; inset: 0; z-index: 99992; display: none; flex-direction: column; background: radial-gradient(circle at top, #132145 0%, #090e1c 56%, #060a14 100%); color: #f8fafc; overflow-y: auto; -webkit-overflow-scrolling: touch; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
       "#fbSquadScreen.open { display: flex; }",
       ".fb-sq-wrap { width: 100%; max-width: 460px; margin: 0 auto; padding: 13px 13px 28px; box-sizing: border-box; }",
       ".fb-sq-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 11px; }",
@@ -292,17 +263,14 @@
       ".fb-sq-title { font-size: 17px; font-weight: 900; color: #fef08a; }",
       ".fb-sq-room-pill { padding: 5px 11px; border-radius: 999px; border: 1.5px solid #38bdf8; background: rgba(12, 34, 58, 0.92); color: #bae6fd; font-size: 11px; font-weight: 800; letter-spacing: 0.35px; white-space: nowrap; cursor: pointer; }",
       ".fb-sq-sub-pill { padding: 5px 11px; border-radius: 999px; border: 1px solid rgba(251,191,36,0.55); background: rgba(38, 30, 22, 0.92); color: #fef08a; font-size: 10.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72%; }",
-
       ".fb-sq-card { border-radius: 18px; border: 1.4px solid rgba(56, 75, 110, 0.85); background: rgba(14, 22, 40, 0.92); padding: 12px; margin-bottom: 11px; box-shadow: 0 10px 26px rgba(0,0,0,0.38); }",
       ".fb-sq-modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }",
       ".fb-sq-mode { height: 37px; border-radius: 11px; border: 1.4px solid rgba(99,130,196,0.45); background: rgba(20,32,66,0.9); color: #e2e8f0; font-size: 13px; font-weight: 800; cursor: pointer; }",
       ".fb-sq-mode.active { border-color: #fbbf24; background: linear-gradient(135deg, rgba(161,138,60,0.55), rgba(113,96,40,0.55)); color: #fef9c3; box-shadow: 0 0 10px rgba(251,191,36,0.28); }",
       ".fb-sq-mode:disabled { opacity: 0.65; cursor: not-allowed; }",
-
       ".fb-sq-row { display: flex; gap: 8px; margin-bottom: 8px; }",
       ".fb-sq-sel { width: 100%; height: 37px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.32); background: #0a101e; color: #e2e8f0; padding: 0 9px; font-size: 12px; font-weight: 600; box-sizing: border-box; }",
       ".fb-sq-qbadge { height: 37px; min-width: 86px; padding: 0 11px; border-radius: 10px; border: 1px solid rgba(251,191,36,0.52); background: rgba(68,46,20,0.65); color: #fef08a; font-size: 12px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; white-space: nowrap; box-sizing: border-box; }",
-
       ".fb-sq-teams { display: grid; grid-template-columns: 1fr auto 1fr; align-items: stretch; gap: 7px; margin: 11px 0; }",
       ".fb-sq-team { border-radius: 13px; padding: 8px; min-height: 88px; display: flex; flex-direction: column; gap: 6px; }",
       ".fb-sq-team.a { background: rgba(13, 34, 52, 0.9); border: 1.2px solid rgba(45, 212, 191, 0.65); }",
@@ -319,7 +287,6 @@
       ".fb-sq-av img, .fb-sq-av svg { width: 100%; height: 100%; object-fit: cover; display: block; }",
       ".fb-sq-av-init { background: linear-gradient(135deg, #38bdf8, #6366f1); color: #fff; font-size: 10px; font-weight: 900; }",
       ".fb-sq-pname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }",
-
       ".fb-sq-actions { display: grid; grid-template-columns: 1.12fr 1fr; gap: 9px; margin-top: 9px; }",
       ".fb-sq-btn-start { height: 42px; border: none; border-radius: 12px; background: linear-gradient(135deg, #67e8f9, #38bdf8); color: #082032; font-size: 13px; font-weight: 900; cursor: pointer; }",
       ".fb-sq-btn-start:disabled { opacity: 0.55; cursor: not-allowed; }",
@@ -330,8 +297,6 @@
       ".fb-sq-joinbar button { height: 37px; padding: 0 15px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }",
       ".fb-sq-note { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: rgba(16,185,129,0.12); border: 1px solid rgba(52,211,153,0.34); color: #a7f3d0; font-size: 10.5px; line-height: 1.4; }",
       ".fb-sq-note.wait { background: rgba(245,158,11,0.12); border-color: rgba(251,191,36,0.42); color: #fde68a; }",
-
-      /* Quiz Screen */
       ".fb-sq-vslive{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:12px;}",
       ".fb-sq-vside{background:rgba(15,23,42,.92);border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:9px 8px;text-align:center;min-width:0;}",
       ".fb-sq-vside.me{border-color:rgba(20,184,166,.55);box-shadow:0 0 14px rgba(20,184,166,.12);}",
@@ -366,12 +331,8 @@
       ".fb-sq-opt.correct { border-color: #22c55e; background: rgba(22,163,74,0.28); color: #dcfce7; }",
       ".fb-sq-opt.wrong { border-color: #ef4444; background: rgba(220,38,38,0.26); color: #fee2e2; }",
       ".fb-sq-opt .k { width: 22px; height: 22px; border-radius: 6px; background: rgba(255,255,255,0.1); display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; flex-shrink: 0; }",
-
-      /* Countdown */
       ".fb-sq-cd { text-align: center; padding: 76px 16px; }",
       ".fb-sq-cd-num { font-size: 72px; font-weight: 900; color: #fbbf24; text-shadow: 0 0 28px rgba(251,191,36,0.55); line-height: 1; }",
-
-      /* 3) PRO ESPORTS TWO-BOX RESULT SCREEN */
       ".fb-sq-res-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: stretch; }",
       ".fb-sq-teambox { border-radius: 15px; padding: 10px 8px 9px; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }",
       ".fb-sq-teambox.a { background: linear-gradient(180deg, #0d2638 0%, #0b1c2a 100%); border: 1.5px solid #2dd4bf; }",
@@ -392,21 +353,17 @@
       ".fb-sq-tb-stat { margin-top: 3px; font-size: 8px; font-weight: 900; letter-spacing: 0.5px; padding: 2px 8px; border-radius: 99px; }",
       ".fb-sq-teambox.a .fb-sq-tb-stat { background: #103e36; border: 1px solid #34d399; color: #a7f3d0; }",
       ".fb-sq-teambox.b .fb-sq-tb-stat { background: #3a162a; border: 1px solid #f87171; color: #fecaca; }",
-
       ".fb-sq-vs-mid { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }",
       ".fb-sq-vs-orb { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #f97316, #ea580c); border: 2px solid #fde047; color: #fff; font-size: 13px; font-weight: 900; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 0 14px rgba(249,115,22,0.45); }",
       ".fb-sq-vs-mode { font-size: 9.5px; font-weight: 800; padding: 2px 8px; border-radius: 99px; background: #1e293b; border: 1px solid #475569; color: #cbd5e1; }",
-
       ".fb-sq-prog-labels { display: flex; justify-content: space-between; font-size: 9.5px; color: #94a3b8; margin: 9px 2px 4px; }",
       ".fb-sq-dual-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }",
       ".fb-sq-bar-track { height: 7px; border-radius: 99px; background: rgba(255,255,255,0.08); overflow: hidden; }",
       ".fb-sq-bar-fill.a { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #10b981, #2dd4bf); transition: width 0.35s ease; }",
       ".fb-sq-bar-fill.b { height: 100%; border-radius: 99px; background: linear-gradient(90deg, #fb923c, #f43f5e); transition: width 0.35s ease; }",
-
       ".fb-sq-win-banner { text-align: center; padding: 14px 12px; border-radius: 16px; background: linear-gradient(135deg, rgba(16,84,62,0.92), rgba(14,48,46,0.92)); border: 1.5px solid #34d399; margin-bottom: 12px; }",
       ".fb-sq-win-banner h2 { font-size: 20px; font-weight: 900; color: #fef9c3; margin: 4px 0 3px; }",
       ".fb-sq-win-banner p { font-size: 11px; font-weight: 700; color: #a7f3d0; margin: 0; }",
-
       ".fb-sq-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 12px; }",
       ".fb-sq-table th { font-size: 11px; font-weight: 800; padding: 6px 6px 9px; border-bottom: 1px solid #334155; text-align: center; color: #94a3b8; }",
       ".fb-sq-table th:first-child { text-align: left; }",
@@ -415,11 +372,9 @@
       ".fb-sq-table td { padding: 9px 6px; border-bottom: 1px solid #1e293b; text-align: center; font-weight: 700; color: #cbd5e1; }",
       ".fb-sq-table td:first-child { text-align: left; font-weight: 600; color: #e2e8f0; }",
       ".fb-sq-table td.win { color: #34d399; font-weight: 900; }",
-
       ".fb-sq-res-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }",
       ".fb-sq-btn-rematch { height: 44px; border-radius: 13px; border: 1px solid #fef08a; background: linear-gradient(135deg, #fde047, #f59e0b); color: #0f172a; font-size: 13.5px; font-weight: 900; cursor: pointer; }",
       ".fb-sq-btn-exit { height: 44px; border-radius: 13px; border: 1px solid #64748b; background: #182236; color: #e2e8f0; font-size: 13.5px; font-weight: 800; cursor: pointer; }",
-
       ".fb-sq-btn-ffinv { width: 100%; height: 37px; margin-top: 8px; border-radius: 10px; border: 1.5px solid rgba(251,191,36,0.75); background: linear-gradient(135deg, rgba(120,82,20,0.55), rgba(74,50,14,0.65)); color: #fef08a; font-size: 12px; font-weight: 900; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }",
       "#fbSquadInviteDrawer { position: fixed; inset: 0; z-index: 99996; display: none; justify-content: flex-end; background: rgba(5,9,20,0.58); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
       "#fbSquadInviteDrawer.open { display: flex; }",
@@ -856,11 +811,18 @@
         Object.keys(map).forEach(function (k) {
           var p = map[k];
           if (!p || k === me.key) return;
-          if (String(p.cls || "12") !== myCls) return;
           var fId = String(p.fbId || "").trim().toUpperCase();
           var fName = String(p.name || "").trim();
           if (!isValidStudentFbId(fId)) return;
           if (!fName || fName.toLowerCase() === "student") return;
+
+          // STRICT CLASS ISOLATION: check BOTH FB-ID prefix AND p.cls
+          var isId10 = fId.indexOf("FB-10-") === 0;
+          var isId12 = fId.indexOf("FB-12") === 0;
+          if (myCls === "12" && isId10) return;
+          if (myCls === "10" && isId12) return;
+          if (String(p.cls || "") !== myCls) return;
+
           var rawAge = now - (Number(p.lastSeen) || 0);
           var age = rawAge < 0 ? 0 : rawAge;
           var st = "offline";
@@ -1106,17 +1068,13 @@
 
   function isRoomFull(players, modeKey) {
     var modeCfg = MODES[modeKey] || MODES["2v2"];
-    var aLen = countTeam(players, "A");
-    var bLen = countTeam(players, "B");
-    return aLen >= modeCfg.a && bLen >= modeCfg.b;
+    return countTeam(players, "A") >= modeCfg.a && countTeam(players, "B") >= modeCfg.b;
   }
 
   function getTeamPlayers(players, team) {
     var arr = [];
     Object.keys(players || {}).forEach(function (k) {
-      if (players[k] && players[k].team === team) {
-        arr.push(Object.assign({ key: k }, players[k]));
-      }
+      if (players[k] && players[k].team === team) arr.push(Object.assign({ key: k }, players[k]));
     });
     arr.sort(function (a, b) { return (a.joinedAt || 0) - (b.joinedAt || 0); });
     return arr;
@@ -1909,7 +1867,6 @@
       '</div>';
     }
 
-    // Accuracy (%) ke aadhar par vijeta (Tie hone par kam ausat samay wala jeetega)
     var winnerText = "🤝 Match Draw!";
     if (accA > accB) {
       winnerText = "🏆 Group " + ord.left + " Jeeta! (" + accA + "%)";
@@ -1987,7 +1944,7 @@
       if (!tab) return;
       if (bypassModePicker) {
         bypassModePicker = false;
-        return; // Let original 1v1 tab open!
+        return;
       }
       e.preventDefault();
       e.stopPropagation();
@@ -2009,7 +1966,6 @@
         showToast("Match chal raha hai! Nikalne ke liye Exit dabayein.", true);
       }
     });
-    // Auto-join if user opens ?squad=FB-409 invite link
     try {
       var sp = new URLSearchParams(window.location.search).get("squad");
       if (sp) setTimeout(function () { joinRoomByCode(sp); }, 650);
