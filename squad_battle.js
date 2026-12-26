@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=18)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=19)
  * Combined release:
  *  1) Intercepts Student ID Modal "Battle" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -10,7 +10,7 @@
  *     and ONLY the Host can start.
  *  5) STRICT Class 10th / 12th isolation in Lobby, Subjects, Chapters & Invite Friends drawer.
  *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
- *  7) Fixed esc() syntax and robust getActiveClass() so Class 10th students always see 10th subjects.
+ *  7) One-tap Download PNG & Share Result buttons on Result Screen (auto-loads html2canvas).
  */
 (function () {
   "use strict";
@@ -263,6 +263,107 @@
     return '<span class="' + cls + ' fb-sq-av-init">' + esc(initials(name)) + '</span>';
   }
 
+  /* ---------- HTML2CANVAS LOADER (FOR DOWNLOAD & SHARE PNG) ---------- */
+  function loadHtml2Canvas() {
+    return new Promise(function (resolve, reject) {
+      if (typeof window.html2canvas === "function") {
+        resolve(window.html2canvas);
+        return;
+      }
+      var existing = document.getElementById("fbHtml2CanvasCdn");
+      if (existing) {
+        existing.addEventListener("load", function () { resolve(window.html2canvas); });
+        existing.addEventListener("error", function () { reject(new Error("CDN failed")); });
+        return;
+      }
+      var s = document.createElement("script");
+      s.id = "fbHtml2CanvasCdn";
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";
+      s.async = true;
+      s.onload = function () {
+        if (typeof window.html2canvas === "function") resolve(window.html2canvas);
+        else reject(new Error("html2canvas missing"));
+      };
+      s.onerror = function () { reject(new Error("CDN load error")); };
+      document.head.appendChild(s);
+    });
+  }
+
+  function captureResultCanvas() {
+    var area = document.getElementById("fbSqResultCaptureArea");
+    if (!area) return Promise.reject(new Error("No result area"));
+    return loadHtml2Canvas().then(function (h2c) {
+      return h2c(area, {
+        backgroundColor: "#090e1c",
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        logging: false
+      });
+    });
+  }
+
+  function downloadResultPng(btn) {
+    var oldTxt = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ बन रहा है..."; }
+    captureResultCanvas().then(function (canvas) {
+      var dataUrl = canvas.toDataURL("image/png");
+      var a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = "FocusBoard_Result_" + (state.roomCode || "Battle") + ".png";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast("✅ Result card download हो गया!");
+    }).catch(function () {
+      showToast("Download के लिए इंटरनेट चेक करें", true);
+    }).finally(function () {
+      if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+    });
+  }
+
+  function shareResultCard(btn, summaryText) {
+    var oldTxt = btn ? btn.textContent : "";
+    if (btn) { btn.disabled = true; btn.textContent = "⏳ तैयार हो रहा..."; }
+    captureResultCanvas().then(function (canvas) {
+      return new Promise(function (resolve) {
+        canvas.toBlob(function (blob) { resolve(blob); }, "image/png");
+      });
+    }).then(function (blob) {
+      var fileName = "FocusBoard_Result_" + (state.roomCode || "Battle") + ".png";
+      if (blob && navigator.share && navigator.canShare) {
+        var file = new File([blob], fileName, { type: "image/png" });
+        if (navigator.canShare({ files: [file] })) {
+          return navigator.share({
+            title: "Focus Board Battle Result",
+            text: summaryText,
+            files: [file]
+          }).catch(function () {});
+        }
+      }
+      if (navigator.share) {
+        return navigator.share({
+          title: "Focus Board Battle Result",
+          text: summaryText
+        }).catch(function () {});
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(summaryText).then(function () {
+          showToast("📋 Result कॉपी हो गया! WhatsApp पर शेयर करें।");
+        });
+      }
+      showToast("Result तैयार है!");
+    }).catch(function () {
+      if (navigator.share) {
+        navigator.share({ title: "Focus Board Battle Result", text: summaryText }).catch(function () {});
+      } else {
+        showToast("Share नहीं हो पाया", true);
+      }
+    }).finally(function () {
+      if (btn) { btn.disabled = false; btn.textContent = oldTxt; }
+    });
+  }
+
   /* ---------- STYLES ---------- */
   function injectStyles() {
     if (document.getElementById(STYLE_ID)) return;
@@ -405,6 +506,11 @@
       ".fb-sq-table td { padding: 9px 6px; border-bottom: 1px solid #1e293b; text-align: center; font-weight: 700; color: #cbd5e1; }",
       ".fb-sq-table td:first-child { text-align: left; font-weight: 600; color: #e2e8f0; }",
       ".fb-sq-table td.win { color: #34d399; font-weight: 900; }",
+      ".fb-sq-share-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }",
+      ".fb-sq-btn-dl { height: 42px; border-radius: 13px; border: 1.5px solid #38bdf8; background: linear-gradient(135deg, #0c2c4a, #0e3a5e); color: #bae6fd; font-size: 13px; font-weight: 900; cursor: pointer; }",
+      ".fb-sq-btn-sh { height: 42px; border-radius: 13px; border: 1.5px solid #34d399; background: linear-gradient(135deg, #0e4434, #105c44); color: #a7f3d0; font-size: 13px; font-weight: 900; cursor: pointer; }",
+      ".fb-sq-btn-dl:disabled, .fb-sq-btn-sh:disabled { opacity: 0.65; cursor: wait; }",
+      ".fb-sq-cap-brand { text-align: center; font-size: 10.5px; font-weight: 800; letter-spacing: 0.6px; color: #fbbf24; margin-bottom: 8px; text-transform: uppercase; }",
       ".fb-sq-res-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }",
       ".fb-sq-btn-rematch { height: 44px; border-radius: 13px; border: 1px solid #fef08a; background: linear-gradient(135deg, #fde047, #f59e0b); color: #0f172a; font-size: 13.5px; font-weight: 900; cursor: pointer; }",
       ".fb-sq-btn-exit { height: 44px; border-radius: 13px; border: 1px solid #64748b; background: #182236; color: #e2e8f0; font-size: 13.5px; font-weight: 800; cursor: pointer; }",
@@ -1920,6 +2026,11 @@
     }
     var myXp = xpA;
     var subText = "+" + myXp + " Battle XP" + (mvp ? (" • MVP: " + mvp.name + " (" + mvp.score + " pts)") : "");
+    var shareSummary = "⚔️ Focus Board " + mode + " Squad Clash Result\n" +
+      winnerText + "\n" +
+      "Group " + ord.left + ": " + scoreA + " (" + accA + "%) vs Group " + ord.right + ": " + scoreB + " (" + accB + "%)\n" +
+      "📚 Subject: " + displaySubName(room.sub || state.selectedSub) + "\n" +
+      "🏆 Room: " + state.roomCode;
 
     sc.innerHTML =
       '<div class="fb-sq-wrap">' +
@@ -1928,36 +2039,46 @@
           '<div class="fb-sq-sub-pill">' + esc(displaySubName(room.sub || state.selectedSub)) + ' • ' + esc(mode) + ' • ' + esc(state.roomCode) + '</div>' +
         '</div>' +
 
-        '<div class="fb-sq-card">' +
-          '<div class="fb-sq-res-grid">' +
-            renderTeamBox(teamA, ord.left, scoreA, allDoneA) +
-            '<div class="fb-sq-vs-mid"><div class="fb-sq-vs-orb">VS</div><div class="fb-sq-vs-mode">' + esc(mode) + '</div></div>' +
-            renderTeamBox(teamB, ord.right, scoreB, allDoneB) +
+        '<div id="fbSqResultCaptureArea" style="padding:10px;border-radius:20px;background:#090e1c;">' +
+          '<div class="fb-sq-cap-brand">⚔️ Focus Board • ' + esc(mode) + ' Squad Clash • ' + esc(displaySubName(room.sub || state.selectedSub)) + '</div>' +
+          '<div class="fb-sq-card">' +
+            '<div class="fb-sq-res-grid">' +
+              renderTeamBox(teamA, ord.left, scoreA, allDoneA) +
+              '<div class="fb-sq-vs-mid"><div class="fb-sq-vs-orb">VS</div><div class="fb-sq-vs-mode">' + esc(mode) + '</div></div>' +
+              renderTeamBox(teamB, ord.right, scoreB, allDoneB) +
+            '</div>' +
+            '<div class="fb-sq-prog-labels"><span>Group ' + ord.left + ': ' + progA + '/' + maxProgA + ' Qs</span><span>Group ' + ord.right + ': ' + progB + '/' + maxProgB + ' Qs</span></div>' +
+            '<div class="fb-sq-dual-bar">' +
+              '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill a" style="width:' + pctA + '%;"></div></div>' +
+              '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill b" style="width:' + pctB + '%;"></div></div>' +
+            '</div>' +
           '</div>' +
-          '<div class="fb-sq-prog-labels"><span>Group ' + ord.left + ': ' + progA + '/' + maxProgA + ' Qs</span><span>Group ' + ord.right + ': ' + progB + '/' + maxProgB + ' Qs</span></div>' +
-          '<div class="fb-sq-dual-bar">' +
-            '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill a" style="width:' + pctA + '%;"></div></div>' +
-            '<div class="fb-sq-bar-track"><div class="fb-sq-bar-fill b" style="width:' + pctB + '%;"></div></div>' +
+
+          '<div class="fb-sq-card" style="margin-bottom:0;">' +
+            '<div class="fb-sq-win-banner">' +
+              '<h2>' + winnerText + '</h2>' +
+              '<p>' + esc(subText) + '</p>' +
+            '</div>' +
+            '<table class="fb-sq-table" style="margin-bottom:0;">' +
+              '<thead><tr><th>तुलना</th><th class="col-a">Group ' + ord.left + '</th><th class="col-b">Group ' + ord.right + '</th></tr></thead>' +
+              '<tbody>' +
+                '<tr><td>कुल स्कोर (अंक)</td><td class="' + (scoreA >= scoreB ? "win" : "") + '">' + scoreA + '</td><td class="' + (scoreB > scoreA ? "win" : "") + '">' + scoreB + '</td></tr>' +
+                '<tr><td>सही (✓)</td><td class="' + (corrA >= corrB ? "win" : "") + '">' + corrA + ' / ' + maxProgA + '</td><td class="' + (corrB > corrA ? "win" : "") + '">' + corrB + ' / ' + maxProgB + '</td></tr>' +
+                '<tr><td>गलत (×)</td><td class="' + (wrongA < wrongB ? "win" : "") + '">' + wrongA + '</td><td class="' + (wrongB < wrongA ? "win" : "") + '">' + wrongB + '</td></tr>' +
+                '<tr><td>छोड़े (–)</td><td>' + skipA + '</td><td>' + skipB + '</td></tr>' +
+                '<tr><td>सटीकता (%)</td><td class="' + (accA >= accB ? "win" : "") + '">' + accA + '%</td><td class="' + (accB > accA ? "win" : "") + '">' + accB + '%</td></tr>' +
+                '<tr><td>औसत समय</td><td>' + formatTime(avgTimeA) + '</td><td>' + formatTime(avgTimeB) + '</td></tr>' +
+                '<tr><td>XP इनाम</td><td class="' + (xpA >= xpB ? "win" : "") + '">+' + xpA + ' XP</td><td class="' + (xpB > xpA ? "win" : "") + '">+' + xpB + ' XP</td></tr>' +
+              '</tbody>' +
+            '</table>' +
           '</div>' +
         '</div>' +
 
-        '<div class="fb-sq-card">' +
-          '<div class="fb-sq-win-banner">' +
-            '<h2>' + winnerText + '</h2>' +
-            '<p>' + esc(subText) + '</p>' +
+        '<div class="fb-sq-card" style="margin-top:10px;">' +
+          '<div class="fb-sq-share-row">' +
+            '<button type="button" class="fb-sq-btn-dl" id="fbSqDlPngBtn">📥 Download PNG</button>' +
+            '<button type="button" class="fb-sq-btn-sh" id="fbSqShareBtn">📤 Share Result</button>' +
           '</div>' +
-          '<table class="fb-sq-table">' +
-            '<thead><tr><th>तुलना</th><th class="col-a">Group ' + ord.left + '</th><th class="col-b">Group ' + ord.right + '</th></tr></thead>' +
-            '<tbody>' +
-              '<tr><td>कुल स्कोर (अंक)</td><td class="' + (scoreA >= scoreB ? "win" : "") + '">' + scoreA + '</td><td class="' + (scoreB > scoreA ? "win" : "") + '">' + scoreB + '</td></tr>' +
-              '<tr><td>सही (✓)</td><td class="' + (corrA >= corrB ? "win" : "") + '">' + corrA + ' / ' + maxProgA + '</td><td class="' + (corrB > corrA ? "win" : "") + '">' + corrB + ' / ' + maxProgB + '</td></tr>' +
-              '<tr><td>गलत (×)</td><td class="' + (wrongA < wrongB ? "win" : "") + '">' + wrongA + '</td><td class="' + (wrongB < wrongA ? "win" : "") + '">' + wrongB + '</td></tr>' +
-              '<tr><td>छोड़े (–)</td><td>' + skipA + '</td><td>' + skipB + '</td></tr>' +
-              '<tr><td>सटीकता (%)</td><td class="' + (accA >= accB ? "win" : "") + '">' + accA + '%</td><td class="' + (accB > accA ? "win" : "") + '">' + accB + '%</td></tr>' +
-              '<tr><td>औसत समय</td><td>' + formatTime(avgTimeA) + '</td><td>' + formatTime(avgTimeB) + '</td></tr>' +
-              '<tr><td>XP इनाम</td><td class="' + (xpA >= xpB ? "win" : "") + '">+' + xpA + ' XP</td><td class="' + (xpB > xpA ? "win" : "") + '">+' + xpB + ' XP</td></tr>' +
-            '</tbody>' +
-          '</table>' +
           '<div class="fb-sq-res-btns">' +
             '<button type="button" class="fb-sq-btn-rematch" id="fbSqRematchBtn">↻ Rematch</button>' +
             '<button type="button" class="fb-sq-btn-exit" id="fbSqResExitBtn">← Exit</button>' +
@@ -1965,6 +2086,8 @@
         '</div>' +
       '</div>';
 
+    document.getElementById("fbSqDlPngBtn").onclick = function () { downloadResultPng(this); };
+    document.getElementById("fbSqShareBtn").onclick = function () { shareResultCard(this, shareSummary); };
     document.getElementById("fbSqRematchBtn").onclick = function () { createHostRoom(mode); };
     document.getElementById("fbSqResExitBtn").onclick = closeScreen;
     document.getElementById("fbSqResExitTop").onclick = closeScreen;
