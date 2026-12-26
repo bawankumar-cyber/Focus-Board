@@ -1,4 +1,4 @@
-/* Focus Board — Universal Daily Study Streak (streak.js v7 + Firebase /users/ Sync)
+/* Focus Board — Universal Daily Study Streak (streak.js v8 + Firebase Sync)
  * Connected to ALL quiz modes:
  *   1) Normal Chapter Quiz (#quizScreen)
  *   2) Reels Quiz (#fbReelsOverlay)
@@ -6,7 +6,7 @@
  *   4) Focus Power Hub (#fbPowerOverlay — Rapid Fire & 3D Flashcards)
  * Merely opening the app or sitting idle adds 0 seconds.
  * Goal: 15 minutes (900s) of active quiz play per calendar day.
- * Syncs streak to Firebase RTDB (/users/<uid>/streak.json) so logout / Clear Cache never loses it.
+ * Syncs streak to Firebase RTDB (/users/<userId>/streak) for ALL users.
  */
 (function () {
   "use strict";
@@ -72,16 +72,19 @@
     try {
       if (window.fbCurrentUser && window.fbCurrentUser.id) return String(window.fbCurrentUser.id);
       if (window.currentUser && window.currentUser.id) return String(window.currentUser.id);
-      var rawKeys = ["studentProfile", "fb_user", "fb_profile", "safe_login_user"];
-      for (var i = 0; i < rawKeys.length; i++) {
-        var raw = rawGet(rawKeys[i]);
-        if (!raw) continue;
-        var obj = JSON.parse(raw);
-        if (obj && obj.id) return String(obj.id);
-        if (obj && obj.loginName) return "u_" + String(obj.loginName).toLowerCase().trim();
+      for (var i = 0; i < window.localStorage.length; i++) {
+        var k = window.localStorage.key(i);
+        var val = rawGet(k);
+        if (!val) continue;
+        if (/^u_[a-z0-9_]+$/i.test(val.trim())) return val.trim();
+        if (val.charAt(0) === "{") {
+          try {
+            var obj = JSON.parse(val);
+            if (obj && obj.id && String(obj.id).indexOf("u_") === 0) return String(obj.id);
+            if (obj && obj.loginName) return "u_" + String(obj.loginName).toLowerCase().trim();
+          } catch (e2) {}
+        }
       }
-      var directId = rawGet("fb_user_id") || rawGet("userId");
-      if (directId) return String(directId);
     } catch (e) {}
     return "";
   }
@@ -131,7 +134,7 @@
       todayDate: todayKey(),
       todayQuizSeconds: 0,
       todaySources: emptySources(),
-      history: {}, // { "YYYY-MM-DD": true }
+      history: {},
       ownerCls: targetCls
     };
     try {
@@ -139,7 +142,6 @@
       if (!raw) return def;
       var parsed = JSON.parse(raw);
       if (parsed && typeof parsed === "object") {
-        // Guard against legacy leak where Class 12 streak was copied verbatim into Class 10 bucket
         if (targetCls === "10" && parsed.ownerCls !== "10") {
           try {
             var raw12 = rawGet(STORAGE_KEY);
@@ -191,7 +193,6 @@
       changed = true;
     }
 
-    // If student missed yesterday AND hasn't completed today, streak resets to 0
     if (st.lastCompletedDate !== today && st.lastCompletedDate !== yest && st.streak > 0) {
       st.streak = 0;
       changed = true;
@@ -316,22 +317,10 @@
     if (document.visibilityState === "hidden") return null;
     if (Date.now() - lastInteractionTs > IDLE_LIMIT_MS) return null;
 
-    // 1) Reels Quiz full-screen feed
-    if (isVisibleElement(document.getElementById("fbReelsOverlay"), false)) {
-      return "reels";
-    }
-    // 2) 1v1 Battleground full-screen arena
-    if (isVisibleElement(document.getElementById("fbBattleScreen"), true)) {
-      return "battle";
-    }
-    // 3) Focus Power Hub (Rapid Fire / Flashcards / Daily Scratch)
-    if (isVisibleElement(document.getElementById("fbPowerOverlay"), false)) {
-      return "power";
-    }
-    // 4) Normal Chapter Quiz Screen
-    if (isVisibleElement(document.getElementById("quizScreen"), false)) {
-      return "quiz";
-    }
+    if (isVisibleElement(document.getElementById("fbReelsOverlay"), false)) return "reels";
+    if (isVisibleElement(document.getElementById("fbBattleScreen"), true)) return "battle";
+    if (isVisibleElement(document.getElementById("fbPowerOverlay"), false)) return "power";
+    if (isVisibleElement(document.getElementById("quizScreen"), false)) return "quiz";
     return null;
   }
 
@@ -579,11 +568,8 @@
 
     document.getElementById("fbStreakGoBtn").onclick = function () {
       closeStreakModal();
-      if (typeof window.switchBottomTab === "function") {
-        window.switchBottomTab("home");
-      } else if (typeof window.goHome === "function") {
-        window.goHome();
-      }
+      if (typeof window.switchBottomTab === "function") window.switchBottomTab("home");
+      else if (typeof window.goHome === "function") window.goHome();
     };
     document.getElementById("fbStreakInfoBtn").onclick = function () {
       showInfo = !showInfo;
@@ -638,9 +624,7 @@
         tick();
       }, 1000);
     }
-    window.addEventListener("fb:classChanged", function () {
-      syncStreakClass();
-    });
+    window.addEventListener("fb:classChanged", function () { syncStreakClass(); });
     window.fbOpenStreakModal = openStreakModal;
     window.fbRecordStreakInteraction = recordQuizInteraction;
     window.fbGetStreakState = getStreakSnapshot;
@@ -653,7 +637,6 @@
       }
     });
 
-    // Pull latest streak from Firebase on startup (and retry briefly if login loads late)
     pullStreakFromFirebase();
     var tries = 0;
     var syncTimer = setInterval(function () {
