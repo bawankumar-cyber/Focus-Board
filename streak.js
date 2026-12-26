@@ -1,4 +1,4 @@
-/* Focus Board — Universal Daily Study Streak (streak.js v7 + Firebase Sync)
+/* Focus Board — Universal Daily Study Streak (streak.js v7 + Firebase /users/ Sync)
  * Connected to ALL quiz modes:
  *   1) Normal Chapter Quiz (#quizScreen)
  *   2) Reels Quiz (#fbReelsOverlay)
@@ -6,7 +6,7 @@
  *   4) Focus Power Hub (#fbPowerOverlay — Rapid Fire & 3D Flashcards)
  * Merely opening the app or sitting idle adds 0 seconds.
  * Goal: 15 minutes (900s) of active quiz play per calendar day.
- * Syncs streak to Firebase RTDB so logout / Clear Cache never loses it.
+ * Syncs streak to Firebase RTDB (/users/<uid>/streak.json) so logout / Clear Cache never loses it.
  */
 (function () {
   "use strict";
@@ -217,7 +217,7 @@
     if (!force && now - lastPushTs < 25000) return;
     lastPushTs = now;
 
-    var url = DB_URL + "/" + encodeURIComponent(uid) + "/streak.json";
+    var url = DB_URL + "/users/" + encodeURIComponent(uid) + "/streak.json";
     var payload = {
       streak: Number(st.streak) || 0,
       bestStreak: Number(st.bestStreak) || 0,
@@ -242,7 +242,7 @@
       return;
     }
     syncing = true;
-    var url = DB_URL + "/" + encodeURIComponent(uid) + "/streak.json";
+    var url = DB_URL + "/users/" + encodeURIComponent(uid) + "/streak.json";
     fetch(url)
       .then(function (r) { return r.json(); })
       .then(function (remote) {
