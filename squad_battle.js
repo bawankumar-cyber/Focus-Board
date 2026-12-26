@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=17)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=18)
  * Combined release:
  *  1) Intercepts Student ID Modal "Battle" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -8,9 +8,9 @@
  *  3) Real online multiplayer sync via Firebase RTDB (/id_challenges/squad_rooms/{roomCode}).
  *  4) Host slot always visible & locked; match starts ONLY when ALL slots are full
  *     and ONLY the Host can start.
- *  5) STRICT Class 10th / 12th isolation in Invite Friends drawer (checks BOTH p.cls AND FB-10- / FB-12 ID prefix).
+ *  5) STRICT Class 10th / 12th isolation in Lobby, Subjects, Chapters & Invite Friends drawer.
  *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
- *  7) Fixed esc() syntax error so the entire file loads cleanly with zero crashes.
+ *  7) Fixed esc() syntax and robust getActiveClass() so Class 10th students always see 10th subjects.
  */
 (function () {
   "use strict";
@@ -117,12 +117,44 @@
 
   function getActiveClass() {
     try {
+      if (typeof window.fbGetActiveClassKey === "function") {
+        var ck = String(window.fbGetActiveClassKey());
+        if (ck === "10" || ck === "12") return ck;
+      }
       if (typeof window.fbGetActiveClass === "function") {
         var c = String(window.fbGetActiveClass());
         if (c === "10" || c === "12") return c;
       }
-      var ls = localStorage.getItem("fb_active_class_v1") || localStorage.getItem("focusBoardClass") || "";
+    } catch (e) {}
+    try {
+      var profRaw = localStorage.getItem("studentProfile");
+      if (profRaw) {
+        var prof = JSON.parse(profRaw);
+        var clsStr = String((prof && (prof.cls || prof.studentClass || prof["class"])) || "").toLowerCase();
+        if (clsStr.indexOf("10") !== -1) return "10";
+        if (clsStr.indexOf("12") !== -1) return "12";
+      }
+    } catch (e) {}
+    try {
+      var ls = String(
+        localStorage.getItem("fb_selected_class") ||
+        window.fbSelectedClass ||
+        localStorage.getItem("fbSelectedClass") ||
+        localStorage.getItem("selectedClass") ||
+        localStorage.getItem("fb_active_class_v1") ||
+        localStorage.getItem("focusBoardClass") || ""
+      ).toLowerCase();
       if (ls.indexOf("10") !== -1) return "10";
+      if (ls.indexOf("12") !== -1) return "12";
+    } catch (e) {}
+    try {
+      var fbId = String(localStorage.getItem("fb_account_fbid_v1") || localStorage.getItem("fb_permanent_id_v1") || "").toUpperCase();
+      if (fbId.indexOf("FB-10-") === 0) return "10";
+      if (fbId.indexOf("FB-12") === 0) return "12";
+    } catch (e) {}
+    try {
+      var sub = document.querySelector(".subtitle");
+      if (sub && String(sub.textContent || "").indexOf("10") !== -1) return "10";
     } catch (e) {}
     return "12";
   }
