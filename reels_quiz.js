@@ -1,7 +1,8 @@
-/* Focus Board — Reels Quiz: Instagram Reels-Style 1-Sawal Vertical Swipe Feed (reels_quiz.js v1)
+/* Focus Board — Reels Quiz: Instagram Reels-Style 1-Sawal Vertical Swipe Feed (reels_quiz.js v2)
  * - Class-isolated (10th / 12th Arts) using existing window.allQuestions / allQuestions
  * - Smooth CSS scroll-snap vertical cards, infinite batch loading
  * - Subject filters + Saved/Bookmarked filter
+ * - Auto-shuffles A/B/C/D options per question so answers aren't stuck on "A"
  * - Instant feedback + Combo Streak XP (+2 / +4 / +6 / +10 XP)
  * - One-tap AI Guru explain, Bookmark/Save, and Share actions
  */
@@ -43,7 +44,6 @@
     } catch (e) {}
     return 12;
   }
-
 
   function getAiGuruLogoSrc() {
     var img = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
@@ -155,6 +155,28 @@
     return a;
   }
 
+  function shuffleQuestionOptions(q) {
+    if (!q || !Array.isArray(q.options) || q.options.length < 2) return q;
+    var correctIdx = typeof q.answer === "number" ? q.answer : (parseInt(q.answer, 10) || 0);
+    if (correctIdx < 0 || correctIdx >= q.options.length) correctIdx = 0;
+    var opts = q.options.map(function (text, idx) {
+      return { text: String(text), isCorrect: idx === correctIdx };
+    });
+    for (var i = opts.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = opts[i];
+      opts[i] = opts[j];
+      opts[j] = tmp;
+    }
+    return {
+      subject: q.subject,
+      chapter: q.chapter,
+      q: String(q.q),
+      options: opts.map(function (o) { return o.text; }),
+      answer: opts.findIndex(function (o) { return o.isCorrect; })
+    };
+  }
+
   function getAllClassSubjects() {
     var cls = getActiveClassNum();
     var preferred = cls === 10 ? CLASSES_10 : CLASSES_12;
@@ -181,7 +203,7 @@
 
   function buildPool(filterVal) {
     if (filterVal === "SAVED") {
-      return loadSavedList();
+      return loadSavedList().map(shuffleQuestionOptions);
     }
     var allQ = (typeof allQuestions !== "undefined" && allQuestions) ? allQuestions : (window.allQuestions || {});
     var subs = getAllClassSubjects();
@@ -201,13 +223,13 @@
           var key = String(q.q).trim().toLowerCase();
           if (seen[key]) return;
           seen[key] = true;
-          pool.push({
+          pool.push(shuffleQuestionOptions({
             subject: subObj.label,
             chapter: ch,
             q: String(q.q),
             options: q.options.slice(0, 4).map(String),
-            answer: typeof q.answer === "number" ? q.answer : 0
-          });
+            answer: typeof q.answer === "number" ? q.answer : (parseInt(q.answer, 10) || 0)
+          }));
         });
       });
     });
