@@ -1,4 +1,4 @@
-/* Focus Board — Universal Daily Study Streak (streak.js v6)
+/* Focus Board — Universal Daily Study Streak (streak.js v7 + Firebase Sync)
  * Connected to ALL quiz modes:
  *   1) Normal Chapter Quiz (#quizScreen)
  *   2) Reels Quiz (#fbReelsOverlay)
@@ -6,17 +6,21 @@
  *   4) Focus Power Hub (#fbPowerOverlay — Rapid Fire & 3D Flashcards)
  * Merely opening the app or sitting idle adds 0 seconds.
  * Goal: 15 minutes (900s) of active quiz play per calendar day.
+ * Syncs streak to Firebase RTDB so logout / Clear Cache never loses it.
  */
 (function () {
   "use strict";
 
   var STORAGE_KEY = "fb_study_streak_v1";
+  var DB_URL = "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
   var GOAL_SECONDS = 900; // 15 minutes of active quiz play
   var IDLE_LIMIT_MS = 90000; // Stop counting if no touch/click/scroll for 90s
   var lastInteractionTs = Date.now();
   var modalOpen = false;
   var showInfo = false;
   var tickTimer = null;
+  var syncing = false;
+  var lastPushTs = 0;
 
   var SOURCE_LABELS = {
     quiz: "📝 क्विज़",
@@ -62,6 +66,24 @@
     } catch (e) {
       try { window.localStorage.setItem(k, v); } catch (e2) {}
     }
+  }
+
+  function getCurrentUserId() {
+    try {
+      if (window.fbCurrentUser && window.fbCurrentUser.id) return String(window.fbCurrentUser.id);
+      if (window.currentUser && window.currentUser.id) return String(window.currentUser.id);
+      var rawKeys = ["studentProfile", "fb_user", "fb_profile", "safe_login_user"];
+      for (var i = 0; i < rawKeys.length; i++) {
+        var raw = rawGet(rawKeys[i]);
+        if (!raw) continue;
+        var obj = JSON.parse(raw);
+        if (obj && obj.id) return String(obj.id);
+        if (obj && obj.loginName) return "u_" + String(obj.loginName).toLowerCase().trim();
+      }
+      var directId = rawGet("fb_user_id") || rawGet("userId");
+      if (directId) return String(directId);
+    } catch (e) {}
+    return "";
   }
 
   function getClassKeySafe() {
@@ -188,6 +210,84 @@
     } catch (e) {}
   }
 
+  function pushStreakToFirebase(st, force) {
+    var uid = getCurrentUserId();
+    if (!uid || !st) return;
+    var now = Date.now();
+    if (!force && now - lastPushTs < 25000) return;
+    lastPushTs = now;
+
+    var url = DB_URL + "/" + encodeURIComponent(uid) + "/streak.json";
+    var payload = {
+      streak: Number(st.streak) || 0,
+      bestStreak: Number(st.bestStreak) || 0,
+      lastCompletedDate: String(st.lastCompletedDate || ""),
+      todayDate: String(st.todayDate || todayKey()),
+      todayQuizSeconds: Number(st.todayQuizSeconds) || 0,
+      todaySources: st.todaySources || emptySources(),
+      history: st.history || {},
+      updatedAt: now
+    };
+    fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).catch(function () {});
+  }
+
+  function pullStreakFromFirebase(cb) {
+    var uid = getCurrentUserId();
+    if (!uid || syncing) {
+      if (cb) cb();
+      return;
+    }
+    syncing = true;
+    var url = DB_URL + "/" + encodeURIComponent(uid) + "/streak.json";
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (remote) {
+        syncing = false;
+        if (remote && typeof remote === "object") {
+          var rStreak = Number(remote.streak) || 0;
+          var rBest = Number(remote.bestStreak) || 0;
+          var rLast = String(remote.lastCompletedDate || "");
+          var lLast = String(state.lastCompletedDate || "");
+
+          if (rLast > lLast || (rLast === lLast && rStreak > state.streak) || (state.streak === 0 && rStreak > 0)) {
+            state.streak = rStreak;
+            state.bestStreak = Math.max(state.bestStreak, rBest, rStreak);
+            state.lastCompletedDate = rLast || lLast;
+            if (remote.history && typeof remote.history === "object") {
+              state.history = Object.assign({}, state.history || {}, remote.history);
+            }
+            if (remote.todayDate === todayKey()) {
+              state.todayQuizSeconds = Math.max(state.todayQuizSeconds, Number(remote.todayQuizSeconds) || 0);
+              if (remote.todaySources && typeof remote.todaySources === "object") {
+                state.todaySources = {
+                  quiz: Math.max(Number(state.todaySources.quiz) || 0, Number(remote.todaySources.quiz) || 0),
+                  reels: Math.max(Number(state.todaySources.reels) || 0, Number(remote.todaySources.reels) || 0),
+                  battle: Math.max(Number(state.todaySources.battle) || 0, Number(remote.todaySources.battle) || 0),
+                  power: Math.max(Number(state.todaySources.power) || 0, Number(remote.todaySources.power) || 0)
+                };
+              }
+            }
+            state = normalizeState(state, activeClassKey);
+            saveState(state, activeClassKey);
+            updateUI();
+          } else if (state.streak > 0 && rStreak === 0) {
+            pushStreakToFirebase(state, true);
+          }
+        } else if (state.streak > 0) {
+          pushStreakToFirebase(state, true);
+        }
+        if (cb) cb();
+      })
+      .catch(function () {
+        syncing = false;
+        if (cb) cb();
+      });
+  }
+
   var state = loadState(activeClassKey);
 
   function syncStreakClass() {
@@ -246,7 +346,6 @@
     if (isDoneToday()) return;
     var src = (source && SOURCE_LABELS[source]) ? source : (getActiveQuizSource() || "quiz");
     if (!state.todaySources) state.todaySources = emptySources();
-    // Gentle bonus check isn't needed every click; just keep timer alive and save state
     if (src) saveState(state);
   }
 
@@ -301,10 +400,12 @@
         state.lastCompletedDate = today;
         state.history[today] = true;
         saveState(state);
+        pushStreakToFirebase(state, true);
         updateUI();
         showCompletionToast();
       } else {
         if (state.todayQuizSeconds % 5 === 0) saveState(state);
+        if (state.todayQuizSeconds % 30 === 0) pushStreakToFirebase(state, false);
         if (modalOpen) updateModalContent();
       }
     }
@@ -544,9 +645,26 @@
     window.fbRecordStreakInteraction = recordQuizInteraction;
     window.fbGetStreakState = getStreakSnapshot;
     window.fbRefreshStreakClass = syncStreakClass;
+    window.fbSyncStreakFromCloud = pullStreakFromFirebase;
     window.addEventListener("beforeunload", function () {
-      if (!syncStreakClass()) saveState(state);
+      if (!syncStreakClass()) {
+        saveState(state);
+        pushStreakToFirebase(state, true);
+      }
     });
+
+    // Pull latest streak from Firebase on startup (and retry briefly if login loads late)
+    pullStreakFromFirebase();
+    var tries = 0;
+    var syncTimer = setInterval(function () {
+      tries++;
+      if (getCurrentUserId()) {
+        pullStreakFromFirebase();
+        clearInterval(syncTimer);
+      } else if (tries >= 15) {
+        clearInterval(syncTimer);
+      }
+    }, 1500);
   }
 
   if (document.readyState === "loading") {
