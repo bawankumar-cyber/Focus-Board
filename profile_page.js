@@ -1,4 +1,4 @@
-/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v19)
+/* Focus Board — PW-Style My Profile & Character Avatar Picker (profile_page.js v20 — 1Y-10Y Themes + 10Y Mythic King Crown & Smoke)
  * - Places a circular Profile Avatar button on the right corner of Row 1 (opposite Focus Board logo/name)
  * - Removes/hides the old "Edit Profile" card inside the 3-line side menu
  * - Tapping the avatar/camera badge opens Boys & Girls illustrated SVG character picker (NO gallery upload)
@@ -137,7 +137,16 @@
     { id: "fortnight", name: "Fortnight Fighter", hindi: "पखवाड़ा फाइटर", days: 15, icon: "🥈", desc: "लगातार 15 दिन पढ़ाई" },
     { id: "monthly", name: "Monthly Master", hindi: "मंथली मास्टर", days: 30, icon: "🥇", desc: "लगातार 30 दिन पढ़ाई" },
     { id: "legend", name: "Legend", hindi: "लेजेंड", days: 100, icon: "👑", desc: "लगातार 100 दिन पढ़ाई" },
-    { id: "year1", name: "1 Year Veteran", hindi: "1 साल वेटरन", days: 365, icon: "🔥", desc: "लगातार 365 दिन पढ़ाई" }
+    { id: "y1", name: "1 Year Veteran", hindi: "1 साल", days: 365, icon: "🔥", desc: "लगातार 365 दिन पढ़ाई" },
+    { id: "y2", name: "2 Years Veteran", hindi: "2 साल", days: 730, icon: "💜", desc: "लगातार 730 दिन पढ़ाई" },
+    { id: "y3", name: "3 Years Veteran", hindi: "3 साल", days: 1095, icon: "💚", desc: "लगातार 1095 दिन पढ़ाई" },
+    { id: "y4", name: "4 Years Veteran", hindi: "4 साल", days: 1460, icon: "💙", desc: "लगातार 1460 दिन पढ़ाई" },
+    { id: "y5", name: "5 Years Veteran", hindi: "5 साल", days: 1825, icon: "🌸", desc: "लगातार 1825 दिन पढ़ाई" },
+    { id: "y6", name: "6 Years Veteran", hindi: "6 साल", days: 2190, icon: "🧡", desc: "लगातार 2190 दिन पढ़ाई" },
+    { id: "y7", name: "7 Years Veteran", hindi: "7 साल", days: 2555, icon: "❄️", desc: "लगातार 2555 दिन पढ़ाई" },
+    { id: "y8", name: "8 Years Veteran", hindi: "8 साल", days: 2920, icon: "💗", desc: "लगातार 2920 दिन पढ़ाई" },
+    { id: "y9", name: "9 Years Veteran", hindi: "9 साल", days: 3285, icon: "✨", desc: "लगातार 3285 दिन पढ़ाई" },
+    { id: "y10", name: "10 Years Mythic King", hindi: "10 साल राजा", days: 3650, icon: "👑", desc: "लगातार 3650 दिन पढ़ाई" }
   ];
 
   function getWeekDaysData(history) {
@@ -171,22 +180,17 @@
       var achieved = progressDays >= ms.days;
       var pct = Math.min(100, Math.round((progressDays / ms.days) * 100));
       var left = Math.max(0, ms.days - progressDays);
-      var isYr = ms.id === "year1";
-      var miniTag = (typeof window.fbRenderStreakMiniTag === "function") ? window.fbRenderStreakMiniTag(ms.id) : "";
-      var rightSeal = (isYr && typeof window.fbRenderYearSeal === "function") ? window.fbRenderYearSeal() : "";
       return (
-        '<div class="fb-ms-item' + (achieved ? ' done' : '') + '"' +
-          (isYr ? ' style="border:1.5px solid #ef4444;background:rgba(127,29,29,0.22);box-shadow:0 0 18px rgba(239,68,68,0.38);"' : '') + '>' +
-          '<div class="fb-ms-ico" style="width:44px;height:44px;">' + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(ms.id, 36) : ms.icon) + '</div>' +
+        '<div class="fb-ms-item' + (achieved ? ' done' : '') + '">' +
+          '<div class="fb-ms-ico">' + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(ms.id, 32) : ms.icon) + '</div>' +
           '<div class="fb-ms-info">' +
             '<div class="fb-ms-name-row">' +
-              '<span style="display:inline-flex;align-items:center;flex-wrap:wrap;gap:2px;"><strong>' + ms.name + '</strong>' + miniTag + '</span>' +
+              '<strong>' + ms.name + '</strong>' +
               '<span class="fb-ms-chip ' + (achieved ? 'ok' : 'lock') + '">' + (achieved ? '✓ हासिल' : (left + ' दिन बाकी')) + '</span>' +
             '</div>' +
             '<div class="fb-ms-sub">' + ms.desc + ' (' + ms.days + ' दिन)</div>' +
-            '<div class="fb-ms-bar"><div class="fb-ms-bar-fill" style="width:' + pct + '%;' + (isYr ? 'background:linear-gradient(90deg,#ef4444,#f59e0b);' : '') + '"></div></div>' +
+            '<div class="fb-ms-bar"><div class="fb-ms-bar-fill" style="width:' + pct + '%;"></div></div>' +
           '</div>' +
-          rightSeal +
         '</div>'
       );
     }).join("");
@@ -556,7 +560,24 @@
       "body.light-mode .fb-av-item { background:#f1f5f9; color:#0f172a; border-color:rgba(15,23,42,0.08); }",
       ".fb-av-item.selected { border-color:#67d5ff; background:rgba(56,189,248,0.18); box-shadow:0 0 0 1px rgba(103,213,255,0.45), 0 8px 18px rgba(14,165,233,0.25); }",
       ".fb-av-item svg, .fb-av-item img { width:74px; height:74px; display:block; object-fit:cover; border-radius:50%; box-shadow:0 4px 12px rgba(2,6,23,0.42); }",
-      ".fb-av-item span { font-size:11.5px; font-weight:700; color:inherit; letter-spacing:0.2px; }"
+      ".fb-av-item span { font-size:11.5px; font-weight:700; color:inherit; letter-spacing:0.2px; }",
+      /* 1Y to 10Y Dynamic Profile Themes + 10Y Rotating Crown & Smoke Aura */,
+      ".fb-prof-top-zone.fb-theme-y1{background:linear-gradient(165deg,#450a0a 0%,#7f1d1d 55%,#1f0909 100%)!important;border-bottom-color:#f87171!important;}",
+      ".fb-prof-top-zone.fb-theme-y2{background:linear-gradient(165deg,#2e1065 0%,#4c1d95 55%,#130a24 100%)!important;border-bottom-color:#c084fc!important;}",
+      ".fb-prof-top-zone.fb-theme-y3{background:linear-gradient(165deg,#022c22 0%,#065f46 55%,#041712 100%)!important;border-bottom-color:#34d399!important;}",
+      ".fb-prof-top-zone.fb-theme-y4{background:linear-gradient(165deg,#082f49 0%,#0369a1 55%,#061826 100%)!important;border-bottom-color:#38bdf8!important;}",
+      ".fb-prof-top-zone.fb-theme-y5{background:linear-gradient(165deg,#500724 0%,#831843 55%,#1c0610 100%)!important;border-bottom-color:#f472b6!important;}",
+      ".fb-prof-top-zone.fb-theme-y6{background:linear-gradient(165deg,#431407 0%,#9a3412 55%,#1a0a04 100%)!important;border-bottom-color:#fb923c!important;}",
+      ".fb-prof-top-zone.fb-theme-y7{background:linear-gradient(165deg,#083344 0%,#0e7490 55%,#05171f 100%)!important;border-bottom-color:#22d3ee!important;}",
+      ".fb-prof-top-zone.fb-theme-y8{background:linear-gradient(165deg,#4c0519 0%,#9f1239 55%,#1a050b 100%)!important;border-bottom-color:#fb7185!important;}",
+      ".fb-prof-top-zone.fb-theme-y9{background:linear-gradient(165deg,#18181b 0%,#422006 55%,#09090b 100%)!important;border-bottom-color:#facc15!important;}",
+      ".fb-prof-top-zone.fb-theme-y10{background:linear-gradient(165deg,#09090b 0%,#451a03 45%,#78350f 100%)!important;border-bottom:2px solid #fde047!important;box-shadow:0 0 42px rgba(250,204,21,0.45)!important;animation:fbKingBgGlow 2.4s ease-in-out infinite alternate!important;position:relative;overflow:hidden;}",
+      "@keyframes fbKingBgGlow{0%{box-shadow:0 0 28px rgba(250,204,21,0.35);}100%{box-shadow:0 0 58px rgba(245,158,11,0.75);}}",
+      ".fb-king-crown{position:absolute;top:-30px;left:50%;transform:translateX(-50%);font-size:34px;z-index:5;filter:drop-shadow(0 0 12px #facc15);animation:fbCrownSpinFloat 2.8s ease-in-out infinite;pointer-events:none;}",
+      "@keyframes fbCrownSpinFloat{0%,100%{transform:translateX(-50%) translateY(0) rotateY(0deg);}50%{transform:translateX(-50%) translateY(-8px) rotateY(180deg);}}",
+      ".fb-king-smoke{position:absolute;inset:-24px;border-radius:50%;z-index:0;pointer-events:none;background:radial-gradient(circle,rgba(250,204,21,0.55) 0%,rgba(234,88,12,0.32) 45%,transparent 72%);filter:blur(12px);animation:fbSmokeAura 2.6s ease-in-out infinite;}",
+      "@keyframes fbSmokeAura{0%,100%{transform:scale(0.92);opacity:0.65;}50%{transform:scale(1.22);opacity:1;}}",
+      ".fb-theme-y10 .fb-prof-av-circle{border-color:#fde047!important;box-shadow:0 0 26px rgba(250,204,21,0.9),0 0 50px rgba(234,88,12,0.55)!important;position:relative;z-index:2;}"
     ].join("\n");
 
     var st = document.createElement("style");
@@ -1007,7 +1028,7 @@
     var weekDays = getWeekDaysData(stats.streakHistory);
     var msBase = Math.max(stats.streak || 0, stats.bestStreak || 0);
     var achievedCount = STREAK_MILESTONES.filter(function (m) { return msBase >= m.days; }).length;
-    var legendPct = Math.min(100, Math.round((msBase / 365) * 100));
+    var legendPct = Math.min(100, Math.round((msBase / 3650) * 100));
     var nextMs = null;
     for (var mi = 0; mi < STREAK_MILESTONES.length; mi++) {
       if (msBase < STREAK_MILESTONES[mi].days) { nextMs = STREAK_MILESTONES[mi]; break; }
@@ -1056,7 +1077,7 @@
         '<div class="fb-mot-wk-row">' + weekHtml + '</div>' +
         '<div class="fb-mot-ms-head">' +
           '<span class="fb-mot-ms-title">🏅 Streak Milestones Achieved</span>' +
-          '<span class="fb-mot-ms-count">' + achievedCount + '/5</span>' +
+          '<span class="fb-mot-ms-count">' + achievedCount + '/' + STREAK_MILESTONES.length + '</span>' +
         '</div>' +
         '<div class="fb-mot-ms-track"><div class="fb-mot-ms-fill" style="width:' + legendPct + '%;"></div></div>' +
         '<div class="fb-mot-ms-ends">' +
@@ -1066,9 +1087,13 @@
         '<button type="button" class="fb-mot-ms-btn" id="fbMotViewMsBtn">View Milestones →</button>' +
       '</div>';
 
+    var _activeTier = (typeof window.fbGetStreakTier === "function") ? window.fbGetStreakTier(msBase) : null;
+    var _themeCls = (_activeTier && _activeTier.id.charAt(0) === "y") ? (" fb-theme-" + _activeTier.id) : "";
+    var _isKing10 = Boolean(_activeTier && _activeTier.id === "y10");
     body.innerHTML =
-      '<div class="fb-prof-top-zone">' +
+      '<div class="fb-prof-top-zone' + _themeCls + '">' +
         '<div class="fb-prof-av-wrap" id="fbProfAvPick">' +
+          (_isKing10 ? '<div class="fb-king-smoke"></div><div class="fb-king-crown">👑</div>' : '') +
           '<div class="fb-prof-av-circle">' + av.svg + '</div>' +
           '<div class="fb-prof-cam-badge" title="कैरेक्टर बदलें">📷</div>' +
         '</div>' +
@@ -1077,13 +1102,10 @@
           '<svg class="fb-prof-vtick" width="23" height="23" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" title="Focus Board Verified Student" aria-label="Verified"><defs><linearGradient id="fbVTickBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="52%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M 24.00,2.60 L 25.75,3.98 L 27.04,6.77 L 28.19,8.35 L 29.99,7.56 L 32.49,5.78 L 34.70,5.47 L 35.53,7.54 L 35.25,10.59 L 35.46,12.54 L 37.41,12.75 L 40.46,12.47 L 42.53,13.30 L 42.22,15.51 L 40.44,18.01 L 39.65,19.81 L 41.23,20.96 L 44.02,22.25 L 45.40,24.00 L 44.02,25.75 L 41.23,27.04 L 39.65,28.19 L 40.44,29.99 L 42.22,32.49 L 42.53,34.70 L 40.46,35.53 L 37.41,35.25 L 35.46,35.46 L 35.25,37.41 L 35.53,40.46 L 34.70,42.53 L 32.49,42.22 L 29.99,40.44 L 28.19,39.65 L 27.04,41.23 L 25.75,44.02 L 24.00,45.40 L 22.25,44.02 L 20.96,41.23 L 19.81,39.65 L 18.01,40.44 L 15.51,42.22 L 13.30,42.53 L 12.47,40.46 L 12.75,37.41 L 12.54,35.46 L 10.59,35.25 L 7.54,35.53 L 5.47,34.70 L 5.78,32.49 L 7.56,29.99 L 8.35,28.19 L 6.77,27.04 L 3.98,25.75 L 2.60,24.00 L 3.98,22.25 L 6.77,20.96 L 8.35,19.81 L 7.56,18.01 L 5.78,15.51 L 5.47,13.30 L 7.54,12.47 L 10.59,12.75 L 12.54,12.54 L 12.75,10.59 L 12.47,7.54 L 13.30,5.47 L 15.51,5.78 L 18.01,7.56 L 19.81,8.35 L 20.96,6.77 L 22.25,3.98 Z" fill="url(#fbVTickBlue)" stroke="#bae6fd" stroke-width="1.4"/><path d="M16 24.5 L21.6 30.2 L32.8 18.4" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
         '</div>' +
         (function () {
-          var tier = (typeof window.fbGetStreakTier === "function") ? window.fbGetStreakTier(msBase) : null;
+          var tier = _activeTier;
           var badgeSvg = (tier && typeof window.fbRenderStreakBadge === "function") ? window.fbRenderStreakBadge(tier.id, 18) : "";
-          var isYr = tier && tier.id === "year1";
           var streakChip = tier
-            ? '<span class="fb-prof-badge' + (isYr ? ' fb-yr-pill' : '') + '" ' +
-              (isYr ? '' : 'style="background:rgba(250,204,21,0.16);border:1px solid rgba(251,191,36,0.55);color:#fef08a;gap:6px;" ') +
-              'title="' + tier.title + '">' + badgeSvg + ' ' + tier.name + '</span>'
+            ? '<span class="fb-prof-badge" style="background:rgba(250,204,21,0.16);border:1px solid rgba(251,191,36,0.55);color:#fef08a;gap:6px;" title="' + tier.title + '">' + badgeSvg + ' ' + tier.name + '</span>'
             : '';
           return '<div class="fb-prof-badges">' +
             '<span class="fb-prof-badge lvl">🏅 Level ' + stats.level + '</span>' +
