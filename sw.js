@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v231";
+const CACHE_NAME = "focus-board-v232";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -130,7 +130,7 @@ const APP_SHELL = [
   "./student_card.js?v=17",
   "./refer_coins.js?v=5",
   "./power_hub.js?v=9",
-  "./reels_quiz.js?v=3",
+  "./reels_quiz.js?v=4",
   "./study_pro.js?v=3",
   "./ui_polish.js?v=3",
   "./doubt_forum_ui.js?v=2",
