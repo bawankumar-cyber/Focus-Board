@@ -1,5 +1,35 @@
 /* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
 (function () {
+  var TIME_SPENT_KEY = "fb_total_time_sec_v1";
+  var _fbLastTickTs = Date.now();
+
+  function getTimeSpentSec() {
+    try {
+      return Math.max(0, parseInt(localStorage.getItem(TIME_SPENT_KEY) || "0", 10) || 0);
+    } catch (e) {
+      return 0;
+    }
+  }
+
+  function addTimeSpentSec(deltaSec) {
+    var add = Math.max(0, Math.round(Number(deltaSec) || 0));
+    if (!add) return getTimeSpentSec();
+    var next = getTimeSpentSec() + add;
+    try {
+      localStorage.setItem(TIME_SPENT_KEY, String(next));
+    } catch (e) {}
+    return next;
+  }
+
+  function formatTimeSpent(sec) {
+    var s = Math.max(0, parseInt(sec, 10) || 0);
+    var hrs = Math.floor(s / 3600);
+    var mins = Math.floor((s % 3600) / 60);
+    if (hrs > 0) return hrs + "h " + mins + "m";
+    if (mins > 0) return mins + "m";
+    return s + "s";
+  }
+
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
     if (xp >= 600) return "🏆 Topper";
@@ -119,6 +149,7 @@
       }
     } catch (e) {}
 
+    var myTimeSpentSec = getTimeSpentSec();
     var realSolvedCount = (Number(stats && stats.correct) || 0) + (Number(stats && stats.wrong) || 0);
     var xpPayload = {
       id: uid,
@@ -130,6 +161,7 @@
       lvlNum: myLvlNum,
       streak: myStreakDays,
       bestStreak: myBestStreak,
+      timeSpentSec: myTimeSpentSec,
       avatarId: myAvatarId,
       updatedAt: Date.now()
     };
@@ -157,6 +189,7 @@
           lvlNum: myLvlNum,
           streak: myStreakDays,
           bestStreak: myBestStreak,
+          timeSpentSec: myTimeSpentSec,
           avatarId: myAvatarId,
           updatedAt: Date.now()
         };
@@ -171,6 +204,34 @@
       }
     } catch (e) {}
   }
+
+  function flushTimeSpentTick() {
+    var now = Date.now();
+    if (!document.hidden) {
+      var delta = (now - _fbLastTickTs) / 1000;
+      if (delta > 0 && delta <= 120) {
+        addTimeSpentSec(delta);
+      }
+    }
+    _fbLastTickTs = now;
+  }
+
+  setInterval(function () {
+    flushTimeSpentTick();
+  }, 15000);
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) {
+      flushTimeSpentTick();
+      syncUserToFirebase(getTotalXP());
+    } else {
+      _fbLastTickTs = Date.now();
+    }
+  });
+
+  window.addEventListener("pagehide", function () {
+    flushTimeSpentTick();
+  });
 
   function addXP(points) {
     var current = getTotalXP();
@@ -1104,6 +1165,7 @@
   }
 
   var PROMO_MIN_XP = 100;
+  var SAFETY_MIN_XP = 50;
 
   function getZoneBounds(total) {
     var t = Math.max(1, parseInt(total, 10) || 1);
@@ -1120,11 +1182,17 @@
 
   function getZoneForRank(rank, total, xp) {
     var xpNum = parseInt(xp, 10);
-    if (!isNaN(xpNum) && xpNum < PROMO_MIN_XP) {
+    var hasXp = !isNaN(xpNum);
+    if (hasXp && xpNum < SAFETY_MIN_XP) {
       return "demotion";
     }
     var b = getZoneBounds(total);
-    if (rank <= b.promoEnd) return "promotion";
+    if (rank <= b.promoEnd) {
+      if (hasXp && xpNum < PROMO_MIN_XP) {
+        return "safety";
+      }
+      return "promotion";
+    }
     if (rank <= b.safetyEnd) return "safety";
     return "demotion";
   }
@@ -1189,6 +1257,8 @@
       if (solved > 0 || accNum > 0) acc = accNum + "%";
     }
 
+    var timeSpentText = formatTimeSpent(u.timeSpentSec || 0);
+
     var fbIdText = String(u.fbId || "").trim();
     var fbIdHtml = fbIdText
       ? '<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;background:rgba(15,23,42,0.65);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-size:11.5px;font-weight:800;font-family:monospace;letter-spacing:0.4px;">🆔 ' + escapeHtml(fbIdText) + '</div>'
@@ -1226,6 +1296,7 @@
             '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Current Streak</div><div class="fb-pub-stat-val">🔥 ' + (u.streak || 0) + ' दिन</div></div>' +
             '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Questions Solved</div><div class="fb-pub-stat-val">📝 ' + solved + '</div></div>' +
             '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Accuracy</div><div class="fb-pub-stat-val">🎯 ' + escapeHtml(acc) + '</div></div>' +
+            '<div class="fb-pub-stat" style="grid-column:1 / -1;"><div class="fb-pub-stat-lbl">Time Spent in App</div><div class="fb-pub-stat-val">⏱️ ' + escapeHtml(timeSpentText) + '</div></div>' +
           '</div>' +
         '</div>' +
       '</div>';
@@ -1238,9 +1309,9 @@
   window.showXpZoneRules = function () {
     alert(
       "🏆 XP Leaderboard 10-Day Rules:\n\n" +
-      "• Promotion Zone (हरा): Rank 1–15 aur कम से कम 100+ XP (10 दिन बाद Level +1)।\n" +
-      "• Safety Zone (पीला): Rank 16–40 aur कम से कम 100+ XP (वही Level)।\n" +
-      "• Demotion Zone (लाल): Rank 40+ या 100 से कम XP (10 दिन बाद Level -1, Level 1 से नीचे नहीं)।\n\n" +
+      "• Promotion Zone (हरा): Rank 1–15 aur 100+ XP (10 दिन बाद Level +1)।\n" +
+      "• Safety Zone (पीला): Rank 1–15 (50–99 XP) या Rank 16–40 (50+ XP) (वही Level)।\n" +
+      "• Demotion Zone (लाल): Rank 40+ या 50 से कम XP (10 दिन बाद Level -1, Level 1 से नीचे नहीं)।\n\n" +
       "सही Quiz जवाब पर +2 XP और गलत जवाब पर +1 XP मिलते हैं! (Skip पर 0 XP)"
     );
   };
@@ -1484,6 +1555,7 @@
       var rowLvl = getItemLevel(item);
       var rowStreak = Math.max(0, parseInt(item.streak || 0, 10) || 0);
       var rowBest = Math.max(rowStreak, parseInt(item.bestStreak || 0, 10) || 0);
+      var rowTimeSec = Math.max(0, parseInt(item.timeSpentSec || 0, 10) || 0);
       if (isMe) {
         try {
           var rgm = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
@@ -1492,6 +1564,7 @@
           if (som && typeof som.bestStreak === "number") rowBest = Math.max(rowBest, som.bestStreak);
           if (rowStreak > rowBest) rowBest = rowStreak;
         } catch (e) {}
+        rowTimeSec = Math.max(rowTimeSec, getTimeSpentSec());
       }
       var msBadgeHtml = "";
       if (typeof window.fbRenderStreakBadge === "function") {
@@ -1515,7 +1588,7 @@
         '  <span class="xp-pw-chip">XP</span>' +
         '</div>';
       row.querySelector(".xp-pw-name").textContent = item.name || "Student";
-      row.onclick = (function (stItem, rNum, lNum, sDays, bDays, isCurrent) {
+      row.onclick = (function (stItem, rNum, lNum, sDays, bDays, tSec, isCurrent) {
         return function () {
           if (isCurrent && typeof window.fbOpenProfilePage === "function") {
             window.fbOpenProfilePage();
@@ -1531,18 +1604,20 @@
             level: lNum,
             streak: sDays,
             bestStreak: bDays,
+            timeSpentSec: tSec,
             avatarId: stItem.avatarId || "",
             stats: stItem.stats || null,
             solved: stItem.solved || 0,
             acc: stItem.acc || 0
           });
         };
-      })(item, rank, rowLvl, rowStreak, rowBest, isMe);
+      })(item, rank, rowLvl, rowStreak, rowBest, rowTimeSec, isMe);
       listEl.appendChild(row);
     });
   }
 
   window.openXpLeaderboard = async function () {
+    flushTimeSpentTick();
     hideAllScreens();
     setActiveNav("xp");
     var sc = ensureXpScreen();
@@ -1583,6 +1658,7 @@
         if (isNaN(rstreak) || rstreak < 0) rstreak = 0;
         var rlvl = parseInt(item.lvlNum, 10);
         if (isNaN(rlvl) || rlvl < 1) rlvl = 1;
+        var rtime = Math.max(0, parseInt(item.timeSpentSec || 0, 10) || 0);
 
         var existing = merged[rid];
         if (!existing) {
@@ -1595,6 +1671,7 @@
             xp: rxp,
             streak: rstreak,
             bestStreak: Math.max(rstreak, parseInt(item.bestStreak, 10) || 0),
+            timeSpentSec: rtime,
             lvlNum: rlvl,
             avatarId: item.avatarId || "",
             stats: rStats,
@@ -1606,6 +1683,7 @@
           if (rxp > existing.xp) existing.xp = rxp;
           if (item.streak !== undefined && (item.updatedAt || 0) >= (existing.updatedAt || 0)) existing.streak = rstreak;
           else if (rstreak > (existing.streak || 0)) existing.streak = rstreak;
+          if (rtime > (existing.timeSpentSec || 0)) existing.timeSpentSec = rtime;
           if (rlvl > (existing.lvlNum || 1)) existing.lvlNum = rlvl;
           if (item.cls) existing.cls = rcls;
           if (item.fbId) existing.fbId = item.fbId;
@@ -1658,6 +1736,7 @@
           cls: myCls,
           xp: myXP,
           streak: liveMySt,
+          timeSpentSec: getTimeSpentSec(),
           lvlNum: Math.max(1, parseInt(window.fbLeaderboardLevel || "1", 10) || 1),
           updatedAt: Date.now()
         };
@@ -1672,6 +1751,7 @@
         if (myProf.name && myProf.name !== "Guest Student") {
           myEntry.name = myProf.name;
         }
+        myEntry.timeSpentSec = Math.max(myEntry.timeSpentSec || 0, getTimeSpentSec());
       }
 
       var rows = Object.keys(merged).map(function (k) { return merged[k]; }).filter(function (r) {
