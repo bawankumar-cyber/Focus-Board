@@ -435,8 +435,8 @@
       "body.light-mode .fb-mot-ms-btn{background:#fff7ed;border-color:#fdba74;color:#c2410c;}",
       ".fb-mot-ms-btn:active{transform:scale(0.98);}",
       /* Milestones Modal */,
-      ".fb-ms-backdrop{position:fixed;inset:0;z-index:100120;background:rgba(2,6,23,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;}",
-      ".fb-ms-sheet{width:100%;max-width:410px;background:#0f172a;border:1px solid rgba(148,163,184,0.25);border-radius:20px;padding:16px;color:#f8fafc;box-shadow:0 18px 44px rgba(0,0,0,0.55);animation:fbMsPop .2s ease-out;}",
+      ".fb-ms-backdrop{position:fixed;inset:0;z-index:100120;background:rgba(2,6,23,0.72);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;overflow-y:auto;-webkit-overflow-scrolling:touch;}",
+      ".fb-ms-sheet{width:100%;max-width:410px;max-height:82vh;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;background:#0f172a;border:1px solid rgba(148,163,184,0.25);border-radius:20px;padding:16px;color:#f8fafc;box-shadow:0 18px 44px rgba(0,0,0,0.55);animation:fbMsPop .2s ease-out;}",
       "body.light-mode .fb-ms-sheet{background:#ffffff;color:#0f172a;border-color:#e2e8f0;}",
       "@keyframes fbMsPop{from{opacity:0;transform:scale(0.93) translateY(8px);}to{opacity:1;transform:scale(1) translateY(0);}}",
       ".fb-ms-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px;}",
@@ -444,7 +444,7 @@
       ".fb-ms-head p{margin:0;font-size:12px;color:#94a3b8;}",
       ".fb-ms-close{width:32px;height:32px;border-radius:50%;border:1px solid rgba(148,163,184,0.28);background:rgba(30,41,59,0.7);color:#f8fafc;font-size:19px;line-height:1;cursor:pointer;flex-shrink:0;}",
       "body.light-mode .fb-ms-close{background:#f1f5f9;color:#0f172a;border-color:#cbd5e1;}",
-      ".fb-ms-list{display:flex;flex-direction:column;gap:9px;}",
+      ".fb-ms-list{display:flex;flex-direction:column;gap:9px;padding-bottom:14px;}",
       ".fb-ms-item{display:flex;align-items:center;gap:11px;padding:11px 12px;border-radius:14px;background:rgba(30,41,59,0.55);border:1px solid rgba(148,163,184,0.18);}",
       "body.light-mode .fb-ms-item{background:#f8fafc;border-color:#e2e8f0;}",
       ".fb-ms-item.done{background:rgba(22,163,74,0.14);border-color:rgba(74,222,128,0.45);}",
@@ -838,7 +838,7 @@
       if (typeof window.fbSyncStudentCard === "function") {
         window.fbSyncStudentCard();
       }
-      var accNum = parseInt(String(stats.acc || "0").replace(/[^\d]/g, ""), 10) || 0;
+      stats = stats || {}; prof = prof || {}; var accNum = parseInt(String(stats.acc || "0").replace(/[^\d]/g, ""), 10) || 0;
       var payload = {
         fbId: fbId,
         name: prof.name || "Focus Board Student",
@@ -1188,6 +1188,7 @@
   }
 
   function openProfilePage() {
+    if (!document.body) return;
     ensureProfileScreen();
     editMode = false;
     renderProfileBody();
