@@ -179,7 +179,7 @@
       localStorage.setItem("studentXP", String(updated));
     } catch (e) {}
     renderHomeXP();
-  if (!window.__fbXpLoadBound) { window.__fbXpLoadBound = true; window.addEventListener("load", function () { setTimeout(renderHomeXP, 500); setTimeout(renderHomeXP, 1300); }); }
+    if (!window.__fbXpLoadBound) { window.__fbXpLoadBound = true; window.addEventListener("load", function () { setTimeout(renderHomeXP, 500); setTimeout(renderHomeXP, 1300); }); }
     syncUserToFirebase(updated);
     return updated;
   }
@@ -260,7 +260,6 @@
     } else if (actions) {
       if (badge.parentNode !== actions) actions.insertBefore(badge, actions.firstChild);
     } else {
-      // Wait briefly for header/streak button to mount instead of polluting student name bar
       if (!window.__fbXpMountRetry) {
         window.__fbXpMountRetry = 1;
         setTimeout(function () { window.__fbXpMountRetry = 0; renderHomeXP(); }, 350);
@@ -886,17 +885,26 @@
         transition: left 0.5s ease; z-index: 4;
       }
       .xp-rank-pill {
-        background: rgba(30,41,59,0.98);
-        border: 2px solid #38bdf8; color: #f8fafc;
-        font-size: 12px; font-weight: 800; padding: 5px 12px;
-        border-radius: 8px; white-space: nowrap;
-        box-shadow: 0 4px 12px rgba(56,189,248,0.35);
+        background: linear-gradient(145deg, rgba(15,23,42,0.92), rgba(30,41,59,0.88));
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+        border: 1.5px solid var(--rank-accent, #38bdf8);
+        color: #f8fafc; font-size: 11.5px; font-weight: 800; letter-spacing: 0.25px;
+        font-variant-numeric: tabular-nums; padding: 5px 11px; border-radius: 999px;
+        white-space: nowrap; display: inline-flex; align-items: center; gap: 5px;
+        box-shadow: 0 6px 18px rgba(2,6,23,0.6), 0 0 14px var(--rank-glow, rgba(56,189,248,0.35)), inset 0 1px 0 rgba(255,255,255,0.18);
       }
-      .xp-rank-stem { width: 2px; height: 10px; background: #38bdf8; }
+      .xp-rank-pill-ico {
+        font-size: 9px; line-height: 1; color: var(--rank-accent, #38bdf8);
+      }
+      .xp-rank-stem {
+        width: 1.5px; height: 11px;
+        background: linear-gradient(180deg, var(--rank-accent, #38bdf8), rgba(255,255,255,0.85));
+        opacity: 0.9;
+      }
       .xp-rank-dot {
-        width: 12px; height: 12px; border-radius: 50%;
-        background: #38bdf8; border: 2px solid #f8fafc;
-        box-shadow: 0 0 10px rgba(56,189,248,0.85);
+        width: 11px; height: 11px; border-radius: 50%;
+        background: var(--rank-accent, #38bdf8); border: 2px solid #f8fafc;
+        box-shadow: 0 0 0 3px var(--rank-glow, rgba(56,189,248,0.35)), 0 0 12px var(--rank-accent, #38bdf8);
       }
       .xp-zone-scale {
         display: flex; justify-content: space-between;
@@ -1095,39 +1103,51 @@
     return Math.max(1, Math.min(20, Math.floor((xp || 0) / 200) + 1));
   }
 
+  var PROMO_MIN_XP = 100;
+
   function getZoneBounds(total) {
-    if (total <= 1) return { total: 1, promoEnd: 1, safetyEnd: 1 };
-    if (total === 2) return { total: 2, promoEnd: 1, safetyEnd: 2 };
-    var promoEnd = Math.max(1, Math.round(total * 0.45));
-    var safetyEnd = Math.max(promoEnd + 1, Math.round(total * 0.75));
-    if (safetyEnd >= total) safetyEnd = total - 1;
-    return { total: total, promoEnd: promoEnd, safetyEnd: safetyEnd };
+    var t = Math.max(1, parseInt(total, 10) || 1);
+    if (t <= 3) {
+      return { total: t, promoEnd: 1, safetyEnd: Math.max(1, t - 1) };
+    }
+    var promoEnd = Math.min(t, 15);
+    var safetyEnd = Math.min(t, 40);
+    if (safetyEnd <= promoEnd) {
+      safetyEnd = Math.min(t, promoEnd + 1);
+    }
+    return { total: t, promoEnd: promoEnd, safetyEnd: safetyEnd };
   }
 
-  function getZoneForRank(rank, total) {
+  function getZoneForRank(rank, total, xp) {
+    var xpNum = parseInt(xp, 10);
+    if (!isNaN(xpNum) && xpNum < PROMO_MIN_XP) {
+      return "demotion";
+    }
     var b = getZoneBounds(total);
     if (rank <= b.promoEnd) return "promotion";
     if (rank <= b.safetyEnd) return "safety";
     return "demotion";
   }
 
-  function getMarkerPercent(rank, total) {
-    if (total <= 1) return 84;
-    var b = getZoneBounds(total);
-    var zone = getZoneForRank(rank, total);
+  function getMarkerPercent(rank, total, xp) {
+    var t = Math.max(1, parseInt(total, 10) || 1);
+    var r = Math.max(1, Math.min(t, parseInt(rank, 10) || 1));
+    var zone = getZoneForRank(r, t, xp);
+    if (t === 1) return zone === "demotion" ? 14 : 84;
+    var b = getZoneBounds(t);
     if (zone === "demotion") {
-      var dSpan = Math.max(1, total - b.safetyEnd);
-      var dPos = (total - rank) / dSpan;
-      return Math.max(6, Math.min(23, 6 + dPos * 16));
+      var dSpan = Math.max(1, t - b.safetyEnd);
+      var dPos = (t - r) / dSpan;
+      return Math.max(4, Math.min(24, 4 + dPos * 20));
     }
     if (zone === "safety") {
       var sSpan = Math.max(1, b.safetyEnd - b.promoEnd);
-      var sPos = (b.safetyEnd - rank) / sSpan;
-      return Math.max(27, Math.min(53, 27 + sPos * 25));
+      var sPos = (b.safetyEnd - r) / sSpan;
+      return Math.max(26, Math.min(54, 26 + sPos * 28));
     }
     var pSpan = Math.max(1, b.promoEnd);
-    var pPos = (b.promoEnd - rank) / pSpan;
-    return Math.max(58, Math.min(93, 58 + pPos * 33));
+    var pPos = (b.promoEnd - r) / pSpan;
+    return Math.max(56, Math.min(95, 56 + pPos * 39));
   }
 
   var _fbLbCache = null;
@@ -1218,9 +1238,9 @@
   window.showXpZoneRules = function () {
     alert(
       "🏆 XP Leaderboard 10-Day Rules:\n\n" +
-      "• Promotion Zone (हरा): 10 दिन बाद Level +1 बढ़ेगा।\n" +
-      "• Safety Zone (पीला): वही Level बना रहेगा।\n" +
-      "• Demotion Zone (लाल): 10 दिन बाद Level -1 नीचे होगा (Level 1 से नीचे नहीं जाएगा)।\n\n" +
+      "• Promotion Zone (हरा): Rank 1–15 aur कम से कम 100+ XP (10 दिन बाद Level +1)।\n" +
+      "• Safety Zone (पीला): Rank 16–40 aur कम से कम 100+ XP (वही Level)।\n" +
+      "• Demotion Zone (लाल): Rank 40+ या 100 से कम XP (10 दिन बाद Level -1, Level 1 से नीचे नहीं)।\n\n" +
       "सही Quiz जवाब पर +2 XP और गलत जवाब पर +1 XP मिलते हैं! (Skip पर 0 XP)"
     );
   };
@@ -1253,7 +1273,7 @@
       rows.forEach(function (item, idx) {
         if (!item || !item.id) return;
         var curLvl = ((parseInt(season.number, 10) || 1) <= 1) ? 1 : (parseInt(season.levels[item.id], 10) || 1);
-        var z = getZoneForRank(idx + 1, total);
+        var z = getZoneForRank(idx + 1, total, item.xp);
         if (z === "promotion") curLvl = Math.min(20, curLvl + 1);
         else if (z === "demotion") curLvl = Math.max(1, curLvl - 1);
         season.levels[item.id] = curLvl;
@@ -1341,7 +1361,6 @@
     var total = levelRows.length || 1;
     var myRank = myIdx !== -1 ? myIdx + 1 : 1;
 
-    /* Render Podium Level Carousel (read-only preview on click/slide; myLevel stays unchanged) */
     var shieldsHtml = "";
     [-2, -1, 0, 1, 2].forEach(function (offset) {
       var lvl = viewLevel + offset;
@@ -1376,7 +1395,6 @@
       };
     });
 
-    /* Horizontal swipe / drag support on podium for read-only level browsing */
     if (!podiumEl.dataset.fbSwipeBound) {
       podiumEl.dataset.fbSwipeBound = "1";
       var touchStartX = 0;
@@ -1393,11 +1411,12 @@
       }, { passive: true });
     }
 
-    /* Render 10-Day Countdown + 3-Zone Graph */
     var b = getZoneBounds(total);
-    var pct = getMarkerPercent(myRank, total);
-    var myZone = getZoneForRank(myRank, total);
-    var zoneColor = myZone === "promotion" ? "#4ade80" : (myZone === "safety" ? "#fbbf24" : "#f87171");
+    var pct = getMarkerPercent(myRank, total, myXP);
+    var myZone = getZoneForRank(myRank, total, myXP);
+    var zoneAccent = myZone === "promotion" ? "#34d399" : (myZone === "safety" ? "#fbbf24" : "#fb7185");
+    var zoneGlow = myZone === "promotion" ? "rgba(52,211,153,0.38)" : (myZone === "safety" ? "rgba(251,191,36,0.36)" : "rgba(251,113,133,0.38)");
+    var zoneIco = myZone === "promotion" ? "▲" : (myZone === "safety" ? "◆" : "▼");
     var leftLabel = total;
     var midLabel = b.safetyEnd;
     var proLabel = b.promoEnd;
@@ -1417,10 +1436,10 @@
       '  <div class="xp-zg-dem"></div>' +
       '  <div class="xp-zg-saf"></div>' +
       '  <div class="xp-zg-pro"></div>' +
-      '  <div class="xp-rank-marker" style="left:' + pct + '%;">' +
-      '    <div class="xp-rank-pill" style="border-color:' + zoneColor + ';">Rank: ' + myRank + '</div>' +
-      '    <div class="xp-rank-stem" style="background:' + zoneColor + ';"></div>' +
-      '    <div class="xp-rank-dot" style="background:' + zoneColor + ';"></div>' +
+      '  <div class="xp-rank-marker" style="left:' + pct + '%;--rank-accent:' + zoneAccent + ';--rank-glow:' + zoneGlow + ';">' +
+      '    <div class="xp-rank-pill"><span class="xp-rank-pill-ico">' + zoneIco + '</span>Rank #' + myRank + '</div>' +
+      '    <div class="xp-rank-stem"></div>' +
+      '    <div class="xp-rank-dot"></div>' +
       '  </div>' +
       '</div>' +
       '<div class="xp-zone-scale">' +
@@ -1429,7 +1448,6 @@
       '  <span>' + proLabel + '</span><span>Ranks</span><span>1</span>' +
       '</div>';
 
-    /* Render Clean Single-Line PW-Style Ranking List */
     listEl.innerHTML = "";
     if (levelRows.length === 0) {
       listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Is level mein abhi koi ranking data nahi hai.</p>';
@@ -1559,7 +1577,6 @@
         var rxp = parseInt(item.xp, 10);
         if (isNaN(rxp) || rxp < 0) rxp = 0;
 
-        /* Skip completely empty / corrupt nodes */
         if (!rname && rxp === 0) return;
 
         var rstreak = parseInt(item.streak, 10);
@@ -1608,7 +1625,6 @@
         }
       }
 
-      /* Read BOTH /xp_leaderboard and /users so every joined student appears */
       var fetches = await Promise.all([
         fetch(dbURL + "/xp_leaderboard.json").then(function (r) { return r.json(); }).catch(function () { return null; }),
         fetch(dbURL + "/users.json").then(function (r) { return r.json(); }).catch(function () { return null; })
@@ -1628,7 +1644,6 @@
         });
       }
 
-      /* Ensure current user is ALWAYS present with real name & highest XP */
       var myEntry = merged[uid];
       if (!myEntry) {
         var liveMySt = 0;
@@ -1659,7 +1674,6 @@
         }
       }
 
-      /* Separate leaderboard by class: 10th sees only 10th, 12th sees only 12th */
       var rows = Object.keys(merged).map(function (k) { return merged[k]; }).filter(function (r) {
         if (!r) return false;
         if (r.id === uid) return true;
@@ -1758,7 +1772,6 @@
     };
   }
 
-
   function ensureQuoteFooter() {
     var home = document.getElementById("homeScreen");
     if (!home || document.getElementById("pwQuoteFooter")) return;
@@ -1771,15 +1784,10 @@
     home.appendChild(box);
   }
 
-
-
-
-
   /* ---------- PDF NOTES SUPPORT (DRIVE LINK + PHONE PDF UPLOAD) ---------- */
   function normalizePdfLink(url) {
     var u = String(url || "").trim();
     if (!u) return "";
-    // Convert Google Drive /file/d/<ID>/view... to /preview for easy viewing
     var m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
     if (m && m[1]) {
       return "https://drive.google.com/file/d/" + m[1] + "/view?usp=sharing";
@@ -2438,7 +2446,7 @@
     nMatches.sort(function (a, b) { return b.score - a.score; });
     nMatches = nMatches.slice(0, 2);
 
-var __aigImg = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
+    var __aigImg = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
     var __aigIco = (__aigImg && __aigImg.src) ? '<img src="' + __aigImg.src + '" alt="AI Guru" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;display:inline-block;" />' : "";
     var replyHtml = "";
     if (qMatches.length > 0 || nMatches.length > 0) {
