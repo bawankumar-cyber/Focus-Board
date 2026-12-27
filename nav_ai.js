@@ -877,6 +877,46 @@
         cursor: pointer; transition: transform 0.12s ease, border-color 0.15s ease;
       }
       .xp-pw-row:active { transform: scale(0.985); }
+      .xp-pw-rleft { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      .xp-medal-crest {
+        width: 34px; height: 34px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .xp-av-box {
+        position: relative; width: 42px; height: 42px; flex-shrink: 0;
+        border-radius: 50%; display: flex; align-items: center; justify-content: center;
+        background: #1e293b; border: 2px solid rgba(148,163,184,0.35);
+      }
+      .xp-av-box.rank-1 {
+        border: 2.5px solid #facc15;
+        box-shadow: 0 0 12px rgba(250,204,21,0.7), inset 0 0 8px rgba(250,204,21,0.35);
+      }
+      .xp-av-box.rank-2 {
+        border: 2.5px solid #e2e8f0;
+        box-shadow: 0 0 11px rgba(148,163,184,0.7), inset 0 0 7px rgba(226,232,240,0.3);
+      }
+      .xp-av-box.rank-3 {
+        border: 2.5px solid #fb923c;
+        box-shadow: 0 0 11px rgba(249,115,22,0.7), inset 0 0 7px rgba(251,146,60,0.3);
+      }
+      .xp-av-inner {
+        width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+        display: flex; align-items: center; justify-content: center; font-size: 18px;
+      }
+      .xp-av-inner img, .xp-av-inner svg {
+        width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;
+      }
+      .xp-av-badge {
+        position: absolute; right: -4px; bottom: -2px;
+        min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
+        font-size: 10px; font-weight: 900; line-height: 18px; text-align: center;
+        color: #0f172a; background: #cbd5e1; border: 1.5px solid #0b1120;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+      }
+      .xp-av-badge.b-1 { background: linear-gradient(135deg,#fde047,#f59e0b); color: #451a03; }
+      .xp-av-badge.b-2 { background: linear-gradient(135deg,#f8fafc,#94a3b8); color: #0f172a; }
+      .xp-av-badge.b-3 { background: linear-gradient(135deg,#fdba74,#ea580c); color: #431407; }
+      .xp-av-badge.b-n { background: #334155; color: #f8fafc; border-color: #64748b; }
       .fb-pub-prof-ov {
         position: fixed; inset: 0; z-index: 100250;
         background: #070b14; color: #f8fafc;
@@ -1387,9 +1427,28 @@
         var isMe = item.id === uid;
         row.className = "xp-pw-row" + (isMe ? " xp-pw-me" : "");
         var rank = idx + 1;
-        var badgeHtml = rank <= 3
-          ? '<span class="xp-rank-hex xp-hex-' + rank + '">' + rank + '</span>'
-          : '<span class="xp-rank-sq">' + rank + '</span>';
+        var crestSvg = "";
+        if (rank === 1) {
+          crestSvg = '<span class="xp-medal-crest"><svg width="32" height="32" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbM1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><circle cx="24" cy="24" r="18" fill="url(#fbM1)" stroke="#fef9c3" stroke-width="2"/><path d="M12 24a12 12 0 1 1 24 0" fill="none" stroke="#fffbeb" stroke-width="1.6" stroke-dasharray="3 2"/><polygon points="24,13 27.3,20 35,21 29.3,26.2 30.8,33.8 24,30 17.2,33.8 18.7,26.2 13,21 20.7,20" fill="#fffbeb" stroke="#d97706" stroke-width="0.8"/></svg></span>';
+        } else if (rank === 2) {
+          crestSvg = '<span class="xp-medal-crest"><svg width="32" height="32" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbM2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><path d="M6 19l9-4 5 7-5 7-9-4zm36 0l-9-4-5 7 5 7 9-4z" fill="url(#fbM2)" stroke="#f8fafc" stroke-width="1"/><polygon points="24,9 36,16 36,32 24,39 12,32 12,16" fill="url(#fbM2)" stroke="#ffffff" stroke-width="1.6"/><polygon points="24,16 26.8,21.8 33,22.5 28.4,26.8 29.6,33 24,30 18.4,33 19.6,26.8 15,22.5 21.2,21.8" fill="#1e293b"/></svg></span>';
+        } else if (rank === 3) {
+          crestSvg = '<span class="xp-medal-crest"><svg width="32" height="32" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbM3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fdba74"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><circle cx="24" cy="24" r="17" fill="url(#fbM3)" stroke="#fed7aa" stroke-width="2"/><polygon points="24,13 27.3,20 35,21 29.3,26.2 30.8,33.8 24,30 17.2,33.8 18.7,26.2 13,21 20.7,20" fill="#ffedd5" stroke="#9a3412" stroke-width="0.8"/></svg></span>';
+        }
+        var avIdUse = item.avatarId || "";
+        if (isMe && !avIdUse && typeof window.fbGetMyAvatarId === "function") avIdUse = window.fbGetMyAvatarId();
+        var avContent = '<span style="font-size:18px;">🎓</span>';
+        if (avIdUse && typeof window.fbGetAvatarHtml === "function") {
+          var gAv = window.fbGetAvatarHtml(avIdUse);
+          if (gAv) avContent = gAv;
+        }
+        var rCls = rank <= 3 ? (" rank-" + rank) : "";
+        var bCls = rank <= 3 ? (" b-" + rank) : " b-n";
+        var badgeHtml = crestSvg +
+          '<span class="xp-av-box' + rCls + '">' +
+          '  <span class="xp-av-inner">' + avContent + '</span>' +
+          '  <span class="xp-av-badge' + bCls + '">' + rank + '</span>' +
+          '</span>';
 
         var rowLvl = Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
         if (isMe) rowLvl = myLevel;
