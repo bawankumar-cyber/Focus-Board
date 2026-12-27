@@ -101,6 +101,12 @@
       if (ln >= 1) myLvlNum = ln;
     } catch (e) {}
 
+    var myAvatarId = "";
+    try {
+      if (typeof window.fbGetMyAvatarId === "function") myAvatarId = window.fbGetMyAvatarId() || "";
+      if (!myAvatarId) myAvatarId = localStorage.getItem("fb_profile_avatar_v1") || "";
+    } catch (e) {}
+
     var xpPayload = {
       id: uid,
       name: prof.name || "Guest Student",
@@ -110,6 +116,7 @@
       lvlNum: myLvlNum,
       streak: myStreakDays,
       bestStreak: myBestStreak,
+      avatarId: myAvatarId,
       updatedAt: Date.now()
     };
 
@@ -132,6 +139,7 @@
           lvlNum: myLvlNum,
           streak: myStreakDays,
           bestStreak: myBestStreak,
+          avatarId: myAvatarId,
           updatedAt: Date.now()
         };
         var realSolvedCount = (Number(stats && stats.correct) || 0) + (Number(stats && stats.wrong) || 0);
