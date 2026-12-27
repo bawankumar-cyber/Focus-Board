@@ -417,3 +417,62 @@ input, select, textarea {
   font-size: 14px;
   line-height: 1.5;
 }
+
+/* Leaderboard Medal + Ribbon Badges (1, 2, 3) */
+.fb-rank-medal {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  isolation: isolate;
+}
+
+.fb-rank-medal .fb-medal-ring {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 900;
+  color: #090d16;
+  border: 2px solid rgba(255, 255, 255, 0.72);
+}
+
+.fb-rank-medal .fb-medal-ribbon {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 12px;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+  z-index: -1;
+}
+
+.fb-rank-1 .fb-medal-ring {
+  background: radial-gradient(circle at 30% 28%, #fef9c3, #f59e0b 65%, #92400e);
+  box-shadow: 0 0 18px rgba(250, 204, 21, 0.85);
+}
+.fb-rank-1 .fb-medal-ribbon {
+  background: linear-gradient(180deg, #ef4444, #991b1b);
+}
+
+.fb-rank-2 .fb-medal-ring {
+  background: radial-gradient(circle at 30% 28%, #ffffff, #cbd5e1 65%, #475569);
+  box-shadow: 0 0 15px rgba(226, 232, 240, 0.7);
+}
+.fb-rank-2 .fb-medal-ribbon {
+  background: linear-gradient(180deg, #38bdf8, #0369a1);
+}
+
+.fb-rank-3 .fb-medal-ring {
+  background: radial-gradient(circle at 30% 28%, #ffedd5, #ea580c 65%, #7c2d12);
+  box-shadow: 0 0 15px rgba(251, 146, 60, 0.75);
+}
+.fb-rank-3 .fb-medal-ribbon {
+  background: linear-gradient(180deg, #f59e0b, #9a3412);
+}
