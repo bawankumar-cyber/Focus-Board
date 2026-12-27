@@ -30,6 +30,90 @@
     return s + "s";
   }
 
+  function injectOwnTimeIntoProfilePage() {
+    var sec = getTimeSpentSec();
+    var text = formatTimeSpent(sec);
+    var attempts = 0;
+    var timer = setInterval(function () {
+      attempts++;
+      var existing = document.getElementById("fbOwnTimeSpentCard");
+      if (existing) {
+        var valEl = existing.querySelector(".fb-own-time-val");
+        if (valEl) valEl.textContent = "⏱️ " + text;
+        if (attempts >= 6) clearInterval(timer);
+        return;
+      }
+
+      var candidates = document.querySelectorAll(
+        "#fbProfilePageOverlay, #fbProfileOverlay, .fb-profile-page, .fb-profile-modal, .profile-page, [id*='profilePage'], [id*='ProfilePage']"
+      );
+      var container = null;
+      for (var i = 0; i < candidates.length; i++) {
+        var el = candidates[i];
+        if (el && el.id !== "fbPubProfileOverlay" && el.offsetParent !== null) {
+          container = el;
+          break;
+        }
+      }
+      if (!container) {
+        if (attempts >= 12) clearInterval(timer);
+        return;
+      }
+
+      var grid = container.querySelector(
+        ".fb-pub-grid, .fb-prof-grid, .profile-grid, .stats-grid, .fb-stats-grid"
+      );
+      var card = document.createElement("div");
+      card.id = "fbOwnTimeSpentCard";
+      if (grid) {
+        card.className = "fb-pub-stat";
+        card.style.gridColumn = "1 / -1";
+        card.innerHTML =
+          '<div class="fb-pub-stat-lbl">Time Spent in App</div>' +
+          '<div class="fb-pub-stat-val fb-own-time-val">⏱️ ' + escapeHtml(text) + "</div>";
+        grid.appendChild(card);
+      } else {
+        card.style.cssText =
+          "margin:12px 16px;padding:14px;border-radius:16px;" +
+          "background:rgba(255,255,255,0.08);border:1px solid rgba(199,210,254,0.24);";
+        card.innerHTML =
+          '<div style="font-size:12px;color:#c7d2fe;font-weight:600;margin-bottom:6px;">Time Spent in App</div>' +
+          '<div class="fb-own-time-val" style="font-size:20px;font-weight:800;color:#ffffff;">⏱️ ' +
+          escapeHtml(text) +
+          "</div>";
+        container.appendChild(card);
+      }
+      clearInterval(timer);
+    }, 120);
+  }
+
+  function wrapProfilePageOpeners() {
+    ["fbOpenProfilePage", "openProfilePage", "openProfileModal"].forEach(function (fnName) {
+      var orig = window[fnName];
+      if (typeof orig === "function" && !orig.__fbTimeWrapped) {
+        var wrapped = function () {
+          var res = orig.apply(this, arguments);
+          flushTimeSpentTick();
+          injectOwnTimeIntoProfilePage();
+          return res;
+        };
+        wrapped.__fbTimeWrapped = true;
+        window[fnName] = wrapped;
+      }
+    });
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target && e.target.closest
+      ? e.target.closest("#fbProfileBtn, #headerProfileBtn, .header-profile-btn, .fb-profile-btn, [onclick*='fbOpenProfilePage'], [onclick*='openProfile']")
+      : null;
+    if (t) {
+      wrapProfilePageOpeners();
+      flushTimeSpentTick();
+      injectOwnTimeIntoProfilePage();
+    }
+  });
+
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
     if (xp >= 600) return "🏆 Topper";
@@ -1591,7 +1675,10 @@
       row.onclick = (function (stItem, rNum, lNum, sDays, bDays, tSec, isCurrent) {
         return function () {
           if (isCurrent && typeof window.fbOpenProfilePage === "function") {
+            wrapProfilePageOpeners();
             window.fbOpenProfilePage();
+            flushTimeSpentTick();
+            injectOwnTimeIntoProfilePage();
             return;
           }
           window.fbOpenPublicProfileModal({
@@ -2331,6 +2418,7 @@
     ensureNotePdfFields();
     checkForAppUpdate();
     checkInitialLogin();
+    wrapProfilePageOpeners();
   });
   ensureQuoteFooter();
   renderHomeXP();
