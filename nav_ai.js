@@ -814,8 +814,11 @@
       }
       .xp-lvl-shield {
         display: flex; flex-direction: column; align-items: center; justify-content: center;
-        color: #f8fafc; font-weight: 800; position: relative;
+        color: #f8fafc; font-weight: 800; position: relative; cursor: pointer;
+        background: transparent; border: none; padding: 0;
+        transition: transform 0.16s ease, opacity 0.16s ease;
       }
+      .xp-lvl-shield:active { transform: scale(0.92); }
       .xp-lvl-shield .shield-body {
         display: flex; align-items: center; justify-content: center;
         clip-path: polygon(50% 0%, 93% 20%, 84% 76%, 50% 100%, 16% 76%, 7% 20%);
@@ -823,11 +826,16 @@
       }
       .xp-lvl-side-far .shield-body { width: 32px; height: 34px; font-size: 13px; background: linear-gradient(135deg,#d97706,#92400e); opacity: 0.78; }
       .xp-lvl-side-near .shield-body { width: 42px; height: 45px; font-size: 16px; background: linear-gradient(135deg,#06b6d4,#0e7490); opacity: 0.92; }
-      .xp-lvl-locked .shield-body { background: linear-gradient(135deg,#475569,#1e293b) !important; color: #94a3b8; opacity: 0.65; }
+      .xp-lvl-locked .shield-body { background: linear-gradient(135deg,#475569,#1e293b) !important; color: #cbd5e1; opacity: 0.75; }
       .xp-lvl-center .shield-body {
         width: 62px; height: 66px; font-size: 24px;
         background: linear-gradient(135deg,#c084fc,#7c3aed,#4f46e5);
         box-shadow: 0 0 22px rgba(168,85,247,0.65);
+      }
+      .xp-lvl-my-tag {
+        margin-top: 4px; font-size: 9.5px; font-weight: 800; color: #fde047;
+        background: rgba(250,204,21,0.16); border: 1px solid rgba(250,204,21,0.45);
+        border-radius: 999px; padding: 1px 6px; white-space: nowrap;
       }
       .xp-lvl-label {
         position: relative; z-index: 2; text-align: center;
@@ -1122,6 +1130,8 @@
     return Math.max(58, Math.min(93, 58 + pPos * 33));
   }
 
+  var _fbLbCache = null;
+  var _fbLbViewLevel = null;
 
   window.fbOpenPublicProfileModal = function (u) {
     if (!u) return;
@@ -1297,6 +1307,223 @@
     return sc;
   }
 
+  function renderLeaderboardForLevel(targetLevel) {
+    if (!_fbLbCache) return;
+    var c = _fbLbCache;
+    var podiumEl = document.getElementById("xpPodiumBox");
+    var zoneEl = document.getElementById("xpZoneBox");
+    var listEl = document.getElementById("xpLeaderboardList");
+    if (!podiumEl || !zoneEl || !listEl) return;
+
+    var myLevel = c.myLevel;
+    var viewLevel = Math.max(1, parseInt(targetLevel || myLevel || 1, 10) || 1);
+    _fbLbViewLevel = viewLevel;
+
+    var allRows = c.rows;
+    var season = c.season;
+    var uid = c.uid;
+    var myCls = c.myCls;
+    var myXP = c.myXP;
+
+    function getItemLevel(item) {
+      if (item.id === uid) return myLevel;
+      return Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
+    }
+
+    var levelRows = allRows.filter(function (r) {
+      return getItemLevel(r) === viewLevel;
+    });
+    if (!levelRows.length) {
+      levelRows = allRows.slice();
+    }
+
+    var myIdx = levelRows.findIndex(function (r) { return r && r.id === uid; });
+    var total = levelRows.length || 1;
+    var myRank = myIdx !== -1 ? myIdx + 1 : 1;
+
+    /* Render Podium Level Carousel (read-only preview on click/slide; myLevel stays unchanged) */
+    var shieldsHtml = "";
+    [-2, -1, 0, 1, 2].forEach(function (offset) {
+      var lvl = viewLevel + offset;
+      if (lvl < 1) {
+        shieldsHtml += '<div class="xp-lvl-shield xp-lvl-side-far" style="visibility:hidden;"><div class="shield-body">-</div></div>';
+        return;
+      }
+      var cls = offset === 0 ? "xp-lvl-center" : (Math.abs(offset) === 1 ? "xp-lvl-side-near" : "xp-lvl-side-far");
+      if (lvl !== myLevel) cls += " xp-lvl-locked";
+      var myTag = (lvl === myLevel) ? '<span class="xp-lvl-my-tag">तुम्हारा Lv</span>' : '';
+      shieldsHtml +=
+        '<button type="button" class="xp-lvl-shield ' + cls + '" data-view-lvl="' + lvl + '" title="Level ' + lvl + ' leaderboard देखें">' +
+          '<div class="shield-body">' + lvl + '</div>' +
+          myTag +
+        '</button>';
+    });
+
+    var previewNote = (viewLevel !== myLevel)
+      ? ' • <span style="color:#38bdf8;">Preview (तुम्हारा असली Level ' + myLevel + ')</span>'
+      : '';
+
+    podiumEl.innerHTML =
+      '<div class="xp-podium-beam"><div class="xp-podium-cap-top"></div><div class="xp-podium-cap-bot"></div></div>' +
+      '<div class="xp-level-row">' + shieldsHtml + '</div>' +
+      '<div class="xp-lvl-label">Level ' + viewLevel + '</div>' +
+      '<div class="xp-lvl-sub">⚡ ' + myXP + ' XP • ' + getLevelInfo(myXP) + previewNote + '</div>';
+
+    podiumEl.querySelectorAll("[data-view-lvl]").forEach(function (btn) {
+      btn.onclick = function () {
+        var nextLvl = parseInt(btn.getAttribute("data-view-lvl"), 10) || myLevel;
+        renderLeaderboardForLevel(nextLvl);
+      };
+    });
+
+    /* Horizontal swipe / drag support on podium for read-only level browsing */
+    if (!podiumEl.dataset.fbSwipeBound) {
+      podiumEl.dataset.fbSwipeBound = "1";
+      var touchStartX = 0;
+      podiumEl.addEventListener("touchstart", function (e) {
+        if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
+      }, { passive: true });
+      podiumEl.addEventListener("touchend", function (e) {
+        if (!e.changedTouches || !e.changedTouches[0]) return;
+        var dx = e.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(dx) < 35) return;
+        var cur = _fbLbViewLevel || myLevel;
+        if (dx < 0) renderLeaderboardForLevel(cur + 1);
+        else renderLeaderboardForLevel(Math.max(1, cur - 1));
+      }, { passive: true });
+    }
+
+    /* Render 10-Day Countdown + 3-Zone Graph */
+    var b = getZoneBounds(total);
+    var pct = getMarkerPercent(myRank, total);
+    var myZone = getZoneForRank(myRank, total);
+    var zoneColor = myZone === "promotion" ? "#4ade80" : (myZone === "safety" ? "#fbbf24" : "#f87171");
+    var leftLabel = total;
+    var midLabel = b.safetyEnd;
+    var proLabel = b.promoEnd;
+
+    zoneEl.innerHTML =
+      '<div class="xp-update-banner">' +
+      '  <small>Leaderboard updates in</small>' +
+      '  <strong>' + formatCountdown(season.endAt) + '</strong>' +
+      '  <button type="button" class="xp-zone-info-dot" onclick="showXpZoneRules()">i</button>' +
+      '</div>' +
+      '<div class="xp-zone-labels">' +
+      '  <span class="xp-z-dem">Demotion zone</span>' +
+      '  <span class="xp-z-saf">Safety zone</span>' +
+      '  <span class="xp-z-pro">Promotion zone</span>' +
+      '</div>' +
+      '<div class="xp-zone-graph">' +
+      '  <div class="xp-zg-dem"></div>' +
+      '  <div class="xp-zg-saf"></div>' +
+      '  <div class="xp-zg-pro"></div>' +
+      '  <div class="xp-rank-marker" style="left:' + pct + '%;">' +
+      '    <div class="xp-rank-pill" style="border-color:' + zoneColor + ';">Rank: ' + myRank + '</div>' +
+      '    <div class="xp-rank-stem" style="background:' + zoneColor + ';"></div>' +
+      '    <div class="xp-rank-dot" style="background:' + zoneColor + ';"></div>' +
+      '  </div>' +
+      '</div>' +
+      '<div class="xp-zone-scale">' +
+      '  <span>' + leftLabel + '</span><span>Ranks</span>' +
+      '  <span>' + midLabel + '</span><span>Ranks</span>' +
+      '  <span>' + proLabel + '</span><span>Ranks</span><span>1</span>' +
+      '</div>';
+
+    /* Render Clean Single-Line PW-Style Ranking List */
+    listEl.innerHTML = "";
+    if (levelRows.length === 0) {
+      listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Is level mein abhi koi ranking data nahi hai.</p>';
+      return;
+    }
+    levelRows.slice(0, 50).forEach(function (item, idx) {
+      var row = document.createElement("div");
+      var isMe = item.id === uid;
+      row.className = "xp-pw-row" + (isMe ? " xp-pw-me" : "");
+      var rank = idx + 1;
+      var crestSvg = "";
+      if (rank === 1) {
+        crestSvg = '<span class="xp-medal-crest c-1"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M16 44 C8 34, 9 20, 19 13" fill="none" stroke="url(#fbL1)" stroke-width="3.2" stroke-linecap="round"/><path d="M48 44 C56 34, 55 20, 45 13" fill="none" stroke="url(#fbL1)" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="12" cy="36" rx="5" ry="2.6" transform="rotate(-35 12 36)" fill="url(#fbL1)"/><ellipse cx="10" cy="27" rx="5" ry="2.6" transform="rotate(-15 10 27)" fill="url(#fbL1)"/><ellipse cx="14" cy="19" rx="4.6" ry="2.4" transform="rotate(15 14 19)" fill="url(#fbL1)"/><ellipse cx="52" cy="36" rx="5" ry="2.6" transform="rotate(35 52 36)" fill="url(#fbL1)"/><ellipse cx="54" cy="27" rx="5" ry="2.6" transform="rotate(15 54 27)" fill="url(#fbL1)"/><ellipse cx="50" cy="19" rx="4.6" ry="2.4" transform="rotate(-15 50 19)" fill="url(#fbL1)"/><circle cx="32" cy="32" r="15" fill="url(#fbL1)" stroke="#fef08a" stroke-width="2.2"/><circle cx="32" cy="32" r="11" fill="#78350f" stroke="#fde047" stroke-width="1.2"/><polygon points="32,22 35.1,28.5 42.2,29.5 37,34.4 38.3,41.5 32,38 25.7,41.5 27,34.4 21.8,29.5 28.9,28.5" fill="#fef08a"/></svg></span>';
+      } else if (rank === 2) {
+        crestSvg = '<span class="xp-medal-crest c-2"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><path d="M4 25 L18 20 L21 28 L12 34 L4 31 Z" fill="url(#fbL2)" stroke="#f8fafc" stroke-width="1"/><path d="M60 25 L46 20 L43 28 L52 34 L60 31 Z" fill="url(#fbL2)" stroke="#f8fafc" stroke-width="1"/><path d="M9 35 L19 32 L21 38 L13 42 Z" fill="#94a3b8"/><path d="M55 35 L45 32 L43 38 L51 42 Z" fill="#94a3b8"/><polygon points="32,14 47,22 47,42 32,50 17,42 17,22" fill="url(#fbL2)" stroke="#ffffff" stroke-width="1.8"/><polygon points="32,22 35,28.2 42,29 36.8,33.8 38.2,40.5 32,37 25.8,40.5 27.2,33.8 22,29 29,28.2" fill="#1e293b"/></svg></span>';
+      } else if (rank === 3) {
+        crestSvg = '<span class="xp-medal-crest c-3"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fed7aa"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><polygon points="32,10 49,17 54,34 45,49 32,55 19,49 10,34 15,17" fill="url(#fbL3)" stroke="#fdba74" stroke-width="2"/><polygon points="32,16 44,22 48,34 41,45 32,49 23,45 16,34 20,22" fill="#431407" stroke="#fb923c" stroke-width="1.2"/><polygon points="32,22 35.1,28.5 42.2,29.5 37,34.4 38.3,41.5 32,38 25.7,41.5 27,34.4 21.8,29.5 28.9,28.5" fill="#ffedd5"/></svg></span>';
+      }
+      var avIdUse = item.avatarId || "";
+      if (isMe && !avIdUse && typeof window.fbGetMyAvatarId === "function") avIdUse = window.fbGetMyAvatarId();
+      var avContent = '<span style="font-size:18px;">🎓</span>';
+      if (avIdUse && typeof window.fbGetAvatarHtml === "function") {
+        var gAv = window.fbGetAvatarHtml(avIdUse);
+        if (gAv) avContent = gAv;
+      }
+      var rCls = rank <= 3 ? (" rank-" + rank) : "";
+      var bCls = rank <= 3 ? (" b-" + rank) : " b-n";
+      var badgeHtml = crestSvg +
+        '<span class="xp-av-box' + rCls + '">' +
+        '  <span class="xp-av-inner">' + avContent + '</span>' +
+        '  <span class="xp-av-badge' + bCls + '">' + rank + '</span>' +
+        '</span>';
+
+      var rowLvl = getItemLevel(item);
+      var rowStreak = Math.max(0, parseInt(item.streak || 0, 10) || 0);
+      var rowBest = Math.max(rowStreak, parseInt(item.bestStreak || 0, 10) || 0);
+      if (isMe) {
+        try {
+          var rgm = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+          var som = JSON.parse(rgm(myCls === "10th" ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
+          if (som && typeof som.streak === "number") rowStreak = Math.max(0, som.streak);
+          if (som && typeof som.bestStreak === "number") rowBest = Math.max(rowBest, som.bestStreak);
+          if (rowStreak > rowBest) rowBest = rowStreak;
+        } catch (e) {}
+      }
+      var msBadgeHtml = "";
+      if (typeof window.fbRenderStreakBadge === "function") {
+        var svgB = window.fbRenderStreakBadge(rowBest, 21);
+        if (svgB) msBadgeHtml = " " + svgB;
+      } else if (rowBest >= 100) {
+        msBadgeHtml = ' <span class="xp-ms-badge" title="Legend • 100+ दिन">👑</span>';
+      }
+      row.innerHTML =
+        '<div class="xp-pw-rleft">' + badgeHtml +
+        '  <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">' +
+        '    <div style="display:flex;align-items:center;gap:4px;min-width:0;"><span class="xp-pw-name"></span>' + msBadgeHtml + '</div>' +
+        '    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
+        '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.4);color:#fde047;line-height:1.35;">🏅 Lv ' + rowLvl + '</span>' +
+        '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(249,115,22,0.16);border:1px solid rgba(251,146,60,0.4);color:#fdba74;line-height:1.35;">🔥 ' + rowStreak + ' दिन</span>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="xp-pw-rright">' +
+        '  <span class="xp-pw-pts">' + (item.xp || 0) + '</span>' +
+        '  <span class="xp-pw-chip">XP</span>' +
+        '</div>';
+      row.querySelector(".xp-pw-name").textContent = item.name || "Student";
+      row.onclick = (function (stItem, rNum, lNum, sDays, bDays, isCurrent) {
+        return function () {
+          if (isCurrent && typeof window.fbOpenProfilePage === "function") {
+            window.fbOpenProfilePage();
+            return;
+          }
+          window.fbOpenPublicProfileModal({
+            id: stItem.id,
+            fbId: stItem.fbId || "",
+            name: stItem.name || "Student",
+            cls: stItem.cls || myCls,
+            xp: stItem.xp || 0,
+            rank: rNum,
+            level: lNum,
+            streak: sDays,
+            bestStreak: bDays,
+            avatarId: stItem.avatarId || "",
+            stats: stItem.stats || null,
+            solved: stItem.solved || 0,
+            acc: stItem.acc || 0
+          });
+        };
+      })(item, rank, rowLvl, rowStreak, rowBest, isMe);
+      listEl.appendChild(row);
+    });
+  }
+
   window.openXpLeaderboard = async function () {
     hideAllScreens();
     setActiveNav("xp");
@@ -1444,162 +1671,20 @@
       });
 
       var season = await syncSeasonState(rows);
-      var myIdx = rows.findIndex(function (r) { return r && r.id === uid; });
-      var total = rows.length || 1;
-      var myRank = myIdx !== -1 ? myIdx + 1 : 1;
       var seasonNum = parseInt(season.number, 10) || 1;
       var myLevel = (seasonNum <= 1) ? 1 : Math.max(1, parseInt(season.levels && season.levels[uid], 10) || 1);
       window.fbLeaderboardLevel = myLevel;
       try { localStorage.setItem("fb_leaderboard_level_v1", String(myLevel)); } catch (e) {}
 
-      /* Render Podium Level Carousel */
-      var shieldsHtml = "";
-      [-2, -1, 0, 1, 2].forEach(function (offset) {
-        var lvl = myLevel + offset;
-        if (lvl < 1) {
-          shieldsHtml += '<div class="xp-lvl-shield xp-lvl-side-far" style="visibility:hidden;"><div class="shield-body">-</div></div>';
-          return;
-        }
-        var cls = offset === 0 ? "xp-lvl-center" : (Math.abs(offset) === 1 ? "xp-lvl-side-near" : "xp-lvl-side-far");
-        if (offset > 0) cls += " xp-lvl-locked";
-        shieldsHtml += '<div class="xp-lvl-shield ' + cls + '"><div class="shield-body">' + lvl + '</div></div>';
-      });
-      podiumEl.innerHTML =
-        '<div class="xp-podium-beam"><div class="xp-podium-cap-top"></div><div class="xp-podium-cap-bot"></div></div>' +
-        '<div class="xp-level-row">' + shieldsHtml + '</div>' +
-        '<div class="xp-lvl-label">Level ' + myLevel + '</div>' +
-        '<div class="xp-lvl-sub">⚡ ' + myXP + ' XP • ' + getLevelInfo(myXP) + '</div>';
-
-      /* Render 10-Day Countdown + 3-Zone Graph */
-      var b = getZoneBounds(total);
-      var pct = getMarkerPercent(myRank, total);
-      var myZone = getZoneForRank(myRank, total);
-      var zoneColor = myZone === "promotion" ? "#4ade80" : (myZone === "safety" ? "#fbbf24" : "#f87171");
-      var leftLabel = total;
-      var midLabel = b.safetyEnd;
-      var proLabel = b.promoEnd;
-
-      zoneEl.innerHTML =
-        '<div class="xp-update-banner">' +
-        '  <small>Leaderboard updates in</small>' +
-        '  <strong>' + formatCountdown(season.endAt) + '</strong>' +
-        '  <button type="button" class="xp-zone-info-dot" onclick="showXpZoneRules()">i</button>' +
-        '</div>' +
-        '<div class="xp-zone-labels">' +
-        '  <span class="xp-z-dem">Demotion zone</span>' +
-        '  <span class="xp-z-saf">Safety zone</span>' +
-        '  <span class="xp-z-pro">Promotion zone</span>' +
-        '</div>' +
-        '<div class="xp-zone-graph">' +
-        '  <div class="xp-zg-dem"></div>' +
-        '  <div class="xp-zg-saf"></div>' +
-        '  <div class="xp-zg-pro"></div>' +
-        '  <div class="xp-rank-marker" style="left:' + pct + '%;">' +
-        '    <div class="xp-rank-pill" style="border-color:' + zoneColor + ';">Rank: ' + myRank + '</div>' +
-        '    <div class="xp-rank-stem" style="background:' + zoneColor + ';"></div>' +
-        '    <div class="xp-rank-dot" style="background:' + zoneColor + ';"></div>' +
-        '  </div>' +
-        '</div>' +
-        '<div class="xp-zone-scale">' +
-        '  <span>' + leftLabel + '</span><span>Ranks</span>' +
-        '  <span>' + midLabel + '</span><span>Ranks</span>' +
-        '  <span>' + proLabel + '</span><span>Ranks</span><span>1</span>' +
-        '</div>';
-
-      /* Render Clean Single-Line PW-Style Ranking List */
-      listEl.innerHTML = "";
-      if (rows.length === 0) {
-        listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Abhi koi ranking data nahi hai.</p>';
-        return;
-      }
-      rows.slice(0, 50).forEach(function (item, idx) {
-        var row = document.createElement("div");
-        var isMe = item.id === uid;
-        row.className = "xp-pw-row" + (isMe ? " xp-pw-me" : "");
-        var rank = idx + 1;
-        var crestSvg = "";
-        if (rank === 1) {
-          crestSvg = '<span class="xp-medal-crest c-1"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M16 44 C8 34, 9 20, 19 13" fill="none" stroke="url(#fbL1)" stroke-width="3.2" stroke-linecap="round"/><path d="M48 44 C56 34, 55 20, 45 13" fill="none" stroke="url(#fbL1)" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="12" cy="36" rx="5" ry="2.6" transform="rotate(-35 12 36)" fill="url(#fbL1)"/><ellipse cx="10" cy="27" rx="5" ry="2.6" transform="rotate(-15 10 27)" fill="url(#fbL1)"/><ellipse cx="14" cy="19" rx="4.6" ry="2.4" transform="rotate(15 14 19)" fill="url(#fbL1)"/><ellipse cx="52" cy="36" rx="5" ry="2.6" transform="rotate(35 52 36)" fill="url(#fbL1)"/><ellipse cx="54" cy="27" rx="5" ry="2.6" transform="rotate(15 54 27)" fill="url(#fbL1)"/><ellipse cx="50" cy="19" rx="4.6" ry="2.4" transform="rotate(-15 50 19)" fill="url(#fbL1)"/><circle cx="32" cy="32" r="15" fill="url(#fbL1)" stroke="#fef08a" stroke-width="2.2"/><circle cx="32" cy="32" r="11" fill="#78350f" stroke="#fde047" stroke-width="1.2"/><polygon points="32,22 35.1,28.5 42.2,29.5 37,34.4 38.3,41.5 32,38 25.7,41.5 27,34.4 21.8,29.5 28.9,28.5" fill="#fef08a"/></svg></span>';
-        } else if (rank === 2) {
-          crestSvg = '<span class="xp-medal-crest c-2"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><path d="M4 25 L18 20 L21 28 L12 34 L4 31 Z" fill="url(#fbL2)" stroke="#f8fafc" stroke-width="1"/><path d="M60 25 L46 20 L43 28 L52 34 L60 31 Z" fill="url(#fbL2)" stroke="#f8fafc" stroke-width="1"/><path d="M9 35 L19 32 L21 38 L13 42 Z" fill="#94a3b8"/><path d="M55 35 L45 32 L43 38 L51 42 Z" fill="#94a3b8"/><polygon points="32,14 47,22 47,42 32,50 17,42 17,22" fill="url(#fbL2)" stroke="#ffffff" stroke-width="1.8"/><polygon points="32,22 35,28.2 42,29 36.8,33.8 38.2,40.5 32,37 25.8,40.5 27.2,33.8 22,29 29,28.2" fill="#1e293b"/></svg></span>';
-        } else if (rank === 3) {
-          crestSvg = '<span class="xp-medal-crest c-3"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fed7aa"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><polygon points="32,10 49,17 54,34 45,49 32,55 19,49 10,34 15,17" fill="url(#fbL3)" stroke="#fdba74" stroke-width="2"/><polygon points="32,16 44,22 48,34 41,45 32,49 23,45 16,34 20,22" fill="#431407" stroke="#fb923c" stroke-width="1.2"/><polygon points="32,22 35.1,28.5 42.2,29.5 37,34.4 38.3,41.5 32,38 25.7,41.5 27,34.4 21.8,29.5 28.9,28.5" fill="#ffedd5"/></svg></span>';
-        }
-        var avIdUse = item.avatarId || "";
-        if (isMe && !avIdUse && typeof window.fbGetMyAvatarId === "function") avIdUse = window.fbGetMyAvatarId();
-        var avContent = '<span style="font-size:18px;">🎓</span>';
-        if (avIdUse && typeof window.fbGetAvatarHtml === "function") {
-          var gAv = window.fbGetAvatarHtml(avIdUse);
-          if (gAv) avContent = gAv;
-        }
-        var rCls = rank <= 3 ? (" rank-" + rank) : "";
-        var bCls = rank <= 3 ? (" b-" + rank) : " b-n";
-        var badgeHtml = crestSvg +
-          '<span class="xp-av-box' + rCls + '">' +
-          '  <span class="xp-av-inner">' + avContent + '</span>' +
-          '  <span class="xp-av-badge' + bCls + '">' + rank + '</span>' +
-          '</span>';
-
-        var rowLvl = Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
-        if (isMe) rowLvl = myLevel;
-        var rowStreak = Math.max(0, parseInt(item.streak || 0, 10) || 0);
-        var rowBest = Math.max(rowStreak, parseInt(item.bestStreak || 0, 10) || 0);
-        if (isMe) {
-          try {
-            var rgm = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
-            var som = JSON.parse(rgm(myCls === "10th" ? "fb_study_streak_v1__c10" : "fb_study_streak_v1") || "{}");
-            if (som && typeof som.streak === "number") rowStreak = Math.max(0, som.streak);
-            if (som && typeof som.bestStreak === "number") rowBest = Math.max(rowBest, som.bestStreak);
-            if (rowStreak > rowBest) rowBest = rowStreak;
-          } catch (e) {}
-        }
-        var msBadgeHtml = "";
-        if (typeof window.fbRenderStreakBadge === "function") {
-          var svgB = window.fbRenderStreakBadge(rowBest, 21);
-          if (svgB) msBadgeHtml = " " + svgB;
-        } else if (rowBest >= 100) {
-          msBadgeHtml = ' <span class="xp-ms-badge" title="Legend • 100+ दिन">👑</span>';
-        }
-        row.innerHTML =
-          '<div class="xp-pw-rleft">' + badgeHtml +
-          '  <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">' +
-          '    <div style="display:flex;align-items:center;gap:4px;min-width:0;"><span class="xp-pw-name"></span>' + msBadgeHtml + '</div>' +
-          '    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
-          '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(250,204,21,0.16);border:1px solid rgba(250,204,21,0.4);color:#fde047;line-height:1.35;">🏅 Lv ' + rowLvl + '</span>' +
-          '      <span style="font-size:10px;font-weight:800;padding:1px 6px;border-radius:99px;background:rgba(249,115,22,0.16);border:1px solid rgba(251,146,60,0.4);color:#fdba74;line-height:1.35;">🔥 ' + rowStreak + ' दिन</span>' +
-          '    </div>' +
-          '  </div>' +
-          '</div>' +
-          '<div class="xp-pw-rright">' +
-          '  <span class="xp-pw-pts">' + (item.xp || 0) + '</span>' +
-          '  <span class="xp-pw-chip">XP</span>' +
-          '</div>';
-        row.querySelector(".xp-pw-name").textContent = item.name || "Student";
-        row.onclick = (function (stItem, rNum, lNum, sDays, bDays, isCurrent) {
-          return function () {
-            if (isCurrent && typeof window.fbOpenProfilePage === "function") {
-              window.fbOpenProfilePage();
-              return;
-            }
-            window.fbOpenPublicProfileModal({
-              id: stItem.id,
-              fbId: stItem.fbId || "",
-              name: stItem.name || "Student",
-              cls: stItem.cls || myCls,
-              xp: stItem.xp || 0,
-              rank: rNum,
-              level: lNum,
-              streak: sDays,
-              bestStreak: bDays,
-              avatarId: stItem.avatarId || "",
-              stats: stItem.stats || null,
-              solved: stItem.solved || 0,
-              acc: stItem.acc || 0
-            });
-          };
-        })(item, rank, rowLvl, rowStreak, rowBest, isMe);
-        listEl.appendChild(row);
-      });
+      _fbLbCache = {
+        rows: rows,
+        season: season,
+        uid: uid,
+        myCls: myCls,
+        myXP: myXP,
+        myLevel: myLevel
+      };
+      renderLeaderboardForLevel(myLevel);
     } catch (e) {
       listEl.innerHTML = '<p style="color:#f87171;font-size:13px;">Internet slow hai, XP list load nahi ho saki.</p>';
     }
