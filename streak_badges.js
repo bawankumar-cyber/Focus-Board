@@ -1,4 +1,4 @@
-/* Focus Board — Premium 3D Animated Streak Milestone Badges (v=4: 1Y to 10Y Mythic King) */
+/* Focus Board — Premium 3D Animated Streak Milestone Badges (v=5: Mirror Fix + 1Y to 10Y Mythic King) */
 (function () {
   "use strict";
 
@@ -9,20 +9,20 @@
     if (document.getElementById(STYLE_ID)) return;
     var css = [
       ".fb-sb-wrap{display:inline-flex;align-items:center;justify-content:center;position:relative;perspective:180px;vertical-align:middle;flex-shrink:0;overflow:visible;cursor:help;}",
-      ".fb-sb-inner{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;transform-style:preserve-3d;will-change:transform,filter;}",
+      ".fb-sb-inner{display:inline-flex;align-items:center;justify-content:center;width:100%;height:100%;transform-style:preserve-3d;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform,filter;}",
       ".fb-sb-svg{width:100%;height:100%;display:block;overflow:visible;}",
       /* Legend: Continuous 360° 3D Spin + Royal Golden Halo */
-      ".fb-sb-legend .fb-sb-inner{animation:fbSbSpin360 3.2s linear infinite, fbSbGlowLegend 2.1s ease-in-out infinite;}",
+      ".fb-sb-legend .fb-sb-inner{animation:fbSbSway3D 3.2s ease-in-out infinite, fbSbGlowLegend 2.1s ease-in-out infinite;}",
       /* Monthly Master: 3D Diamond Spin + Bright Gold Pulse */
-      ".fb-sb-monthly .fb-sb-inner{animation:fbSbSpin360 4.4s ease-in-out infinite, fbSbGlowGold 2.4s ease-in-out infinite;}",
+      ".fb-sb-monthly .fb-sb-inner{animation:fbSbSway3D 3.8s ease-in-out infinite, fbSbGlowGold 2.4s ease-in-out infinite;}",
       /* Fortnight Fighter: 3D Silver Swing/Spin + Ice Shimmer */
       ".fb-sb-fortnight .fb-sb-inner{animation:fbSbSway3D 3.8s ease-in-out infinite, fbSbGlowSilver 2.6s ease-in-out infinite;}",
       /* Week Warrior: 3D Bronze Tilt + Amber Spark */
       ".fb-sb-week .fb-sb-inner{animation:fbSbSway3D 4.2s ease-in-out infinite, fbSbGlowBronze 2.8s ease-in-out infinite;}",
       /* 1Y to 9Y Veteran Badges: 3D Spin + Glowing Aura */
-      ".fb-sb-y1 .fb-sb-inner,.fb-sb-y2 .fb-sb-inner,.fb-sb-y3 .fb-sb-inner,.fb-sb-y4 .fb-sb-inner,.fb-sb-y5 .fb-sb-inner,.fb-sb-y6 .fb-sb-inner,.fb-sb-y7 .fb-sb-inner,.fb-sb-y8 .fb-sb-inner,.fb-sb-y9 .fb-sb-inner{animation:fbSbSpin360 3.4s ease-in-out infinite, fbSbPulseYear 2s ease-in-out infinite;}",
+      ".fb-sb-y1 .fb-sb-inner,.fb-sb-y2 .fb-sb-inner,.fb-sb-y3 .fb-sb-inner,.fb-sb-y4 .fb-sb-inner,.fb-sb-y5 .fb-sb-inner,.fb-sb-y6 .fb-sb-inner,.fb-sb-y7 .fb-sb-inner,.fb-sb-y8 .fb-sb-inner,.fb-sb-y9 .fb-sb-inner{animation:fbSbSway3D 3.4s ease-in-out infinite, fbSbPulseYear 2s ease-in-out infinite;}",
       /* 10Y Mythic King: Fast 3D Spin + Intense Golden-Fire Halo */
-      ".fb-sb-y10 .fb-sb-inner{animation:fbSbSpin360 2.4s linear infinite, fbSbGlowKing 1.5s ease-in-out infinite;}",
+      ".fb-sb-y10 .fb-sb-inner{animation:fbSbSway3D 2.4s ease-in-out infinite, fbSbGlowKing 1.5s ease-in-out infinite;}",
       /* Sparkling glint star on top corner */
       ".fb-sb-glint{position:absolute;top:-2px;right:-2px;width:36%;height:36%;border-radius:50%;pointer-events:none;background:radial-gradient(circle,#ffffff 0%,rgba(255,255,255,0.85) 28%,rgba(254,240,138,0) 72%);opacity:0;animation:fbSbSparkle 2.4s ease-in-out infinite;}",
       ".fb-sb-legend .fb-sb-glint{animation-duration:1.7s;}",
@@ -31,7 +31,7 @@
       ".fb-sb-week .fb-sb-glint{animation-duration:2.8s;animation-delay:0.9s;}",
       ".fb-sb-y10 .fb-sb-glint{width:46%;height:46%;animation-duration:1.1s;}",
       "@keyframes fbSbSpin360{0%{transform:rotateX(10deg) rotateY(0deg);}50%{transform:rotateX(-6deg) rotateY(180deg);}100%{transform:rotateX(10deg) rotateY(360deg);}}",
-      "@keyframes fbSbSway3D{0%{transform:rotateX(6deg) rotateY(-28deg) scale(1);}50%{transform:rotateX(-6deg) rotateY(28deg) scale(1.06);}100%{transform:rotateX(6deg) rotateY(-28deg) scale(1);}}",
+      "@keyframes fbSbSway3D{0%{transform:rotateX(6deg) rotateY(-20deg) scale(1);}50%{transform:rotateX(-6deg) rotateY(20deg) scale(1.06);}100%{transform:rotateX(6deg) rotateY(-20deg) scale(1);}}",
       "@keyframes fbSbPulseYear{0%,100%{filter:drop-shadow(0 0 4px rgba(255,255,255,0.45));}50%{filter:drop-shadow(0 0 9px rgba(255,255,255,0.9));}}",
       "@keyframes fbSbGlowKing{0%,100%{filter:drop-shadow(0 0 5px #facc15) drop-shadow(0 0 12px #f59e0b);}50%{filter:drop-shadow(0 0 10px #fef08a) drop-shadow(0 0 20px #ea580c);}}",
       "@keyframes fbSbGlowLegend{0%,100%{filter:drop-shadow(0 0 3px rgba(251,191,36,0.75)) drop-shadow(0 0 8px rgba(245,158,11,0.45));}50%{filter:drop-shadow(0 0 6px rgba(254,240,138,1)) drop-shadow(0 0 13px rgba(251,191,36,0.85));}}",
