@@ -1,4 +1,4 @@
-/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru (v31) */
+/* Focus Board - App Lock, Mobile/Gmail + Unlimited Password Login, PW 3-Line Drawer, 1-Line Bottom Nav, XP & AI Guru */
 (function () {
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
@@ -64,15 +64,6 @@
     return prof;
   }
 
-  function getMyAvatarIdSafe() {
-    try {
-      if (typeof window.fbGetMyAvatarId === "function") return window.fbGetMyAvatarId() || "b1";
-      return localStorage.getItem("fb_profile_avatar_v1") || "b1";
-    } catch (e) {
-      return "b1";
-    }
-  }
-
   function getTotalXP() {
     try {
       var saved = localStorage.getItem("studentXP");
@@ -109,7 +100,6 @@
       var ln = parseInt(window.fbLeaderboardLevel || localStorage.getItem("fb_leaderboard_level_v1") || "1", 10);
       if (ln >= 1) myLvlNum = ln;
     } catch (e) {}
-    var myAvatarId = getMyAvatarIdSafe();
 
     var xpPayload = {
       id: uid,
@@ -120,7 +110,6 @@
       lvlNum: myLvlNum,
       streak: myStreakDays,
       bestStreak: myBestStreak,
-      avatarId: myAvatarId,
       updatedAt: Date.now()
     };
 
@@ -143,7 +132,6 @@
           lvlNum: myLvlNum,
           streak: myStreakDays,
           bestStreak: myBestStreak,
-          avatarId: myAvatarId,
           updatedAt: Date.now()
         };
         var realSolvedCount = (Number(stats && stats.correct) || 0) + (Number(stats && stats.wrong) || 0);
@@ -166,10 +154,7 @@
       localStorage.setItem("studentXP", String(updated));
     } catch (e) {}
     renderHomeXP();
-    if (!window.__fbXpLoadBound) {
-      window.__fbXpLoadBound = true;
-      window.addEventListener("load", function () { setTimeout(renderHomeXP, 500); setTimeout(renderHomeXP, 1300); });
-    }
+  if (!window.__fbXpLoadBound) { window.__fbXpLoadBound = true; window.addEventListener("load", function () { setTimeout(renderHomeXP, 500); setTimeout(renderHomeXP, 1300); }); }
     syncUserToFirebase(updated);
     return updated;
   }
@@ -250,6 +235,7 @@
     } else if (actions) {
       if (badge.parentNode !== actions) actions.insertBefore(badge, actions.firstChild);
     } else {
+      // Wait briefly for header/streak button to mount instead of polluting student name bar
       if (!window.__fbXpMountRetry) {
         window.__fbXpMountRetry = 1;
         setTimeout(function () { window.__fbXpMountRetry = 0; renderHomeXP(); }, 350);
@@ -267,7 +253,7 @@
     if (pf) pf.classList.add("hidden");
   }
 
-  /* ---------- APP LOCK ---------- */
+  /* ---------- APP LOCK (UNLIMITED PASSWORD: LETTERS, NUMBERS, SYMBOLS) ---------- */
   window.togglePassVis = function (inputId) {
     var inp = document.getElementById(inputId);
     if (inp) inp.type = inp.type === "password" ? "text" : "password";
@@ -601,7 +587,6 @@
         localStorage.setItem("focusBoardStudentId", userKey);
         localStorage.setItem("focusBoardPass", enteredPass);
         localStorage.setItem("studentXP", String(restoredXP));
-        if (remote.avatarId) localStorage.setItem("fb_profile_avatar_v1", remote.avatarId);
         if (remote.stats && typeof saveStats === "function") {
           saveStats(remote.stats);
         }
@@ -749,7 +734,7 @@
     if (msg) msg.textContent = "✓ Profile save ho gaya!";
   };
 
-  /* ---------- XP LEADERBOARD (TOP 3 ROYAL CREST + RIBBON MEDAL + AVATAR-FIRST) ---------- */
+  /* ---------- XP LEADERBOARD (PW-STYLE DARK THEME + 10-DAY ZONES) ---------- */
   function ensureXpPwStyles() {
     if (document.getElementById("xpPwStyles")) return;
     var st = document.createElement("style");
@@ -888,59 +873,87 @@
         display: flex; align-items: center; justify-content: space-between;
         background: rgba(30,41,59,0.88);
         border: 1px solid rgba(148,163,184,0.16);
-        border-radius: 14px; padding: 9px 10px; margin-bottom: 9px;
+        border-radius: 14px; padding: 10px 12px; margin-bottom: 9px;
+        cursor: pointer; transition: transform 0.12s ease, border-color 0.15s ease;
       }
+      .xp-pw-row:active { transform: scale(0.985); }
+      .fb-pub-prof-ov {
+        position: fixed; inset: 0; z-index: 100250;
+        background: #070b14; color: #f8fafc;
+        overflow-y: auto; -webkit-overflow-scrolling: touch;
+        display: flex; flex-direction: column;
+      }
+      .fb-pub-prof-top {
+        position: sticky; top: 0; z-index: 10;
+        display: flex; align-items: center; gap: 10px;
+        padding: calc(env(safe-area-inset-top, 0px) + 12px) 16px 12px;
+        background: linear-gradient(90deg,#252068 0%,#172554 100%);
+        border-bottom: 1px solid rgba(165,180,252,0.18);
+      }
+      .fb-pub-prof-back {
+        width: 36px; height: 36px; border-radius: 10px;
+        border: 1px solid rgba(148,163,184,0.28);
+        background: rgba(30,41,59,0.85); color: #f8fafc;
+        font-size: 20px; font-weight: 700; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+      }
+      .fb-pub-prof-body {
+        width: 100%; max-width: 480px; margin: 0 auto; padding: 0 0 36px; box-sizing: border-box;
+      }
+      .fb-pub-prof-hero {
+        background: linear-gradient(165deg,#252068 0%,#172554 58%,#111c3a 100%);
+        padding: 24px 16px 24px; border-radius: 0 0 28px 28px;
+        border-bottom: 1.5px solid rgba(251,191,36,0.38);
+        box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+        position: relative; overflow: hidden; text-align: center;
+      }
+      .fb-pub-prof-hero.fb-theme-y1{background:linear-gradient(165deg,#450a0a 0%,#7f1d1d 55%,#1f0909 100%)!important;border-bottom-color:#f87171!important;}
+      .fb-pub-prof-hero.fb-theme-y2{background:linear-gradient(165deg,#2e1065 0%,#4c1d95 55%,#130a24 100%)!important;border-bottom-color:#c084fc!important;}
+      .fb-pub-prof-hero.fb-theme-y3{background:linear-gradient(165deg,#022c22 0%,#065f46 55%,#041712 100%)!important;border-bottom-color:#34d399!important;}
+      .fb-pub-prof-hero.fb-theme-y4{background:linear-gradient(165deg,#082f49 0%,#0369a1 55%,#061826 100%)!important;border-bottom-color:#38bdf8!important;}
+      .fb-pub-prof-hero.fb-theme-y5{background:linear-gradient(165deg,#500724 0%,#831843 55%,#1c0610 100%)!important;border-bottom-color:#f472b6!important;}
+      .fb-pub-prof-hero.fb-theme-y6{background:linear-gradient(165deg,#431407 0%,#9a3412 55%,#1a0a04 100%)!important;border-bottom-color:#fb923c!important;}
+      .fb-pub-prof-hero.fb-theme-y7{background:linear-gradient(165deg,#083344 0%,#0e7490 55%,#05171f 100%)!important;border-bottom-color:#22d3ee!important;}
+      .fb-pub-prof-hero.fb-theme-y8{background:linear-gradient(165deg,#4c0519 0%,#9f1239 55%,#1a050b 100%)!important;border-bottom-color:#fb7185!important;}
+      .fb-pub-prof-hero.fb-theme-y9{background:linear-gradient(165deg,#18181b 0%,#422006 55%,#09090b 100%)!important;border-bottom-color:#facc15!important;}
+      .fb-pub-prof-hero.fb-theme-y10{background:linear-gradient(165deg,#09090b 0%,#451a03 45%,#78350f 100%)!important;border-bottom:2px solid #fde047!important;box-shadow:0 0 42px rgba(250,204,21,0.45)!important;}
+      .fb-pub-av-wrap { position: relative; width: 112px; height: 112px; margin: 14px auto 14px; }
+      .fb-pub-av-circle {
+        width: 112px; height: 112px; border-radius: 50%; overflow: hidden;
+        border: 3px solid #67d5ff; background: #1e293b;
+        display: flex; align-items: center; justify-content: center;
+        box-shadow: 0 0 18px rgba(103,213,255,0.35), 0 8px 24px rgba(0,0,0,0.4);
+        position: relative; z-index: 2;
+      }
+      .fb-pub-av-circle img, .fb-pub-av-circle svg { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+      .fb-pub-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; text-align: left; }
+      .fb-pub-stat {
+        background: rgba(255,255,255,0.08); border: 1px solid rgba(199,210,254,0.24);
+        border-radius: 16px; padding: 14px; backdrop-filter: blur(6px);
+      }
+      .fb-pub-stat-lbl { font-size: 12px; color: #c7d2fe; font-weight: 600; margin-bottom: 6px; }
+      .fb-pub-stat-val { font-size: 20px; font-weight: 800; color: #ffffff; display: flex; align-items: center; gap: 6px; }
       .xp-pw-row.xp-pw-me {
         border: 1.5px solid #38bdf8;
         background: rgba(56,189,248,0.14);
         box-shadow: 0 0 14px rgba(56,189,248,0.2);
       }
-      .xp-pw-rleft { display: flex; align-items: center; gap: 10px; min-width: 0; }
-      .xp-top-crest {
-        width: 44px; height: 44px; flex-shrink: 0;
+      .xp-pw-rleft { display: flex; align-items: center; gap: 12px; min-width: 0; }
+      .xp-rank-hex {
+        width: 34px; height: 34px; flex-shrink: 0;
         display: flex; align-items: center; justify-content: center;
+        font-weight: 900; font-size: 14px; color: #0f172a;
+        clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
       }
-      .xp-top-crest.c1 { filter: drop-shadow(0 0 8px rgba(250,204,21,0.65)); }
-      .xp-top-crest.c2 { filter: drop-shadow(0 0 8px rgba(226,232,240,0.55)); }
-      .xp-top-crest.c3 { filter: drop-shadow(0 0 8px rgba(251,146,60,0.55)); }
-      .xp-av-wrap { position: relative; width: 46px; height: 46px; flex-shrink: 0; }
-      .xp-av-circle {
-        width: 46px; height: 46px; border-radius: 50%; overflow: hidden;
+      .xp-hex-1 { background: linear-gradient(135deg,#fde047,#f59e0b); }
+      .xp-hex-2 { background: linear-gradient(135deg,#60a5fa,#2563eb); color: #ffffff; }
+      .xp-hex-3 { background: linear-gradient(135deg,#4ade80,#16a34a); color: #ffffff; }
+      .xp-rank-sq {
+        width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px;
         display: flex; align-items: center; justify-content: center;
-        background: linear-gradient(135deg, #334155, #1e293b);
-        border: 2px solid rgba(148,163,184,0.45);
-        color: #f8fafc; font-weight: 800; font-size: 15px;
+        font-weight: 800; font-size: 13px; color: #cbd5e1;
+        background: rgba(15,23,42,0.85); border: 1px solid rgba(148,163,184,0.25);
       }
-      .xp-av-circle img, .xp-av-circle svg {
-        width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block;
-      }
-      .xp-av-wrap.rank-1 .xp-av-circle {
-        border: 2.5px solid #fde047;
-        box-shadow: 0 0 14px rgba(250,204,21,0.72), 0 0 4px rgba(253,224,71,0.9);
-      }
-      .xp-av-wrap.rank-2 .xp-av-circle {
-        border: 2.5px solid #e2e8f0;
-        box-shadow: 0 0 12px rgba(226,232,240,0.62), 0 0 4px rgba(248,250,252,0.85);
-      }
-      .xp-av-wrap.rank-3 .xp-av-circle {
-        border: 2.5px solid #fb923c;
-        box-shadow: 0 0 12px rgba(251,146,60,0.62), 0 0 4px rgba(253,186,116,0.85);
-      }
-      .xp-av-ribbon {
-        position: absolute; right: -5px; bottom: -6px;
-        width: 24px; height: 26px; display: flex;
-        align-items: center; justify-content: center;
-        pointer-events: none;
-        filter: drop-shadow(0 2px 4px rgba(0,0,0,0.6));
-      }
-      .xp-av-badge {
-        position: absolute; right: -3px; bottom: -2px;
-        min-width: 18px; height: 18px; padding: 0 4px; border-radius: 999px;
-        display: flex; align-items: center; justify-content: center;
-        font-size: 10px; font-weight: 900; line-height: 1;
-        border: 1.5px solid #0f172a; box-sizing: border-box;
-      }
-      .xp-av-badge.b-other { background: #1e293b; color: #e2e8f0; border-color: rgba(148,163,184,0.45); }
       .xp-pw-name {
         font-size: 14.5px; font-weight: 700; color: #f8fafc;
         white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -998,99 +1011,75 @@
     return Math.max(58, Math.min(93, 58 + pPos * 33));
   }
 
-  function getTopCrestSvg(r) {
-    if (r === 1) {
-      return (
-        '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">' +
-        '<defs>' +
-        '<linearGradient id="c1g" x1="0" y1="0" x2="1" y2="1">' +
-        '<stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/>' +
-        '</linearGradient>' +
-        '<linearGradient id="c1d" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0%" stop-color="#fde047"/><stop offset="100%" stop-color="#92400e"/>' +
-        '</linearGradient>' +
-        '</defs>' +
-        '<path d="M18 19 L22 7 L32 15 L42 7 L46 19 Z" fill="url(#c1g)" stroke="#78350f" stroke-width="1.2" stroke-linejoin="round"/>' +
-        '<circle cx="22" cy="7" r="2.2" fill="#fef9c3"/><circle cx="32" cy="6" r="2.5" fill="#fef9c3"/><circle cx="42" cy="7" r="2.2" fill="#fef9c3"/>' +
-        '<path d="M10 34 C8 25 12 18 17 16 M8 42 C10 49 16 55 26 57 M54 34 C56 25 52 18 47 16 M56 42 C54 49 48 55 38 57" fill="none" stroke="url(#c1g)" stroke-width="3.2" stroke-linecap="round"/>' +
-        '<ellipse cx="10" cy="30" rx="4.2" ry="2" transform="rotate(-35 10 30)" fill="url(#c1g)"/>' +
-        '<ellipse cx="10" cy="39" rx="4.2" ry="2" transform="rotate(-10 10 39)" fill="url(#c1g)"/>' +
-        '<ellipse cx="14" cy="48" rx="4.2" ry="2" transform="rotate(25 14 48)" fill="url(#c1g)"/>' +
-        '<ellipse cx="21" cy="54" rx="4.2" ry="2" transform="rotate(50 21 54)" fill="url(#c1g)"/>' +
-        '<ellipse cx="54" cy="30" rx="4.2" ry="2" transform="rotate(35 54 30)" fill="url(#c1g)"/>' +
-        '<ellipse cx="54" cy="39" rx="4.2" ry="2" transform="rotate(10 54 39)" fill="url(#c1g)"/>' +
-        '<ellipse cx="50" cy="48" rx="4.2" ry="2" transform="rotate(-25 50 48)" fill="url(#c1g)"/>' +
-        '<ellipse cx="43" cy="54" rx="4.2" ry="2" transform="rotate(-50 43 54)" fill="url(#c1g)"/>' +
-        '<circle cx="32" cy="36" r="16.5" fill="url(#c1d)" stroke="#fef08a" stroke-width="2"/>' +
-        '<circle cx="32" cy="36" r="12.5" fill="none" stroke="#fef9c3" stroke-width="1" stroke-dasharray="2.5 2"/>' +
-        '<path d="M32 23.5 L35.2 31.2 L43.5 31.8 L37.1 37.1 L39.1 45.2 L32 40.8 L24.9 45.2 L26.9 37.1 L20.5 31.8 L28.8 31.2 Z" fill="#fef9c3" stroke="#78350f" stroke-width="0.9"/>' +
-        '</svg>'
-      );
-    }
-    if (r === 2) {
-      return (
-        '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">' +
-        '<defs>' +
-        '<linearGradient id="c2g" x1="0" y1="0" x2="1" y2="1">' +
-        '<stop offset="0%" stop-color="#ffffff"/><stop offset="45%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/>' +
-        '</linearGradient>' +
-        '<linearGradient id="c2d" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0%" stop-color="#f1f5f9"/><stop offset="100%" stop-color="#64748b"/>' +
-        '</linearGradient>' +
-        '</defs>' +
-        '<path d="M20 19 L24 9 L32 16 L40 9 L44 19 Z" fill="url(#c2g)" stroke="#334155" stroke-width="1.2" stroke-linejoin="round"/>' +
-        '<path d="M4 26 L20 31 L18 39 L6 35 Z M8 37 L20 39 L19 46 L10 43 Z M60 26 L44 31 L46 39 L58 35 Z M56 37 L44 39 L45 46 L54 43 Z" fill="url(#c2g)" stroke="#334155" stroke-width="0.9" stroke-linejoin="round"/>' +
-        '<polygon points="32,19 47,28 47,44 32,53 17,44 17,28" fill="url(#c2d)" stroke="#f8fafc" stroke-width="1.8"/>' +
-        '<path d="M32 24.5 L35 31.6 L42.8 32.1 L36.8 37.1 L38.6 44.6 L32 40.5 L25.4 44.6 L27.2 37.1 L21.2 32.1 L29 31.6 Z" fill="#ffffff" stroke="#334155" stroke-width="0.9"/>' +
-        '</svg>'
-      );
-    }
-    return (
-      '<svg viewBox="0 0 64 64" width="44" height="44" aria-hidden="true">' +
-      '<defs>' +
-      '<linearGradient id="c3g" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0%" stop-color="#fed7aa"/><stop offset="45%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/>' +
-      '</linearGradient>' +
-      '<linearGradient id="c3d" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="#fb923c"/><stop offset="100%" stop-color="#7c2d12"/>' +
-      '</linearGradient>' +
-      '</defs>' +
-      '<path d="M11 32 C9 23 13 17 18 15 M9 41 C11 48 17 54 27 56 M53 32 C55 23 51 17 46 15 M55 41 C53 48 47 54 37 56" fill="none" stroke="url(#c3g)" stroke-width="3.2" stroke-linecap="round"/>' +
-      '<ellipse cx="10" cy="29" rx="4" ry="2" transform="rotate(-35 10 29)" fill="url(#c3g)"/>' +
-      '<ellipse cx="10" cy="38" rx="4" ry="2" transform="rotate(-10 10 38)" fill="url(#c3g)"/>' +
-      '<ellipse cx="14" cy="47" rx="4" ry="2" transform="rotate(25 14 47)" fill="url(#c3g)"/>' +
-      '<ellipse cx="54" cy="29" rx="4" ry="2" transform="rotate(35 54 29)" fill="url(#c3g)"/>' +
-      '<ellipse cx="54" cy="38" rx="4" ry="2" transform="rotate(10 54 38)" fill="url(#c3g)"/>' +
-      '<ellipse cx="50" cy="47" rx="4" ry="2" transform="rotate(-25 50 47)" fill="url(#c3g)"/>' +
-      '<polygon points="32,16 47.5,25 47.5,43 32,52 16.5,43 16.5,25" fill="url(#c3d)" stroke="#fed7aa" stroke-width="1.8"/>' +
-      '<polygon points="32,20.5 43.5,27.2 43.5,40.8 32,47.5 20.5,40.8 20.5,27.2" fill="none" stroke="#ffedd5" stroke-width="0.9"/>' +
-      '<path d="M32 23.5 L34.9 30.6 L42.6 31.1 L36.7 36.1 L38.5 43.6 L32 39.5 L25.5 43.6 L27.3 36.1 L21.4 31.1 L29.1 30.6 Z" fill="#ffedd5" stroke="#7c2d12" stroke-width="0.9"/>' +
-      '</svg>'
-    );
-  }
 
-  function getRibbonBadgeSvg(r) {
-    var cols = r === 1
-      ? { g1: "#fef08a", g2: "#f59e0b", g3: "#b45309", rib: "#d97706", txt: "#1c1917" }
-      : r === 2
-        ? { g1: "#f8fafc", g2: "#cbd5e1", g3: "#64748b", rib: "#475569", txt: "#0f172a" }
-        : { g1: "#fdba74", g2: "#ea580c", g3: "#9a3412", rib: "#9a3412", txt: "#ffffff" };
-    var id = "xpRibG" + r;
-    return (
-      '<svg viewBox="0 0 28 30" width="24" height="26" aria-hidden="true">' +
-      '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="1" y2="1">' +
-      '<stop offset="0%" stop-color="' + cols.g1 + '"/>' +
-      '<stop offset="55%" stop-color="' + cols.g2 + '"/>' +
-      '<stop offset="100%" stop-color="' + cols.g3 + '"/>' +
-      '</linearGradient></defs>' +
-      '<path d="M8 16 L6 28 L12 24.5 L14 28 L14 16 Z" fill="' + cols.rib + '"/>' +
-      '<path d="M20 16 L22 28 L16 24.5 L14 28 L14 16 Z" fill="' + cols.g3 + '"/>' +
-      '<circle cx="14" cy="11.5" r="9" fill="url(#' + id + ')" stroke="#0f172a" stroke-width="1.3"/>' +
-      '<circle cx="14" cy="11.5" r="6.8" fill="none" stroke="' + cols.g1 + '" stroke-width="0.9" stroke-dasharray="2 1.2"/>' +
-      '<text x="14" y="15.2" text-anchor="middle" font-size="10.5" font-weight="900" fill="' + cols.txt + '" font-family="system-ui,sans-serif">' + r + '</text>' +
-      '</svg>'
-    );
-  }
+  window.fbOpenPublicProfileModal = function (u) {
+    if (!u) return;
+    var old = document.getElementById("fbPubProfileOverlay");
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+
+    var msBase = Math.max(u.streak || 0, u.bestStreak || 0);
+    var tier = (typeof window.fbGetStreakTier === "function") ? window.fbGetStreakTier(msBase) : null;
+    var themeCls = (tier && tier.id && tier.id.charAt(0) === "y") ? (" fb-theme-" + tier.id) : "";
+    var isKing10 = Boolean(tier && tier.id === "y10");
+    var badgeSvg = (tier && typeof window.fbRenderStreakBadge === "function") ? window.fbRenderStreakBadge(tier.id, 18) : "";
+    var streakChip = tier
+      ? '<div style="margin:6px auto 0;display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;background:rgba(250,204,21,0.16);border:1px solid rgba(251,191,36,0.55);color:#fef08a;font-size:12px;font-weight:800;">' + badgeSvg + ' ' + escapeHtml(tier.name) + '</div>'
+      : '';
+
+    var avHtml = '<span style="font-size:44px;">🎓</span>';
+    if (u.avatarId && typeof window.fbGetAvatarHtml === "function") {
+      var a = window.fbGetAvatarHtml(u.avatarId);
+      if (a) avHtml = a;
+    }
+
+    var solved = 0;
+    var acc = "—";
+    if (u.stats && typeof u.stats === "object") {
+      var c = Number(u.stats.correct) || 0;
+      var w = Number(u.stats.wrong) || 0;
+      var sk = Number(u.stats.skipped) || 0;
+      solved = c + w;
+      var tot = solved + sk;
+      if (tot > 0) acc = Math.round((c / tot) * 100) + "%";
+    }
+
+    var ov = document.createElement("div");
+    ov.id = "fbPubProfileOverlay";
+    ov.className = "fb-pub-prof-ov";
+    ov.innerHTML =
+      '<div class="fb-pub-prof-top">' +
+        '<button type="button" class="fb-pub-prof-back" id="fbPubProfBackBtn">←</button>' +
+        '<h2 style="margin:0;font-size:18px;font-weight:800;color:#f8fafc;">Student Profile</h2>' +
+        '<span style="margin-left:auto;font-size:12px;font-weight:800;color:#fde047;background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.45);padding:5px 10px;border-radius:999px;">Rank #' + (u.rank || 1) + '</span>' +
+      '</div>' +
+      '<div class="fb-pub-prof-body">' +
+        '<div class="fb-pub-prof-hero' + themeCls + '">' +
+          '<div class="fb-pub-av-wrap">' +
+            (isKing10 ? '<div class="fb-king-smoke"></div><div class="fb-king-crown">👑</div>' : '') +
+            '<div class="fb-pub-av-circle">' + avHtml + '</div>' +
+          '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:8px;">' +
+            '<h1 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;">' + escapeHtml(u.name || "Student") + '</h1>' +
+            '<svg width="21" height="21" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="21" fill="#0ea5e9"/><path d="M15 24.5 L21 30.5 L33 18" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+          '</div>' +
+          '<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">' +
+            '<span style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(245,158,11,0.18);color:#fde68a;border:1px solid rgba(245,158,11,0.4);">🏅 Level ' + (u.level || 1) + '</span>' +
+            '<span style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(99,102,241,0.18);color:#c7d2fe;border:1px solid rgba(99,102,241,0.4);">✅ Class ' + escapeHtml(u.cls || "12th Arts") + '</span>' +
+          '</div>' +
+          streakChip +
+          '<div class="fb-pub-grid">' +
+            '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Total XP</div><div class="fb-pub-stat-val">⚡ ' + (u.xp || 0) + '</div></div>' +
+            '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Current Streak</div><div class="fb-pub-stat-val">🔥 ' + (u.streak || 0) + ' दिन</div></div>' +
+            '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Questions Solved</div><div class="fb-pub-stat-val">📝 ' + solved + '</div></div>' +
+            '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Accuracy</div><div class="fb-pub-stat-val">🎯 ' + escapeHtml(acc) + '</div></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(ov);
+    document.getElementById("fbPubProfBackBtn").onclick = function () {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    };
+  };
 
   window.showXpZoneRules = function () {
     alert(
@@ -1219,6 +1208,7 @@
         var rxp = parseInt(item.xp, 10);
         if (isNaN(rxp) || rxp < 0) rxp = 0;
 
+        /* Skip completely empty / corrupt nodes */
         if (!rname && rxp === 0) return;
 
         var rstreak = parseInt(item.streak, 10);
@@ -1228,14 +1218,17 @@
 
         var existing = merged[rid];
         if (!existing) {
+          var rStats = (item.stats && typeof item.stats === "object") ? item.stats : null;
           merged[rid] = {
             id: rid,
             name: rname || "Student",
             cls: rcls,
             xp: rxp,
             streak: rstreak,
+            bestStreak: Math.max(rstreak, parseInt(item.bestStreak, 10) || 0),
             lvlNum: rlvl,
             avatarId: item.avatarId || "",
+            stats: rStats,
             updatedAt: item.updatedAt || 0
           };
         } else {
@@ -1243,9 +1236,10 @@
           if (item.streak !== undefined && (item.updatedAt || 0) >= (existing.updatedAt || 0)) existing.streak = rstreak;
           else if (rstreak > (existing.streak || 0)) existing.streak = rstreak;
           if (rlvl > (existing.lvlNum || 1)) existing.lvlNum = rlvl;
-          if (item.avatarId && (item.updatedAt || 0) >= (existing.updatedAt || 0)) existing.avatarId = item.avatarId;
-          else if (item.avatarId && !existing.avatarId) existing.avatarId = item.avatarId;
           if (item.cls) existing.cls = rcls;
+          if (item.avatarId) existing.avatarId = item.avatarId;
+          if (item.stats && typeof item.stats === "object") existing.stats = item.stats;
+          if ((parseInt(item.bestStreak, 10) || 0) > (existing.bestStreak || 0)) existing.bestStreak = parseInt(item.bestStreak, 10) || 0;
           if (rname && rname !== "Guest Student" && rname !== "Student") {
             existing.name = rname;
           } else if (rname && (!existing.name || existing.name === "Student")) {
@@ -1257,6 +1251,7 @@
         }
       }
 
+      /* Read BOTH /xp_leaderboard and /users so every joined student appears */
       var fetches = await Promise.all([
         fetch(dbURL + "/xp_leaderboard.json").then(function (r) { return r.json(); }).catch(function () { return null; }),
         fetch(dbURL + "/users.json").then(function (r) { return r.json(); }).catch(function () { return null; })
@@ -1266,12 +1261,17 @@
       var usersData = fetches[1];
 
       if (lbData && typeof lbData === "object") {
-        Object.keys(lbData).forEach(function (k) { absorbRecord(k, lbData[k]); });
+        Object.keys(lbData).forEach(function (k) {
+          absorbRecord(k, lbData[k]);
+        });
       }
       if (usersData && typeof usersData === "object") {
-        Object.keys(usersData).forEach(function (k) { absorbRecord(k, usersData[k]); });
+        Object.keys(usersData).forEach(function (k) {
+          absorbRecord(k, usersData[k]);
+        });
       }
 
+      /* Ensure current user is ALWAYS present with real name & highest XP */
       var myEntry = merged[uid];
       if (!myEntry) {
         var liveMySt = 0;
@@ -1287,7 +1287,6 @@
           xp: myXP,
           streak: liveMySt,
           lvlNum: Math.max(1, parseInt(window.fbLeaderboardLevel || "1", 10) || 1),
-          avatarId: getMyAvatarIdSafe(),
           updatedAt: Date.now()
         };
       } else {
@@ -1298,12 +1297,12 @@
         } else {
           myEntry.xp = myXP;
         }
-        myEntry.avatarId = getMyAvatarIdSafe();
         if (myProf.name && myProf.name !== "Guest Student") {
           myEntry.name = myProf.name;
         }
       }
 
+      /* Separate leaderboard by class: 10th sees only 10th, 12th sees only 12th */
       var rows = Object.keys(merged).map(function (k) { return merged[k]; }).filter(function (r) {
         if (!r) return false;
         if (r.id === uid) return true;
@@ -1323,6 +1322,7 @@
       window.fbLeaderboardLevel = myLevel;
       try { localStorage.setItem("fb_leaderboard_level_v1", String(myLevel)); } catch (e) {}
 
+      /* Render Podium Level Carousel */
       var shieldsHtml = "";
       [-2, -1, 0, 1, 2].forEach(function (offset) {
         var lvl = myLevel + offset;
@@ -1340,10 +1340,14 @@
         '<div class="xp-lvl-label">Level ' + myLevel + '</div>' +
         '<div class="xp-lvl-sub">⚡ ' + myXP + ' XP • ' + getLevelInfo(myXP) + '</div>';
 
+      /* Render 10-Day Countdown + 3-Zone Graph */
       var b = getZoneBounds(total);
       var pct = getMarkerPercent(myRank, total);
       var myZone = getZoneForRank(myRank, total);
       var zoneColor = myZone === "promotion" ? "#4ade80" : (myZone === "safety" ? "#fbbf24" : "#f87171");
+      var leftLabel = total;
+      var midLabel = b.safetyEnd;
+      var proLabel = b.promoEnd;
 
       zoneEl.innerHTML =
         '<div class="xp-update-banner">' +
@@ -1367,11 +1371,12 @@
         '  </div>' +
         '</div>' +
         '<div class="xp-zone-scale">' +
-        '  <span>' + total + '</span><span>Ranks</span>' +
-        '  <span>' + b.safetyEnd + '</span><span>Ranks</span>' +
-        '  <span>' + b.promoEnd + '</span><span>Ranks</span><span>1</span>' +
+        '  <span>' + leftLabel + '</span><span>Ranks</span>' +
+        '  <span>' + midLabel + '</span><span>Ranks</span>' +
+        '  <span>' + proLabel + '</span><span>Ranks</span><span>1</span>' +
         '</div>';
 
+      /* Render Clean Single-Line PW-Style Ranking List */
       listEl.innerHTML = "";
       if (rows.length === 0) {
         listEl.innerHTML = '<p style="color:#94a3b8;font-size:13px;">Abhi koi ranking data nahi hai.</p>';
@@ -1382,29 +1387,9 @@
         var isMe = item.id === uid;
         row.className = "xp-pw-row" + (isMe ? " xp-pw-me" : "");
         var rank = idx + 1;
-
-        var rowAvId = item.avatarId || "";
-        if (isMe) rowAvId = getMyAvatarIdSafe();
-        var avInner = "";
-        if (rowAvId && typeof window.fbGetAvatarHtml === "function") {
-          avInner = window.fbGetAvatarHtml(rowAvId);
-        } else {
-          var initTxt = String(item.name || "S").trim().split(/\s+/).map(function (w) { return w[0]; }).join("").slice(0, 2).toUpperCase();
-          avInner = escapeHtml(initTxt || "S");
-        }
-
-        var wrapCls = rank <= 3 ? (" rank-" + rank) : "";
-        var crestHtml = rank <= 3 ? ('<div class="xp-top-crest c' + rank + '">' + getTopCrestSvg(rank) + '</div>') : "";
-        var rankBadgeOnAv = rank <= 3
-          ? ('<span class="xp-av-ribbon">' + getRibbonBadgeSvg(rank) + '</span>')
-          : ('<span class="xp-av-badge b-other">' + rank + '</span>');
-
-        var avBadgeHtml =
-          crestHtml +
-          '<div class="xp-av-wrap' + wrapCls + '">' +
-          '  <div class="xp-av-circle">' + avInner + '</div>' +
-          '  ' + rankBadgeOnAv +
-          '</div>';
+        var badgeHtml = rank <= 3
+          ? '<span class="xp-rank-hex xp-hex-' + rank + '">' + rank + '</span>'
+          : '<span class="xp-rank-sq">' + rank + '</span>';
 
         var rowLvl = Math.max(1, parseInt((season.levels && season.levels[item.id]) || item.lvlNum || 1, 10) || 1);
         if (isMe) rowLvl = myLevel;
@@ -1427,7 +1412,7 @@
           msBadgeHtml = ' <span class="xp-ms-badge" title="Legend • 100+ दिन">👑</span>';
         }
         row.innerHTML =
-          '<div class="xp-pw-rleft">' + avBadgeHtml +
+          '<div class="xp-pw-rleft">' + badgeHtml +
           '  <div style="min-width:0;display:flex;flex-direction:column;gap:3px;">' +
           '    <div style="display:flex;align-items:center;gap:4px;min-width:0;"><span class="xp-pw-name"></span>' + msBadgeHtml + '</div>' +
           '    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">' +
@@ -1441,6 +1426,26 @@
           '  <span class="xp-pw-chip">XP</span>' +
           '</div>';
         row.querySelector(".xp-pw-name").textContent = item.name || "Student";
+        row.onclick = (function (stItem, rNum, lNum, sDays, bDays, isCurrent) {
+          return function () {
+            if (isCurrent && typeof window.fbOpenProfilePage === "function") {
+              window.fbOpenProfilePage();
+              return;
+            }
+            window.fbOpenPublicProfileModal({
+              id: stItem.id,
+              name: stItem.name || "Student",
+              cls: stItem.cls || myCls,
+              xp: stItem.xp || 0,
+              rank: rNum,
+              level: lNum,
+              streak: sDays,
+              bestStreak: bDays,
+              avatarId: stItem.avatarId || "",
+              stats: stItem.stats || null
+            });
+          };
+        })(item, rank, rowLvl, rowStreak, rowBest, isMe);
         listEl.appendChild(row);
       });
     } catch (e) {
@@ -1516,6 +1521,7 @@
     };
   }
 
+
   function ensureQuoteFooter() {
     var home = document.getElementById("homeScreen");
     if (!home || document.getElementById("pwQuoteFooter")) return;
@@ -1528,10 +1534,15 @@
     home.appendChild(box);
   }
 
-  /* ---------- PDF NOTES SUPPORT ---------- */
+
+
+
+
+  /* ---------- PDF NOTES SUPPORT (DRIVE LINK + PHONE PDF UPLOAD) ---------- */
   function normalizePdfLink(url) {
     var u = String(url || "").trim();
     if (!u) return "";
+    // Convert Google Drive /file/d/<ID>/view... to /preview for easy viewing
     var m = u.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/);
     if (m && m[1]) {
       return "https://drive.google.com/file/d/" + m[1] + "/view?usp=sharing";
@@ -1793,7 +1804,7 @@
     }
   };
 
-  /* ---------- AUTO APP UPDATE CHECK ---------- */
+  /* ---------- AUTO APP UPDATE CHECK & 1-TAP REFRESH ---------- */
   var CURRENT_APP_VERSION = "9";
 
   window.forceUpdateApp = async function (targetVer) {
@@ -1855,7 +1866,7 @@
     } catch (e) {}
   }
 
-  /* ---------- PWA INSTALL ---------- */
+  /* ---------- 1-TAP PWA INSTALL APP BUTTON ---------- */
   var _deferredInstallPrompt = null;
 
   function isAppInstalled() {
@@ -1918,7 +1929,7 @@
     alert("📲 App install karne ke liye Chrome browser ke upar-daayein ⋮ (3 dots) menu mein 'Install app' ya 'Add to Home screen' par tap karein.");
   };
 
-  /* ---------- NOTIFICATION SOUND ---------- */
+  /* ---------- NOTIFICATION SOUND EFFECT (WEB AUDIO CHIME) ---------- */
   var _fbAudioCtx = null;
   function getAudioCtx() {
     if (!_fbAudioCtx) {
@@ -2190,7 +2201,7 @@
     nMatches.sort(function (a, b) { return b.score - a.score; });
     nMatches = nMatches.slice(0, 2);
 
-    var __aigImg = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
+var __aigImg = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img, .aig-think-avatar-pic img");
     var __aigIco = (__aigImg && __aigImg.src) ? '<img src="' + __aigImg.src + '" alt="AI Guru" style="width:18px;height:18px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:4px;display:inline-block;" />' : "";
     var replyHtml = "";
     if (qMatches.length > 0 || nMatches.length > 0) {
