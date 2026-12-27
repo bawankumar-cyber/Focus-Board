@@ -66,6 +66,32 @@
     return null;
   }
 
+  function findProfileStatsGrid(container) {
+    if (!container) return null;
+    var grid = container.querySelector(
+      ".fb-pub-grid, .fb-prof-grid, .profile-grid, .stats-grid, .fb-stats-grid"
+    );
+    if (grid) return grid;
+
+    var accEl = Array.prototype.slice.call(container.querySelectorAll("*")).find(function (el) {
+      return el.children.length === 0 && (el.textContent || "").trim() === "Accuracy";
+    });
+    if (accEl) {
+      var cur = accEl.parentElement;
+      for (var depth = 0; depth < 4 && cur && cur !== container; depth++) {
+        var cs = window.getComputedStyle ? window.getComputedStyle(cur) : null;
+        if (cs && (cs.display === "grid" || cs.display === "inline-grid")) {
+          return cur;
+        }
+        cur = cur.parentElement;
+      }
+      if (accEl.parentElement && accEl.parentElement.parentElement) {
+        return accEl.parentElement.parentElement;
+      }
+    }
+    return null;
+  }
+
   function injectOwnTimeIntoProfilePage() {
     var sec = getTimeSpentSec();
     var text = formatTimeSpent(sec);
@@ -78,44 +104,40 @@
         return;
       }
 
+      var grid = findProfileStatsGrid(container);
       var existing = container.querySelector("#fbOwnTimeSpentCard") || document.getElementById("fbOwnTimeSpentCard");
       if (existing) {
         var valEl = existing.querySelector(".fb-own-time-val");
         if (valEl) valEl.textContent = "⏱️ " + text;
+        if (grid && existing.parentElement !== grid) {
+          grid.appendChild(existing);
+        }
         if (attempts >= 6) clearInterval(timer);
         return;
       }
 
-      var grid = container.querySelector(
-        ".fb-pub-grid, .fb-prof-grid, .profile-grid, .stats-grid, .fb-stats-grid"
-      );
-      if (!grid) {
-        var accEl = Array.prototype.slice.call(container.querySelectorAll("*")).find(function (el) {
-          return el.children.length === 0 && (el.textContent || "").trim() === "Accuracy";
-        });
-        if (accEl && accEl.parentElement && accEl.parentElement.parentElement) {
-          grid = accEl.parentElement.parentElement;
-        }
-      }
-
       var card = document.createElement("div");
       card.id = "fbOwnTimeSpentCard";
+      card.className = "fb-pub-stat";
+      card.style.cssText =
+        "grid-column: 1 / -1;" +
+        "background: rgba(255, 255, 255, 0.08);" +
+        "border: 1px solid rgba(199, 210, 254, 0.24);" +
+        "border-radius: 16px;" +
+        "padding: 14px;" +
+        "margin-top: 10px;" +
+        "backdrop-filter: blur(6px);" +
+        "text-align: left;";
+      card.innerHTML =
+        '<div class="fb-pub-stat-lbl" style="font-size:12px;color:#c7d2fe;font-weight:600;margin-bottom:6px;">Time Spent in App</div>' +
+        '<div class="fb-pub-stat-val fb-own-time-val" style="font-size:20px;font-weight:800;color:#ffffff;display:flex;align-items:center;gap:6px;">⏱️ ' +
+        escapeHtml(text) +
+        "</div>";
+
       if (grid) {
-        card.className = "fb-pub-stat";
-        card.style.gridColumn = "1 / -1";
-        card.innerHTML =
-          '<div class="fb-pub-stat-lbl">Time Spent in App</div>' +
-          '<div class="fb-pub-stat-val fb-own-time-val">⏱️ ' + escapeHtml(text) + "</div>";
         grid.appendChild(card);
       } else {
-        card.style.cssText =
-          "margin:12px 16px;padding:14px;border-radius:16px;" +
-          "background:rgba(255,255,255,0.08);border:1px solid rgba(199,210,254,0.24);";
-        card.innerHTML =
-          '<div style="font-size:12px;color:#c7d2fe;font-weight:600;margin-bottom:6px;">Time Spent in App</div>' +
-          '<div class="fb-own-time-val" style="font-size:20px;font-weight:800;color:#ffffff;">⏱️ ' +
-          escapeHtml(text) +
-          "</div>";
+        card.style.margin = "12px 16px";
         container.appendChild(card);
       }
       clearInterval(timer);
