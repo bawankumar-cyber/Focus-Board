@@ -15,7 +15,7 @@ const APP_SHELL = [
   "./result.js?v=15",
   "./fb_dialog.js?v=1",
   "./streak_badges.js?v=5",
-  "./nav_ai.js?v=35",
+  "./nav_ai.js?v=34",
   "./offline_dl.js?v=6",
   "./ai_bubble.js?v=31",
   "./admin_manage.js?v=3",
@@ -197,6 +197,12 @@ self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
   if (!req.url.startsWith("http")) return;
+
+  try {
+    if (new URL(req.url).pathname.indexOf("/.well-known/") !== -1) {
+      return;
+    }
+  } catch (e) {}
 
   if (req.mode === "navigate") {
     event.respondWith(
