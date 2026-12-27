@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v243";
+const CACHE_NAME = "focus-board-v244";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -7,7 +7,7 @@ const APP_SHELL = [
   "./icon-192.png?v=3",
   "./splash-icon-512.png?v=2",
   "./manifest.json?v=15",
-  "./style.css?v=9",
+  "./style.css?v=10",
   "./result.css?v=9",
   "./nav_ai.css?v=9",
   "./class_isolation.js?v=2",
@@ -123,7 +123,7 @@ const APP_SHELL = [
   "./logo_anim.js?v=5",
   "./streak.js?v=8",
   "./header_fix.js?v=4",
-  "./profile_page.js?v=22",
+  "./profile_page.js?v=23",
   "./qr_scan_pro.js?v=2",
   "./back_resume.js?v=13",
   "./battle_1v1.js?v=4",
