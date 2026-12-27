@@ -82,7 +82,9 @@
     replyPollId: null,
     rejectedBadges: {},
     dismissedInvites: {},
-    activeInvite: null
+    activeInvite: null,
+    notifiedLeftKeys: {},
+    opponentLeftModalShown: false
   };
 
   function esc(s) {
@@ -585,7 +587,19 @@
       "#fbSquadToast { position: fixed; left: 50%; bottom: 36px; transform: translateX(-50%) translateY(16px); z-index: 999998; max-width: calc(100vw - 24px); padding: 9px 16px; border-radius: 14px; font-size: 12px; font-weight: 800; opacity: 0; pointer-events: none; transition: all 0.2s ease; white-space: normal; text-align: center; line-height: 1.35; box-sizing: border-box; }",
       "#fbSquadToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }",
       "#fbSquadToast.ok { background: #0f766e; color: #f0fdfa; border: 1px solid #2dd4bf; }",
-      "#fbSquadToast.err { background: #991b1b; color: #fef2f2; border: 1px solid #f87171; }"
+      "#fbSquadToast.err { background: #991b1b; color: #fef2f2; border: 1px solid #f87171; }",
+      "#fbSqLeaveNoticeModal { position: fixed; inset: 0; z-index: 999997; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(5,9,20,0.78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
+      "#fbSqLeaveNoticeModal.open { display: flex; }",
+      ".fb-ln-card { width: 100%; max-width: 340px; border-radius: 20px; background: linear-gradient(180deg, #1b1730 0%, #0f172a 100%); border: 1.8px solid #f87171; box-shadow: 0 18px 44px rgba(0,0,0,0.72); padding: 18px 16px; text-align: center; color: #f8fafc; box-sizing: border-box; }",
+      ".fb-ln-card h3 { margin: 0 0 8px; font-size: 17px; font-weight: 900; color: #fecaca; }",
+      ".fb-ln-card p { margin: 0 0 14px; font-size: 12.5px; line-height: 1.5; color: #e2e8f0; }",
+      ".fb-ln-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }",
+      ".fb-ln-exit { height: 42px; border: none; border-radius: 12px; background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; font-size: 13px; font-weight: 900; cursor: pointer; }",
+      ".fb-ln-res { height: 42px; border-radius: 12px; border: 1px solid #38bdf8; background: rgba(14,165,233,0.18); color: #bae6fd; font-size: 12.5px; font-weight: 800; cursor: pointer; }",
+      "#fbSqTeamLeaveBanner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 999996; width: 92%; max-width: 400px; display: none; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 14px; background: linear-gradient(135deg, #3b1d12 0%, #24100d 100%); border: 1.5px solid #fb923c; box-shadow: 0 10px 28px rgba(0,0,0,0.65); color: #ffedd5; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
+      "#fbSqTeamLeaveBanner.open { display: flex; }",
+      ".fb-tlb-txt { flex: 1; font-size: 12px; font-weight: 800; line-height: 1.35; }",
+      ".fb-tlb-ok { padding: 5px 10px; border-radius: 8px; border: 1px solid #fb923c; background: rgba(154,52,18,0.45); color: #fff; font-size: 10.5px; font-weight: 800; cursor: pointer; }" 
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -626,6 +640,16 @@
       var t = document.createElement("div");
       t.id = "fbSquadToast";
       document.body.appendChild(t);
+    }
+    if (!document.getElementById("fbSqLeaveNoticeModal")) {
+      var ln = document.createElement("div");
+      ln.id = "fbSqLeaveNoticeModal";
+      document.body.appendChild(ln);
+    }
+    if (!document.getElementById("fbSqTeamLeaveBanner")) {
+      var tlb = document.createElement("div");
+      tlb.id = "fbSqTeamLeaveBanner";
+      document.body.appendChild(tlb);
     }
     return document.getElementById(SCREEN_ID);
   }
@@ -693,13 +717,81 @@
     if (state.countdownId) { clearInterval(state.countdownId); state.countdownId = null; }
   }
 
-  function closeScreen() {
-    if (state.phase === "lobby" && !state.isHost) {
+  function markPlayerExplicitLeft(useKeepalive) {
+    if (!state.roomCode || !state.myKey) return;
+    var payload = { status: "left", left: true, leftAt: Date.now(), leftBy: state.myKey };
+    if (state.room && state.room.players && state.room.players[state.myKey]) {
+      Object.assign(state.room.players[state.myKey], payload);
+    }
+    var url = DB_URL + "/" + roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey) + ".json";
+    if (useKeepalive) {
+      try {
+        fetch(url, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), keepalive: true }).catch(function () {});
+        return;
+      } catch (e) {}
+    }
+    fbPatch(roomPath(state.roomCode) + "/players/" + encodeURIComponent(state.myKey), payload).catch(function () {});
+  }
+
+  function showTeamLeaveBanner(pName, pTeam) {
+    ensureContainers();
+    var el = document.getElementById("fbSqTeamLeaveBanner");
+    if (!el) return;
+    var teamLabel = pTeam === "B" ? "Team B" : "Team A";
+    el.innerHTML =
+      '<div class="fb-tlb-txt">⚠️ <b>' + esc(teamLabel) + '</b> का खिलाड़ी <b>' + esc(pName || "Player") + '</b> बैटल से निकल गया है। मैच जारी है!</div>' +
+      '<button type="button" class="fb-tlb-ok" id="fbTlbOkBtn">OK</button>';
+    el.classList.add("open");
+    var ok = document.getElementById("fbTlbOkBtn");
+    if (ok) ok.onclick = function () { el.classList.remove("open"); };
+    clearTimeout(el.__t);
+    el.__t = setTimeout(function () { el.classList.remove("open"); }, 6000);
+  }
+
+  function show1v1OpponentLeftModal(oppName) {
+    ensureContainers();
+    if (state.opponentLeftModalShown) return;
+    state.opponentLeftModalShown = true;
+    stopTimers();
+    state.answeredLock = true;
+    var m = document.getElementById("fbSqLeaveNoticeModal");
+    if (!m) return;
+    m.innerHTML =
+      '<div class="fb-ln-card">' +
+        '<h3>⚠️ सामने वाला निकल गया!</h3>' +
+        '<p><b>' + esc(oppName || "Opponent") + '</b> 1v1 बैटल से निकल गया है।<br>क्या आप भी बाहर निकलना चाहते हैं?</p>' +
+        '<div class="fb-ln-btns">' +
+          '<button type="button" class="fb-ln-exit" id="fbLnExitBtn">निकलें (Exit)</button>' +
+          '<button type="button" class="fb-ln-res" id="fbLnResBtn">रिज़ल्ट देखें</button>' +
+        '</div>' +
+      '</div>';
+    m.classList.add("open");
+    var ex = document.getElementById("fbLnExitBtn");
+    if (ex) ex.onclick = function () { m.classList.remove("open"); closeScreen(false); };
+    var rs = document.getElementById("fbLnResBtn");
+    if (rs) rs.onclick = function () {
+      m.classList.remove("open");
+      state.forceShowResult = true;
+      state.phase = "result";
+      renderResult();
+    };
+  }
+
+  function closeScreen(skipLeaveMark) {
+    var ln = document.getElementById("fbSqLeaveNoticeModal");
+    if (ln) ln.classList.remove("open");
+    var tlb = document.getElementById("fbSqTeamLeaveBanner");
+    if (tlb) tlb.classList.remove("open");
+    if (!skipLeaveMark && (state.phase === "playing" || state.phase === "countdown") && state.roomCode && state.myKey) {
+      markPlayerExplicitLeft(true);
+    } else if (state.phase === "lobby" && !state.isHost) {
       leaveCurrentRoomSlot(true);
     }
     stopTimers();
     state.roomCode = "";
     state.room = null;
+    state.notifiedLeftKeys = {};
+    state.opponentLeftModalShown = false;
     var sc = document.getElementById(SCREEN_ID);
     if (sc) sc.classList.remove("open");
     state.phase = "lobby";
@@ -1388,7 +1480,25 @@
               renderLobby();
             }
           }
-        } else if (state.phase === "playing" || state.phase === "result") {
+        } else if (state.phase === "playing" || state.phase === "countdown" || state.phase === "result") {
+          if (state.phase === "playing" || state.phase === "countdown") {
+            var curModeKey = room.mode || state.selectedMode || "2v2";
+            var is1v1Match = (curModeKey === "1v1");
+            Object.keys(room.players || {}).forEach(function (pk) {
+              if (pk === state.myKey) return;
+              var pl = room.players[pk];
+              if (!pl) return;
+              var hasLeft = (pl.left === true || pl.status === "left");
+              if (hasLeft && !state.notifiedLeftKeys[pk]) {
+                state.notifiedLeftKeys[pk] = true;
+                if (is1v1Match) {
+                  show1v1OpponentLeftModal(pl.name || "Opponent");
+                } else {
+                  showTeamLeaveBanner(pl.name || "Player", pl.team || "A");
+                }
+              }
+            });
+          }
           var isRes = (state.phase === "result");
           var snap = (isRes && state.finalSnapshot) ? state.finalSnapshot : null;
           var myCorr = snap ? snap.correct : state.correct;
@@ -1665,7 +1775,7 @@
     try { window.history.pushState({ fbSquadLock: 1 }, ""); } catch (e) {}
     state.countdownVal = 3;
     state.qIndex = 0; state.correct = 0; state.wrong = 0; state.skipped = 0;
-    state.score = 0; state.totalTimeSec = 0; state.finalSnapshot = null; state.forceShowResult = false;
+    state.score = 0; state.totalTimeSec = 0; state.finalSnapshot = null; state.forceShowResult = false; state.notifiedLeftKeys = {}; state.opponentLeftModalShown = false;
     renderCountdown();
     if (state.countdownId) clearInterval(state.countdownId);
     state.countdownId = setInterval(function () {
