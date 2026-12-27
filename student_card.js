@@ -27,6 +27,8 @@
   var cachedBadge = "";
   var cachedInvites = 0;
 
+  var VERIFIED_TICK_SVG = '<svg width="17" height="17" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" style="display:inline-block;vertical-align:middle;margin-left:4px;flex-shrink:0;" title="Focus Board Verified Student" aria-label="Verified"><defs><linearGradient id="fbScVTickBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="52%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M 24.00,2.60 L 25.75,3.98 L 27.04,6.77 L 28.19,8.35 L 29.99,7.56 L 32.49,5.78 L 34.70,5.47 L 35.53,7.54 L 35.25,10.59 L 35.46,12.54 L 37.41,12.75 L 40.46,12.47 L 42.53,13.30 L 42.22,15.51 L 40.44,18.01 L 39.65,19.81 L 41.23,20.96 L 44.02,22.25 L 45.40,24.00 L 44.02,25.75 L 41.23,27.04 L 39.65,28.19 L 40.44,29.99 L 42.22,32.49 L 42.53,34.70 L 40.46,35.53 L 37.41,35.25 L 35.46,35.46 L 35.25,37.41 L 35.53,40.46 L 34.70,42.53 L 32.49,42.22 L 29.99,40.44 L 28.19,39.65 L 27.04,41.23 L 25.75,44.02 L 24.00,45.40 L 22.25,44.02 L 20.96,41.23 L 19.81,39.65 L 18.01,40.44 L 15.51,42.22 L 13.30,42.53 L 12.47,40.46 L 12.75,37.41 L 12.54,35.46 L 10.59,35.25 L 7.54,35.53 L 5.47,34.70 L 5.78,32.49 L 7.56,29.99 L 8.35,28.19 L 6.77,27.04 L 3.98,25.75 L 2.60,24.00 L 3.98,22.25 L 6.77,20.96 L 8.35,19.81 L 7.56,18.01 L 5.78,15.51 L 5.47,13.30 L 7.54,12.47 L 10.59,12.75 L 12.54,12.54 L 12.75,10.59 L 12.47,7.54 L 13.30,5.47 L 15.51,5.78 L 18.01,7.56 L 19.81,8.35 L 20.96,6.77 L 22.25,3.98 Z" fill="url(#fbScVTickBlue)" stroke="#bae6fd" stroke-width="1.4"/><path d="M16 24.5 L21.6 30.2 L32.8 18.4" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
   function esc(s) {
     return String(s || "").replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
@@ -219,6 +221,8 @@
       if (autoBadge) {
         try { localStorage.setItem(MY_BADGE_KEY, autoBadge); } catch (e) {}
       }
+      var safeSolved = d.solved > 0 ? d.solved : (existing && existing.solved ? (parseInt(existing.solved, 10) || 0) : 0);
+      var safeAcc = d.solved > 0 ? d.acc : (existing && existing.acc ? (parseInt(String(existing.acc).replace(/[^\d]/g, ""), 10) || 0) : 0);
       var payload = {
         fbId: d.fbId,
         uid: d.uid,
@@ -227,8 +231,8 @@
         xp: d.xp,
         streak: d.streak,
         bestStreak: d.bestStreak,
-        acc: d.acc,
-        solved: d.solved,
+        acc: safeAcc,
+        solved: safeSolved,
         badge: cachedBadge,
         invites: cachedInvites,
         updatedAt: Date.now()
@@ -491,20 +495,23 @@
       box.innerHTML = '<div class="fb-idm-card" style="color:#fca5a5;">⚠️ यह ID नंबर Focus Board में नहीं मिला। सही ID डालकर दोबारा चेक करें।</div>';
       return;
     }
+    var solvedVal = parseInt(data.solved || 0, 10) || 0;
+    var accVal = parseInt(String(data.acc || 0).replace(/[^\d]/g, ""), 10) || 0;
+    var accText = solvedVal > 0 || accVal > 0 ? (accVal + "%") : "—";
     box.innerHTML =
       '<div class="fb-idm-card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
-          '<strong style="font-size:15px;color:#fff;">' + esc(data.name || "Student") + '</strong>' +
+          '<strong style="font-size:15px;color:#fff;display:inline-flex;align-items:center;">' + esc(data.name || "Student") + VERIFIED_TICK_SVG + '</strong>' +
           '<span style="font-size:10px;font-weight:800;color:#86efac;border:1px solid #4ade80;padding:2px 8px;border-radius:999px;">VERIFIED ✓</span>' +
         '</div>' +
         (data.badge ? '<div style="margin-bottom:6px;color:#fef08a;font-weight:800;">' + esc(data.badge) + '</div>' : '') +
-        '<div><strong>ID:</strong> <span style="color:#fde047;font-family:monospace;">' + esc(data.fbId) + '</span></div>' +
+        '<div><strong>FB ID:</strong> <span style="color:#fde047;font-family:monospace;font-weight:800;">' + esc(data.fbId) + '</span></div>' +
         '<div><strong>Class:</strong> ' + esc(data.cls || "12th Arts") + '</div>' +
-        '<div style="margin-top:6px;display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<span>⚡ ' + (data.xp || 0) + ' XP</span>' +
-          '<span>🔥 ' + (data.streak || 0) + ' Days</span>' +
-          '<span>🎯 ' + (data.acc || 0) + '% Acc</span>' +
-          '<span>⭐ ' + (data.invites || 0) + ' Invites</span>' +
+        '<div style="margin-top:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;">' +
+          '<div style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:7px 9px;"><div style="font-size:10px;color:#94a3b8;font-weight:700;">Total XP</div><strong style="color:#fde047;">⚡ ' + (data.xp || 0) + '</strong></div>' +
+          '<div style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:7px 9px;"><div style="font-size:10px;color:#94a3b8;font-weight:700;">Current Streak</div><strong style="color:#fb923c;">🔥 ' + (data.streak || 0) + ' दिन</strong></div>' +
+          '<div style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:7px 9px;"><div style="font-size:10px;color:#94a3b8;font-weight:700;">Questions Solved</div><strong style="color:#f8fafc;">📝 ' + solvedVal + '</strong></div>' +
+          '<div style="background:rgba(15,23,42,0.75);border:1px solid rgba(148,163,184,0.22);border-radius:10px;padding:7px 9px;"><div style="font-size:10px;color:#94a3b8;font-weight:700;">Accuracy</div><strong style="color:#38bdf8;">🎯 ' + accText + '</strong></div>' +
         '</div>' +
       '</div>';
   }
@@ -1132,7 +1139,7 @@
           '</div>' +
           '<div class="fb-sc-mid">' +
             '<div class="fb-sc-label">Student Name' + (d.badge ? '<span class="fb-sc-special">' + esc(d.badge) + '</span>' : '') + '</div>' +
-            '<div class="fb-sc-name" style="display:flex;align-items:center;gap:6px;">' + esc(d.name) + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(Math.max(d.streak || 0, d.bestStreak || 0), 24) : '') + '</div>' +
+            '<div class="fb-sc-name" style="display:flex;align-items:center;gap:6px;">' + esc(d.name) + VERIFIED_TICK_SVG + (typeof window.fbRenderStreakBadge === "function" ? window.fbRenderStreakBadge(Math.max(d.streak || 0, d.bestStreak || 0), 24) : '') + '</div>' +
           '</div>' +
           '<div class="fb-sc-bot">' +
             '<div class="fb-sc-chip-row">' +
