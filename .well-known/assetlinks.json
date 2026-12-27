@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.focusboard.app",
+        "sha256_cert_fingerprints": ["E6:98:49:F9:2E:21:C3:7F:7A:FB:2C:23:AE:20:4B:6C:2A:D4:2E:1E:E1:33:3A:25:31:B5:C0:A1:B0:0A:BC:81"]
+      }
+    }]
