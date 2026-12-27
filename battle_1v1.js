@@ -37,7 +37,8 @@
     timerId: null,
     pollId: null,
     answeredLock: false,
-    xpAwardedThisSession: false
+    xpAwardedThisSession: false,
+    opponentLeftShown: false
   };
 
   function esc(s) {
@@ -151,7 +152,15 @@
       ".fbb-cmp th{font-size:11px;font-weight:900;color:#fde047;background:rgba(30,41,59,0.6);}",
       ".fbb-cmp td:first-child,.fbb-cmp th:first-child{text-align:left;color:#cbd5e1;font-weight:700;}",
       ".fbb-win-cell{color:#86efac;font-weight:900;}",
-      ".fbb-btn-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px;}"
+      ".fbb-btn-row{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:6px;}",
+      "#fbbLeaveModal{position:fixed;inset:0;z-index:999997;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(5,9,20,0.78);backdrop-filter:blur(6px);}",
+      "#fbbLeaveModal.open{display:flex;}",
+      ".fbb-lm-card{width:100%;max-width:340px;border-radius:20px;background:linear-gradient(180deg,#1b1730,#0f172a);border:1.8px solid #f87171;padding:18px 16px;text-align:center;color:#f8fafc;box-shadow:0 18px 44px rgba(0,0,0,0.7);}",
+      ".fbb-lm-card h3{margin:0 0 8px;font-size:17px;font-weight:900;color:#fecaca;}",
+      ".fbb-lm-card p{margin:0 0 14px;font-size:12.5px;line-height:1.5;color:#e2e8f0;}",
+      ".fbb-lm-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;}",
+      ".fbb-lm-exit{height:42px;border:none;border-radius:12px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:13px;font-weight:900;cursor:pointer;}",
+      ".fbb-lm-res{height:42px;border-radius:12px;border:1px solid #38bdf8;background:rgba(14,165,233,0.18);color:#bae6fd;font-size:12.5px;font-weight:800;cursor:pointer;}" 
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -787,6 +796,31 @@
     render();
   }
 
+  function showB1OpponentLeftModal(oppName) {
+    if (state.opponentLeftShown) return;
+    state.opponentLeftShown = true;
+    stopTimers();
+    state.answeredLock = true;
+    var m = document.getElementById("fbbLeaveModal");
+    if (!m) {
+      m = document.createElement("div");
+      m.id = "fbbLeaveModal";
+      document.body.appendChild(m);
+    }
+    m.innerHTML =
+      '<div class="fbb-lm-card">' +
+        '<h3>⚠️ सामने वाला निकल गया!</h3>' +
+        '<p><b>' + esc(oppName || "Opponent") + '</b> बैटल से निकल गया है।<br>क्या आप भी बाहर निकलना चाहते हैं?</p>' +
+        '<div class="fbb-lm-btns">' +
+          '<button type="button" class="fbb-lm-exit" id="fbbLmExitBtn">निकलें (Exit)</button>' +
+          '<button type="button" class="fbb-lm-res" id="fbbLmResBtn">रिज़ल्ट देखें</button>' +
+        '</div>' +
+      '</div>';
+    m.classList.add("open");
+    document.getElementById("fbbLmExitBtn").onclick = function () { m.classList.remove("open"); window.fbBattleClose(true); };
+    document.getElementById("fbbLmResBtn").onclick = function () { m.classList.remove("open"); state.phase = "result"; render(); };
+  }
+
   async function pollOnce() {
     if (!state.battleId) return;
     try {
@@ -798,6 +832,10 @@
       var opp = latest.players && latest.players[state.oppRole];
       var meP = latest.players && latest.players[state.myRole];
 
+      if ((state.phase === "playing" || state.phase === "countdown" || state.phase === "waiting") && opp && (opp.status === "left" || opp.left === true)) {
+        showB1OpponentLeftModal(opp.name || "Opponent");
+        return;
+      }
       if (state.phase === "matchmaking" && opp && (opp.status === "ready" || opp.status === "playing" || opp.status === "finished")) {
         beginSyncedCountdown();
         return;
@@ -841,6 +879,7 @@
     state.myName = me.name;
     state.myAvatar = me.avatar;
     state.xpAwardedThisSession = false;
+    state.opponentLeftShown = false;
 
     var el = ensureScreen();
     el.classList.add("open");
@@ -908,13 +947,18 @@
     }
   };
 
-  window.fbBattleClose = function () {
-    if (state.phase === "matchmaking") {
+  window.fbBattleClose = function (skipLeaveMark) {
+    var m = document.getElementById("fbbLeaveModal");
+    if (m) m.classList.remove("open");
+    if (!skipLeaveMark && (state.phase === "playing" || state.phase === "countdown" || state.phase === "waiting")) {
+      patchMyPlayer({ status: "left", left: true, leftAt: Date.now() });
+    } else if (state.phase === "matchmaking") {
       patchMyPlayer({ status: "lobby" });
     }
     stopTimers();
     stopPolling();
     state.phase = "idle";
+    state.opponentLeftShown = false;
     var el = document.getElementById(SCREEN_ID);
     if (el) el.classList.remove("open");
     document.body.classList.remove("fbb-open");
