@@ -878,26 +878,41 @@
       }
       .xp-pw-row:active { transform: scale(0.985); }
       .xp-pw-rleft { display: flex; align-items: center; gap: 10px; min-width: 0; }
+      @keyframes fbCrestGlow1 {
+        0%, 100% { filter: drop-shadow(0 0 5px rgba(250,204,21,0.75)) drop-shadow(0 0 12px rgba(245,158,11,0.45)); transform: scale(1); }
+        50% { filter: drop-shadow(0 0 10px rgba(254,240,138,1)) drop-shadow(0 0 18px rgba(245,158,11,0.85)); transform: scale(1.06); }
+      }
+      @keyframes fbCrestGlow2 {
+        0%, 100% { filter: drop-shadow(0 0 5px rgba(226,232,240,0.7)) drop-shadow(0 0 10px rgba(148,163,184,0.4)); transform: scale(1); }
+        50% { filter: drop-shadow(0 0 9px rgba(255,255,255,0.95)) drop-shadow(0 0 16px rgba(148,163,184,0.75)); transform: scale(1.05); }
+      }
+      @keyframes fbCrestGlow3 {
+        0%, 100% { filter: drop-shadow(0 0 5px rgba(251,146,60,0.75)) drop-shadow(0 0 10px rgba(234,88,12,0.45)); transform: scale(1); }
+        50% { filter: drop-shadow(0 0 9px rgba(253,186,116,1)) drop-shadow(0 0 16px rgba(234,88,12,0.8)); transform: scale(1.05); }
+      }
       .xp-medal-crest {
-        width: 34px; height: 34px; flex-shrink: 0;
+        width: 50px; height: 50px; flex-shrink: 0; margin-right: -4px;
         display: inline-flex; align-items: center; justify-content: center;
       }
+      .xp-medal-crest.c-1 { animation: fbCrestGlow1 2.2s ease-in-out infinite; }
+      .xp-medal-crest.c-2 { animation: fbCrestGlow2 2.5s ease-in-out infinite; }
+      .xp-medal-crest.c-3 { animation: fbCrestGlow3 2.5s ease-in-out infinite; }
       .xp-av-box {
-        position: relative; width: 42px; height: 42px; flex-shrink: 0;
+        position: relative; width: 48px; height: 48px; flex-shrink: 0;
         border-radius: 50%; display: flex; align-items: center; justify-content: center;
         background: #1e293b; border: 2px solid rgba(148,163,184,0.35);
       }
       .xp-av-box.rank-1 {
-        border: 2.5px solid #facc15;
-        box-shadow: 0 0 12px rgba(250,204,21,0.7), inset 0 0 8px rgba(250,204,21,0.35);
+        border: 3px solid #facc15;
+        box-shadow: 0 0 16px rgba(250,204,21,0.85), 0 0 26px rgba(245,158,11,0.45), inset 0 0 8px rgba(250,204,21,0.35);
       }
       .xp-av-box.rank-2 {
-        border: 2.5px solid #e2e8f0;
-        box-shadow: 0 0 11px rgba(148,163,184,0.7), inset 0 0 7px rgba(226,232,240,0.3);
+        border: 3px solid #e2e8f0;
+        box-shadow: 0 0 15px rgba(226,232,240,0.8), 0 0 24px rgba(148,163,184,0.4), inset 0 0 7px rgba(226,232,240,0.3);
       }
       .xp-av-box.rank-3 {
-        border: 2.5px solid #fb923c;
-        box-shadow: 0 0 11px rgba(249,115,22,0.7), inset 0 0 7px rgba(251,146,60,0.3);
+        border: 3px solid #fb923c;
+        box-shadow: 0 0 15px rgba(251,146,60,0.82), 0 0 24px rgba(234,88,12,0.42), inset 0 0 7px rgba(251,146,60,0.3);
       }
       .xp-av-inner {
         width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
@@ -1429,11 +1444,11 @@
         var rank = idx + 1;
         var crestSvg = "";
         if (rank === 1) {
-          crestSvg = '<span class="xp-medal-crest"><svg width="32" height="32" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbM1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><circle cx="24" cy="24" r="18" fill="url(#fbM1)" stroke="#fef9c3" stroke-width="2"/><path d="M12 24a12 12 0 1 1 24 0" fill="none" stroke="#fffbeb" stroke-width="1.6" stroke-dasharray="3 2"/><polygon points="24,13 27.3,20 35,21 29.3,26.2 30.8,33.8 24,30 17.2,33.8 18.7,26.2 13,21 20.7,20" fill="#fffbeb" stroke="#d97706" stroke-width="0.8"/></svg></span>';
+          crestSvg = '<span class="xp-medal-crest c-1"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fef9c3"/><stop offset="45%" stop-color="#facc15"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs><path d="M16 44 C8 34, 9 20, 19 13" fill="none" stroke="url(#fbL1)" stroke-width="3.2" stroke-linecap="round"/><path d="M48 44 C56 34, 55 20, 45 13" fill="none" stroke="url(#fbL1)" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="12" cy="36" rx="5" ry="2.6" transform="rotate(-35 12 36)" fill="url(#fbL1)"/><ellipse cx="10" cy="27" rx="5" ry="2.6" transform="rotate(-15 10 27)" fill="url(#fbL1)"/><ellipse cx="14" cy="19" rx="4.6" ry="2.4" transform="rotate(15 14 19)" fill="url(#fbL1)"/><ellipse cx="52" cy="36" rx="5" ry="2.6" transform="rotate(35 52 36)" fill="url(#fbL1)"/><ellipse cx="54" cy="27" rx="5" ry="2.6" transform="rotate(15 54 27)" fill="url(#fbL1)"/><ellipse cx="50" cy="19" rx="4.6" ry="2.4" transform="rotate(-15 50 19)" fill="url(#fbL1)"/><circle cx="32" cy="32" r="15" fill="url(#fbL1)" stroke="#fef08a" stroke-width="2.2"/><circle cx="32" cy="32" r="11" fill="#78350f" stroke="#fde047" stroke-width="1.2"/><polygon points="32,22 35.1,28.5 42.2,29.5 37,34.4 38.3,41.5 32,38 25.7,41.5 27,34.4 21.8,29.5 28.9,28.5" fill="#fef08a"/></svg></span>';
         } else if (rank === 2) {
-          crestSvg = '<span class="xp-medal-crest"><svg width="32" height="32" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbM2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="55%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><path d="M6 19l9-4 5 7-5 7-9-4zm36 0l-9-4-5 7 5 7 9-4z" fill="url(#fbM2)" stroke="#f8fafc" stroke-width="1"/><polygon points="24,9 36,16 36,32 24,39 12,32 12,16" fill="url(#fbM2)" stroke="#ffffff" stroke-width="1.6"/><polygon points="24,16 26.8,21.8 33,22.5 28.4,26.8 29.6,33 24,30 18.4,33 19.6,26.8 15,22.5 21.2,21.8" fill="#1e293b"/></svg></span>';
+          crestSvg = '<span class="xp-medal-crest c-2"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL2" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#cbd5e1"/><stop offset="100%" stop-color="#475569"/></linearGradient></defs><path d="M4 25 L18 20 L21 28 L12 34 L4 31 Z" fill="url(#fbL2)" stroke="#f8fafc" stroke-width="1"/><path d="M60 25 L46 20 L43 28 L52 34 L60 31 Z" fill="url(#fbL2)" stroke="#f8fafc" stroke-width="1"/><path d="M9 35 L19 32 L21 38 L13 42 Z" fill="#94a3b8"/><path d="M55 35 L45 32 L43 38 L51 42 Z" fill="#94a3b8"/><polygon points="32,14 47,22 47,42 32,50 17,42 17,22" fill="url(#fbL2)" stroke="#ffffff" stroke-width="1.8"/><polygon points="32,22 35,28.2 42,29 36.8,33.8 38.2,40.5 32,37 25.8,40.5 27.2,33.8 22,29 29,28.2" fill="#1e293b"/></svg></span>';
         } else if (rank === 3) {
-          crestSvg = '<span class="xp-medal-crest"><svg width="32" height="32" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbM3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fdba74"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><circle cx="24" cy="24" r="17" fill="url(#fbM3)" stroke="#fed7aa" stroke-width="2"/><polygon points="24,13 27.3,20 35,21 29.3,26.2 30.8,33.8 24,30 17.2,33.8 18.7,26.2 13,21 20.7,20" fill="#ffedd5" stroke="#9a3412" stroke-width="0.8"/></svg></span>';
+          crestSvg = '<span class="xp-medal-crest c-3"><svg width="50" height="50" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="fbL3" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fed7aa"/><stop offset="50%" stop-color="#ea580c"/><stop offset="100%" stop-color="#7c2d12"/></linearGradient></defs><polygon points="32,10 49,17 54,34 45,49 32,55 19,49 10,34 15,17" fill="url(#fbL3)" stroke="#fdba74" stroke-width="2"/><polygon points="32,16 44,22 48,34 41,45 32,49 23,45 16,34 20,22" fill="#431407" stroke="#fb923c" stroke-width="1.2"/><polygon points="32,22 35.1,28.5 42.2,29.5 37,34.4 38.3,41.5 32,38 25.7,41.5 27,34.4 21.8,29.5 28.9,28.5" fill="#ffedd5"/></svg></span>';
         }
         var avIdUse = item.avatarId || "";
         if (isMe && !avIdUse && typeof window.fbGetMyAvatarId === "function") avIdUse = window.fbGetMyAvatarId();
