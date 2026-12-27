@@ -30,13 +30,55 @@
     return s + "s";
   }
 
+  function findOwnProfileContainer() {
+    var selectors = [
+      "#fbProfilePageOverlay",
+      "#fbProfileOverlay",
+      "#myProfileOverlay",
+      "#myProfileScreen",
+      "#profileScreen",
+      ".fb-profile-page",
+      ".fb-profile-modal",
+      ".profile-page",
+      "[id*='profilePage']",
+      "[id*='ProfilePage']"
+    ];
+    for (var i = 0; i < selectors.length; i++) {
+      var list = document.querySelectorAll(selectors[i]);
+      for (var j = 0; j < list.length; j++) {
+        var el = list[j];
+        if (el && el.id !== "fbPubProfileOverlay" && !el.classList.contains("hidden") && el.offsetParent !== null) {
+          return el;
+        }
+      }
+    }
+
+    var allCards = document.querySelectorAll("div, section");
+    for (var k = 0; k < allCards.length; k++) {
+      var node = allCards[k];
+      if (!node || node.id === "fbPubProfileOverlay" || node.offsetParent === null) continue;
+      if (node.closest && node.closest("#fbPubProfileOverlay")) continue;
+      var txt = node.textContent || "";
+      if (txt.indexOf("Total XP") !== -1 && txt.indexOf("Questions Solved") !== -1 && txt.indexOf("Accuracy") !== -1) {
+        if (txt.length < 2500) return node;
+      }
+    }
+    return null;
+  }
+
   function injectOwnTimeIntoProfilePage() {
     var sec = getTimeSpentSec();
     var text = formatTimeSpent(sec);
     var attempts = 0;
     var timer = setInterval(function () {
       attempts++;
-      var existing = document.getElementById("fbOwnTimeSpentCard");
+      var container = findOwnProfileContainer();
+      if (!container) {
+        if (attempts >= 16) clearInterval(timer);
+        return;
+      }
+
+      var existing = container.querySelector("#fbOwnTimeSpentCard") || document.getElementById("fbOwnTimeSpentCard");
       if (existing) {
         var valEl = existing.querySelector(".fb-own-time-val");
         if (valEl) valEl.textContent = "⏱️ " + text;
@@ -44,25 +86,18 @@
         return;
       }
 
-      var candidates = document.querySelectorAll(
-        "#fbProfilePageOverlay, #fbProfileOverlay, .fb-profile-page, .fb-profile-modal, .profile-page, [id*='profilePage'], [id*='ProfilePage']"
-      );
-      var container = null;
-      for (var i = 0; i < candidates.length; i++) {
-        var el = candidates[i];
-        if (el && el.id !== "fbPubProfileOverlay" && el.offsetParent !== null) {
-          container = el;
-          break;
-        }
-      }
-      if (!container) {
-        if (attempts >= 12) clearInterval(timer);
-        return;
-      }
-
       var grid = container.querySelector(
         ".fb-pub-grid, .fb-prof-grid, .profile-grid, .stats-grid, .fb-stats-grid"
       );
+      if (!grid) {
+        var accEl = Array.prototype.slice.call(container.querySelectorAll("*")).find(function (el) {
+          return el.children.length === 0 && (el.textContent || "").trim() === "Accuracy";
+        });
+        if (accEl && accEl.parentElement && accEl.parentElement.parentElement) {
+          grid = accEl.parentElement.parentElement;
+        }
+      }
+
       var card = document.createElement("div");
       card.id = "fbOwnTimeSpentCard";
       if (grid) {
@@ -113,6 +148,22 @@
       injectOwnTimeIntoProfilePage();
     }
   });
+
+  if (typeof MutationObserver !== "undefined") {
+    var _fbProfObs = new MutationObserver(function () {
+      if (document.getElementById("fbOwnTimeSpentCard")) return;
+      if (findOwnProfileContainer()) {
+        injectOwnTimeIntoProfilePage();
+      }
+    });
+    if (document.body) {
+      _fbProfObs.observe(document.body, { childList: true, subtree: true });
+    } else {
+      document.addEventListener("DOMContentLoaded", function () {
+        _fbProfObs.observe(document.body, { childList: true, subtree: true });
+      });
+    }
+  }
 
   function getLevelInfo(xp) {
     if (xp >= 1000) return "👑 Board Legend";
