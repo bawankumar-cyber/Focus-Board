@@ -107,8 +107,22 @@
       if (!myAvatarId) myAvatarId = localStorage.getItem("fb_profile_avatar_v1") || "";
     } catch (e) {}
 
+    var myFbId = "";
+    try {
+      myFbId = localStorage.getItem("fb_account_fbid_v1") || "";
+      if (!myFbId) {
+        var codeCls = String((prof && prof.cls) || "").indexOf("10") !== -1 ? "10" : "12A";
+        var savedCode = (localStorage.getItem("fb_permanent_id_v1") || "").trim();
+        if (/^\d{6}$/.test(savedCode)) {
+          myFbId = "FB-" + codeCls + "-" + savedCode.slice(0, 3) + "-" + savedCode.slice(3);
+        }
+      }
+    } catch (e) {}
+
+    var realSolvedCount = (Number(stats && stats.correct) || 0) + (Number(stats && stats.wrong) || 0);
     var xpPayload = {
       id: uid,
+      fbId: myFbId,
       name: prof.name || "Guest Student",
       cls: prof.cls || "12th Arts",
       xp: xpVal,
@@ -119,6 +133,9 @@
       avatarId: myAvatarId,
       updatedAt: Date.now()
     };
+    if (realSolvedCount > 0) {
+      xpPayload.stats = stats;
+    }
 
     try {
       await fetch(dbURL + "/xp_leaderboard/" + encodeURIComponent(uid) + ".json", {
@@ -130,6 +147,7 @@
       if (uid.indexOf("ph_") === 0 || uid.indexOf("em_") === 0) {
         var userPayload = {
           id: uid,
+          fbId: myFbId,
           contact: prof.contact || "",
           password: getSavedPass(),
           name: prof.name || "Guest Student",
@@ -142,7 +160,6 @@
           avatarId: myAvatarId,
           updatedAt: Date.now()
         };
-        var realSolvedCount = (Number(stats && stats.correct) || 0) + (Number(stats && stats.wrong) || 0);
         if (realSolvedCount > 0) {
           userPayload.stats = stats;
         }
@@ -1105,6 +1122,18 @@
       var tot = solved + sk;
       if (tot > 0) acc = Math.round((c / tot) * 100) + "%";
     }
+    if (solved === 0 && (u.solved || u.acc)) {
+      solved = parseInt(u.solved || 0, 10) || 0;
+      var accNum = parseInt(String(u.acc || 0).replace(/[^\d]/g, ""), 10) || 0;
+      if (solved > 0 || accNum > 0) acc = accNum + "%";
+    }
+
+    var fbIdText = String(u.fbId || "").trim();
+    var fbIdHtml = fbIdText
+      ? '<div style="margin-top:8px;display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;background:rgba(15,23,42,0.65);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-size:11.5px;font-weight:800;font-family:monospace;letter-spacing:0.4px;">🆔 ' + escapeHtml(fbIdText) + '</div>'
+      : '';
+
+    var verifiedTickSvg = '<svg width="23" height="23" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" title="Focus Board Verified Student" aria-label="Verified" style="display:inline-block;vertical-align:middle;flex-shrink:0;filter:drop-shadow(0 2px 5px rgba(14,165,233,0.45));"><defs><linearGradient id="fbPubVTickBlue" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="52%" stop-color="#0ea5e9"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs><path d="M 24.00,2.60 L 25.75,3.98 L 27.04,6.77 L 28.19,8.35 L 29.99,7.56 L 32.49,5.78 L 34.70,5.47 L 35.53,7.54 L 35.25,10.59 L 35.46,12.54 L 37.41,12.75 L 40.46,12.47 L 42.53,13.30 L 42.22,15.51 L 40.44,18.01 L 39.65,19.81 L 41.23,20.96 L 44.02,22.25 L 45.40,24.00 L 44.02,25.75 L 41.23,27.04 L 39.65,28.19 L 40.44,29.99 L 42.22,32.49 L 42.53,34.70 L 40.46,35.53 L 37.41,35.25 L 35.46,35.46 L 35.25,37.41 L 35.53,40.46 L 34.70,42.53 L 32.49,42.22 L 29.99,40.44 L 28.19,39.65 L 27.04,41.23 L 25.75,44.02 L 24.00,45.40 L 22.25,44.02 L 20.96,41.23 L 19.81,39.65 L 18.01,40.44 L 15.51,42.22 L 13.30,42.53 L 12.47,40.46 L 12.75,37.41 L 12.54,35.46 L 10.59,35.25 L 7.54,35.53 L 5.47,34.70 L 5.78,32.49 L 7.56,29.99 L 8.35,28.19 L 6.77,27.04 L 3.98,25.75 L 2.60,24.00 L 3.98,22.25 L 6.77,20.96 L 8.35,19.81 L 7.56,18.01 L 5.78,15.51 L 5.47,13.30 L 7.54,12.47 L 10.59,12.75 L 12.54,12.54 L 12.75,10.59 L 12.47,7.54 L 13.30,5.47 L 15.51,5.78 L 18.01,7.56 L 19.81,8.35 L 20.96,6.77 L 22.25,3.98 Z" fill="url(#fbPubVTickBlue)" stroke="#bae6fd" stroke-width="1.4"/><path d="M16 24.5 L21.6 30.2 L32.8 18.4" fill="none" stroke="#ffffff" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
     var ov = document.createElement("div");
     ov.id = "fbPubProfileOverlay";
@@ -1123,13 +1152,14 @@
           '</div>' +
           '<div style="display:flex;align-items:center;justify-content:center;gap:7px;margin-bottom:8px;">' +
             '<h1 style="margin:0;font-size:22px;font-weight:800;color:#ffffff;">' + escapeHtml(u.name || "Student") + '</h1>' +
-            '<svg width="21" height="21" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg"><circle cx="24" cy="24" r="21" fill="#0ea5e9"/><path d="M15 24.5 L21 30.5 L33 18" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+            verifiedTickSvg +
           '</div>' +
           '<div style="display:flex;justify-content:center;gap:8px;flex-wrap:wrap;">' +
             '<span style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(245,158,11,0.18);color:#fde68a;border:1px solid rgba(245,158,11,0.4);">🏅 Level ' + (u.level || 1) + '</span>' +
             '<span style="font-size:12px;font-weight:700;padding:5px 12px;border-radius:999px;background:rgba(99,102,241,0.18);color:#c7d2fe;border:1px solid rgba(99,102,241,0.4);">✅ Class ' + escapeHtml(u.cls || "12th Arts") + '</span>' +
           '</div>' +
           streakChip +
+          (fbIdHtml ? '<div style="margin-top:2px;">' + fbIdHtml + '</div>' : '') +
           '<div class="fb-pub-grid">' +
             '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Total XP</div><div class="fb-pub-stat-val">⚡ ' + (u.xp || 0) + '</div></div>' +
             '<div class="fb-pub-stat"><div class="fb-pub-stat-lbl">Current Streak</div><div class="fb-pub-stat-val">🔥 ' + (u.streak || 0) + ' दिन</div></div>' +
@@ -1284,6 +1314,7 @@
           var rStats = (item.stats && typeof item.stats === "object") ? item.stats : null;
           merged[rid] = {
             id: rid,
+            fbId: item.fbId || "",
             name: rname || "Student",
             cls: rcls,
             xp: rxp,
@@ -1292,6 +1323,8 @@
             lvlNum: rlvl,
             avatarId: item.avatarId || "",
             stats: rStats,
+            solved: parseInt(item.solved || 0, 10) || 0,
+            acc: parseInt(String(item.acc || 0).replace(/[^\d]/g, ""), 10) || 0,
             updatedAt: item.updatedAt || 0
           };
         } else {
@@ -1300,8 +1333,11 @@
           else if (rstreak > (existing.streak || 0)) existing.streak = rstreak;
           if (rlvl > (existing.lvlNum || 1)) existing.lvlNum = rlvl;
           if (item.cls) existing.cls = rcls;
+          if (item.fbId) existing.fbId = item.fbId;
           if (item.avatarId) existing.avatarId = item.avatarId;
           if (item.stats && typeof item.stats === "object") existing.stats = item.stats;
+          if (item.solved && parseInt(item.solved, 10) > (existing.solved || 0)) existing.solved = parseInt(item.solved, 10);
+          if (item.acc !== undefined && item.acc !== null && String(item.acc).trim() !== "") existing.acc = parseInt(String(item.acc).replace(/[^\d]/g, ""), 10) || existing.acc;
           if ((parseInt(item.bestStreak, 10) || 0) > (existing.bestStreak || 0)) existing.bestStreak = parseInt(item.bestStreak, 10) || 0;
           if (rname && rname !== "Guest Student" && rname !== "Student") {
             existing.name = rname;
@@ -1516,6 +1552,7 @@
             }
             window.fbOpenPublicProfileModal({
               id: stItem.id,
+              fbId: stItem.fbId || "",
               name: stItem.name || "Student",
               cls: stItem.cls || myCls,
               xp: stItem.xp || 0,
@@ -1524,7 +1561,9 @@
               streak: sDays,
               bestStreak: bDays,
               avatarId: stItem.avatarId || "",
-              stats: stItem.stats || null
+              stats: stItem.stats || null,
+              solved: stItem.solved || 0,
+              acc: stItem.acc || 0
             });
           };
         })(item, rank, rowLvl, rowStreak, rowBest, isMe);
