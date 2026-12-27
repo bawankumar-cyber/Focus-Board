@@ -957,6 +957,37 @@
       .xp-av-badge.b-2 { background: linear-gradient(135deg,#f8fafc,#94a3b8); color: #0f172a; }
       .xp-av-badge.b-3 { background: linear-gradient(135deg,#fdba74,#ea580c); color: #431407; }
       .xp-av-badge.b-n { background: #334155; color: #f8fafc; border-color: #64748b; }
+      .xp-av-badge.b-1::after,
+      .xp-av-badge.b-2::after,
+      .xp-av-badge.b-3::after {
+        content: "";
+        position: absolute;
+        left: 50%;
+        bottom: -7px;
+        transform: translateX(-50%);
+        width: 14px;
+        height: 9px;
+        clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%);
+        z-index: -1;
+      }
+      .xp-av-badge.b-1 {
+        min-width: 21px; height: 21px; line-height: 19px; font-size: 11px;
+        border: 1.5px solid #fef9c3;
+        box-shadow: 0 0 10px rgba(250, 204, 21, 0.9);
+      }
+      .xp-av-badge.b-1::after { background: linear-gradient(180deg, #ef4444, #991b1b); }
+      .xp-av-badge.b-2 {
+        min-width: 21px; height: 21px; line-height: 19px; font-size: 11px;
+        border: 1.5px solid #ffffff;
+        box-shadow: 0 0 9px rgba(226, 232, 240, 0.85);
+      }
+      .xp-av-badge.b-2::after { background: linear-gradient(180deg, #38bdf8, #0369a1); }
+      .xp-av-badge.b-3 {
+        min-width: 21px; height: 21px; line-height: 19px; font-size: 11px;
+        border: 1.5px solid #ffedd5;
+        box-shadow: 0 0 9px rgba(251, 146, 60, 0.85);
+      }
+      .xp-av-badge.b-3::after { background: linear-gradient(180deg, #f59e0b, #9a3412); }
       .fb-pub-prof-ov {
         position: fixed; inset: 0; z-index: 100250;
         background: #070b14; color: #f8fafc;
