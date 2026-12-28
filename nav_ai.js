@@ -2607,6 +2607,156 @@
       .replace(/>/g, "&gt;");
   }
 
+  /* ---------- AI GURU NOTEBOOK-STYLE SHORT NOTE CARD ---------- */
+  function ensureShortNoteStyles() {
+    if (document.getElementById("fbShortNoteCss")) return;
+    var st = document.createElement("style");
+    st.id = "fbShortNoteCss";
+    st.textContent = `
+      .fb-sn-card {
+        background: #fffdf5;
+        background-image: repeating-linear-gradient(
+          to bottom,
+          transparent 0px,
+          transparent 25px,
+          rgba(100, 149, 237, 0.22) 26px
+        );
+        color: #1e293b;
+        border-radius: 14px;
+        border: 1.5px solid #cbd5e1;
+        border-left: 5px solid #ef4444;
+        padding: 12px 14px 12px 18px;
+        margin-top: 8px;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+        font-family: "Noto Sans Devanagari", system-ui, sans-serif;
+        line-height: 26px;
+        position: relative;
+        text-align: left;
+      }
+      .fb-sn-meta {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 6px;
+      }
+      .fb-sn-tag {
+        background: #fce7f3;
+        color: #be185d;
+        border: 1px solid #f9a8d4;
+        font-size: 11px;
+        font-weight: 800;
+        padding: 1px 8px;
+        border-radius: 6px;
+        line-height: 1.4;
+      }
+      .fb-sn-page {
+        font-size: 10.5px;
+        color: #475569;
+        border: 1px solid #94a3b8;
+        background: rgba(255, 255, 255, 0.8);
+        padding: 1px 7px;
+        border-radius: 6px;
+        line-height: 1.4;
+      }
+      .fb-sn-q {
+        color: #1d4ed8;
+        font-weight: 800;
+        font-size: 14.5px;
+        border-bottom: 1.5px dashed #3b82f6;
+        padding-bottom: 3px;
+        margin-bottom: 8px;
+      }
+      .fb-sn-ans-badge {
+        display: inline-block;
+        background: #dcfce7;
+        color: #15803d;
+        border: 1px solid #86efac;
+        font-size: 11.5px;
+        font-weight: 800;
+        padding: 1px 8px;
+        border-radius: 5px;
+        margin-bottom: 6px;
+        line-height: 1.4;
+      }
+      .fb-sn-points {
+        margin: 4px 0 8px 18px;
+        padding: 0;
+        font-size: 13px;
+        color: #0f172a;
+      }
+      .fb-sn-points li {
+        margin-bottom: 3px;
+      }
+      .fb-sn-concl {
+        margin-top: 8px;
+        padding: 6px 10px;
+        background: #fef3c7;
+        border-left: 3px solid #d97706;
+        border-radius: 6px;
+        font-size: 12.5px;
+        color: #78350f;
+        line-height: 1.45;
+      }
+      .fb-sn-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 10px;
+      }
+      .fb-sn-btn {
+        background: #1e293b;
+        color: #f8fafc;
+        border: none;
+        border-radius: 8px;
+        padding: 5px 10px;
+        font-size: 11.5px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function isShortNoteQuery(q) {
+    var s = String(q || "").toLowerCase();
+    var triggers = [
+      "क्या है", "kya hai", "समझा", "samjha", "अंतर", "antar",
+      "कारण", "karan", "नियम", "niyam", "परिभाषा", "paribhasha",
+      "टिप्पणी", "tippani", "संक्षेप", "short note", "note", "नोट"
+    ];
+    return triggers.some(function (t) { return s.indexOf(t) !== -1; });
+  }
+
+  function buildShortNoteCardHtml(title, bodyText, subject, chapter) {
+    ensureShortNoteStyles();
+    var lines = String(bodyText || "")
+      .split(/\n|।/)
+      .map(function (l) { return l.trim(); })
+      .filter(function (l) { return l.length > 3; });
+
+    var points = lines.slice(0, 4);
+    var concl = lines.length > 1 ? lines[lines.length - 1] : "एग्जाम में लिखते समय मुख्य बिंदुओं को अंडरलाइन ज़रूर करें।";
+
+    var liHtml = points.map(function (p) {
+      return "<li>" + escapeHtml(p) + "</li>";
+    }).join("");
+
+    return (
+      '<div class="fb-sn-card">' +
+      '  <div class="fb-sn-meta">' +
+      '    <span class="fb-sn-tag">📝 Short Note</span>' +
+      '    <span class="fb-sn-page">' + escapeHtml(subject || "Exam") + (chapter ? " • " + escapeHtml(chapter) : "") + '</span>' +
+      '  </div>' +
+      '  <div class="fb-sn-q">प्रश्न :- ' + escapeHtml(title) + '</div>' +
+      '  <div class="fb-sn-ans-badge">उत्तर :-</div>' +
+      '  <ul class="fb-sn-points">' + liHtml + '</ul>' +
+      '  <div class="fb-sn-concl"><strong>निष्कर्ष :-</strong> ' + escapeHtml(concl) + '</div>' +
+      '  <div class="fb-sn-actions">' +
+      '    <button type="button" class="fb-sn-btn" onclick="navigator.clipboard && navigator.clipboard.writeText(this.closest(\'.fb-sn-card\').innerText); this.textContent=\'✅ Copied\';">📋 Copy</button>' +
+      '  </div>' +
+      '</div>'
+    );
+  }
+
   window.askAiGuru = async function () {
     var inp = document.getElementById("aiGuruInput");
     if (!inp) return;
@@ -2701,12 +2851,16 @@
           "</div>";
       });
       nMatches.forEach(function (n) {
-        replyHtml +=
-          '<div class="ai-match-item">' +
-          '<div class="ai-match-meta">📝 Note • ' + escapeHtml(n.subject) + " (" + escapeHtml(n.chapter) + ")</div>" +
-          "<strong>" + escapeHtml(n.title) + "</strong>" +
-          "<div>" + escapeHtml(n.content) + "...</div>" +
-          "</div>";
+        if (isShortNoteQuery(query)) {
+          replyHtml += buildShortNoteCardHtml(n.title, n.content, n.subject, n.chapter);
+        } else {
+          replyHtml +=
+            '<div class="ai-match-item">' +
+            '<div class="ai-match-meta">📝 Note • ' + escapeHtml(n.subject) + " (" + escapeHtml(n.chapter) + ")</div>" +
+            "<strong>" + escapeHtml(n.title) + "</strong>" +
+            "<div>" + escapeHtml(n.content) + "...</div>" +
+            "</div>";
+        }
       });
     } else {
       replyHtml +=
