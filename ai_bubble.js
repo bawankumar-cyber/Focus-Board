@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.3) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.4) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -112,7 +112,8 @@
         display: flex; flex-direction: column;
         width: 100% !important; max-width: 100% !important;
         height: 100vh !important; height: 100dvh !important;
-        background: linear-gradient(180deg, #0b1120 0%, #0f172a 100%);
+        background: #000000 !important;
+        background-image: none !important;
         border: none !important; border-radius: 0 !important; overflow: hidden;
         padding: 0 !important; margin: 0 !important;
         transform: none !important;
@@ -126,18 +127,18 @@
       .aig-icon-btn {
         width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
         display: inline-flex; align-items: center; justify-content: center;
-        background: rgba(30, 41, 59, 0.9);
-        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: #16171a;
+        border: 1px solid rgba(255, 255, 255, 0.14);
         color: #f8fafc; cursor: pointer; padding: 0;
         transition: background 0.15s, transform 0.1s;
       }
-      .aig-icon-btn:active { background: rgba(79, 70, 229, 0.35); transform: scale(0.94); }
+      .aig-icon-btn:active { background: rgba(255, 255, 255, 0.16); transform: scale(0.94); }
 
       .aig-header {
         display: flex; align-items: center; justify-content: space-between;
         width: 100%; padding: 12px 12px; gap: 6px;
-        background: rgba(15, 23, 42, 0.96);
-        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        background: #000000 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
         flex-shrink: 0;
       }
       .aig-brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -170,16 +171,16 @@
 
       .aig-chips {
         display: flex; gap: 7px; overflow-x: auto; padding: 8px 12px;
-        background: rgba(15, 23, 42, 0.6);
-        border-bottom: 1px solid rgba(148, 163, 184, 0.1);
+        background: #000000 !important;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
         flex-shrink: 0; scrollbar-width: none;
       }
       .aig-chips::-webkit-scrollbar { display: none; }
       .aig-chip {
         white-space: nowrap; flex-shrink: 0;
         padding: 6px 12px; border-radius: 999px;
-        background: rgba(30, 41, 59, 0.85);
-        border: 1px solid rgba(148, 163, 184, 0.2);
+        background: #16171a;
+        border: 1px solid rgba(255, 255, 255, 0.14);
         color: #e2e8f0; font-size: 11.5px; font-weight: 500;
         cursor: pointer; transition: border-color 0.15s, background 0.15s;
       }
@@ -188,7 +189,7 @@
       #aiChatFeed.aig-feed {
         flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px 18px 14px;
         display: flex; flex-direction: column; gap: 14px;
-        background: transparent; margin: 0; max-height: none; border: none;
+        background: #000000 !important; margin: 0; max-height: none; border: none;
       }
 
       .aig-msg-row { display: flex; flex-direction: column; max-width: 90%; }
@@ -201,9 +202,10 @@
         word-wrap: break-word; overflow-wrap: anywhere;
       }
       .aig-msg-row.user .aig-bubble {
-        background: linear-gradient(135deg, #4f46e5, #6366f1);
+        background: #22242a !important;
         color: #ffffff; border-bottom-right-radius: 4px;
-        box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3);
+        border: 1px solid rgba(255, 255, 255, 0.08) !important;
+        box-shadow: none !important;
         font-size: 15px; line-height: 1.55;
       }
       .aig-msg-row.bot .aig-bubble {
@@ -242,7 +244,7 @@
       }
       .aig-bubble strong { color: #ffffff; font-weight: 700; }
       .aig-bubble code {
-        background: rgba(15, 23, 42, 0.75); color: #93c5fd;
+        background: #16171a; color: #93c5fd;
         padding: 1px 5px; border-radius: 5px; font-size: 13.5px;
       }
       .aig-meta {
@@ -266,8 +268,8 @@
       .aig-act-btn.active { color: #93c5fd; background: rgba(59, 130, 246, 0.16); }
       .aig-more-menu {
         position: fixed; z-index: 100300; min-width: 215px;
-        background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.28);
-        border-radius: 14px; padding: 6px; box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+        background: #16171a; border: 1px solid rgba(255, 255, 255, 0.16);
+        border-radius: 14px; padding: 6px; box-shadow: 0 14px 34px rgba(0,0,0,0.75);
         display: none; flex-direction: column; gap: 2px;
       }
       .aig-more-menu.open { display: flex; }
@@ -276,16 +278,16 @@
         background: transparent; color: #f8fafc; font-size: 13px; font-weight: 600;
         text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px;
       }
-      .aig-more-item:hover { background: rgba(148, 163, 184, 0.14); }
+      .aig-more-item:hover { background: rgba(255, 255, 255, 0.1); }
       .aig-share-backdrop {
         position: fixed; inset: 0; z-index: 100310;
-        background: rgba(2, 6, 23, 0.7); display: none; align-items: flex-end; justify-content: center;
+        background: rgba(0, 0, 0, 0.78); display: none; align-items: flex-end; justify-content: center;
       }
       .aig-share-backdrop.open { display: flex; }
       .aig-share-sheet {
-        width: 100%; max-width: 480px; background: #1e293b; color: #f8fafc;
+        width: 100%; max-width: 480px; background: #16171a; color: #f8fafc;
         border-radius: 20px 20px 0 0; padding: 16px 16px 26px;
-        border-top: 1px solid rgba(148, 163, 184, 0.25);
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
       }
       .aig-share-grid {
         display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0;
@@ -298,7 +300,7 @@
       .aig-share-ico {
         width: 48px; height: 48px; border-radius: 14px;
         display: flex; align-items: center; justify-content: center; font-size: 22px;
-        background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.22);
+        background: #000000; border: 1px solid rgba(255, 255, 255, 0.14);
       }
 
       /* Short Note Card Actions */
@@ -329,42 +331,21 @@
       .aig-msg-row.bot.aig-anim-in {
         animation: aigBotSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
       }
-      /* Deep blue/indigo ambient bottom glow behind input composer */
+      /* Pure Black ChatGPT-style composer (no ambient blue glow) */
       #aiGuruScreen.aig-screen {
         position: relative;
       }
       .aig-input-bar {
         position: relative;
         overflow: visible;
-        background: transparent !important;
-        border-top: none !important;
+        background: #000000 !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
       }
       .aig-input-bar::before {
-        content: "";
-        position: absolute;
-        left: -10%;
-        right: -10%;
-        bottom: -24px;
-        height: 190px;
-        pointer-events: none;
-        z-index: 0;
-        background: radial-gradient(ellipse 75% 70% at 50% 92%,
-          rgba(37, 99, 235, 0.42) 0%,
-          rgba(79, 70, 229, 0.26) 42%,
-          rgba(15, 23, 42, 0) 78%);
-        animation: aigBottomGlow 4.2s ease-in-out infinite alternate;
+        display: none !important;
+        content: none !important;
       }
       .aig-input-bar > * { position: relative; z-index: 1; }
-      @keyframes aigBottomGlow {
-        0% { opacity: 0.72; transform: scaleY(0.96); }
-        100% { opacity: 1; transform: scaleY(1.06); }
-      }
-      body.light-mode .aig-input-bar::before {
-        background: radial-gradient(ellipse 75% 70% at 50% 92%,
-          rgba(59, 130, 246, 0.22) 0%,
-          rgba(99, 102, 241, 0.14) 45%,
-          rgba(248, 250, 252, 0) 78%);
-      }
       /* PW-style Thinking State with ACTUAL AI Guru avatar icon */
       .aig-think-row {
         display: inline-flex; align-items: center; gap: 10px;
@@ -428,8 +409,8 @@
       .aig-img-preview-bar {
         display: none; align-items: center; gap: 10px;
         padding: 8px 12px;
-        background: rgba(15, 23, 42, 0.96);
-        border-top: 1px solid rgba(129, 140, 248, 0.28);
+        background: #000000 !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
         flex-shrink: 0;
       }
       .aig-img-preview-bar.show { display: flex; }
@@ -452,8 +433,8 @@
         display: block;
         width: 100%; max-width: 100%;
         padding: 8px 12px calc(12px + env(safe-area-inset-bottom, 0px)) 12px;
-        background: rgba(11, 17, 32, 0.96);
-        border-top: 1px solid rgba(148, 163, 184, 0.12);
+        background: #000000 !important;
+        border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
         flex-shrink: 0;
       }
       .aig-composer-card {
@@ -461,12 +442,12 @@
         width: 100%; max-width: 100%;
         padding: 12px 12px 10px 14px;
         border-radius: 24px;
-        background: rgba(24, 33, 52, 0.98);
-        border: 1.5px solid rgba(148, 163, 184, 0.22);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+        background: #16171a !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.14) !important;
+        box-shadow: none !important;
         transition: border-color 0.15s;
       }
-      .aig-composer-card:focus-within { border-color: #818cf8; }
+      .aig-composer-card:focus-within { border-color: rgba(255, 255, 255, 0.32) !important; }
       #aiGuruInput.aig-input {
         width: 100%; min-width: 0; margin: 0; padding: 2px 4px;
         border: none; border-radius: 0; outline: none; resize: none;
@@ -487,12 +468,12 @@
       .aig-photo-btn {
         width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
         border: none;
-        background: rgba(148, 163, 184, 0.14);
+        background: rgba(255, 255, 255, 0.08);
         color: #e2e8f0; cursor: pointer;
         display: flex; align-items: center; justify-content: center;
         transition: background 0.15s, transform 0.1s;
       }
-      .aig-photo-btn:active { background: rgba(79, 70, 229, 0.35); transform: scale(0.94); }
+      .aig-photo-btn:active { background: rgba(255, 255, 255, 0.18); transform: scale(0.94); }
       .aig-photo-btn svg { width: 22px; height: 22px; }
       .aig-mic-btn {
         width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
@@ -537,8 +518,8 @@
 
       .aig-welcome {
         text-align: center; padding: 22px 14px 14px;
-        border: 1px dashed rgba(148, 163, 184, 0.18);
-        border-radius: 14px; background: rgba(30, 41, 59, 0.35);
+        border: 1px dashed rgba(255, 255, 255, 0.14);
+        border-radius: 14px; background: #16171a;
       }
       .aig-welcome-title { font-size: 15px; font-weight: 700; color: #f8fafc; margin: 0 0 6px; }
       .aig-welcome-sub { font-size: 12.5px; color: #94a3b8; line-height: 1.5; margin: 0; }
@@ -546,24 +527,24 @@
       /* Slide-in Chat History Drawer */
       .aig-drawer-backdrop {
         position: absolute; inset: 0; z-index: 10002;
-        background: rgba(2, 6, 23, 0.65);
+        background: rgba(0, 0, 0, 0.72);
         opacity: 0; pointer-events: none; transition: opacity 0.2s;
       }
       .aig-drawer-backdrop.open { opacity: 1; pointer-events: auto; }
       .aig-drawer {
         position: absolute; top: 0; bottom: 0; left: 0; z-index: 10003;
         width: 82%; max-width: 310px;
-        background: #0f172a;
-        border-right: 1px solid rgba(148, 163, 184, 0.2);
+        background: #05070b;
+        border-right: 1px solid rgba(255, 255, 255, 0.12);
         display: flex; flex-direction: column;
         transform: translateX(-102%); transition: transform 0.24s ease;
-        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.5);
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.65);
       }
       .aig-drawer.open { transform: translateX(0); }
       .aig-drawer-head {
         display: flex; align-items: center; justify-content: space-between;
         padding: 14px 14px;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       }
       .aig-drawer-head h3 { margin: 0; font-size: 15px; color: #f8fafc; font-weight: 700; }
       .aig-drawer-new {
@@ -579,8 +560,8 @@
       .aig-hist-item {
         display: flex; align-items: center; gap: 8px;
         padding: 10px 11px; border-radius: 11px;
-        background: rgba(30, 41, 59, 0.65);
-        border: 1px solid rgba(148, 163, 184, 0.14);
+        background: #16171a;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         cursor: pointer; transition: background 0.15s, border-color 0.15s;
       }
       .aig-hist-item.active {
@@ -641,8 +622,8 @@
       }
       .aig-drawer-controls {
         margin: 8px 12px 6px; border-radius: 14px;
-        background: rgba(30, 41, 59, 0.55);
-        border: 1px solid rgba(148, 163, 184, 0.14);
+        background: #16171a;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         overflow: hidden;
       }
       .aig-drawer-ctrl-row {
@@ -685,8 +666,8 @@
       }
       .aig-drawer-gear-btn {
         width: 44px; height: 44px; border-radius: 50%;
-        background: rgba(30, 41, 59, 0.9);
-        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: #16171a;
+        border: 1px solid rgba(255, 255, 255, 0.16);
         color: #f1f5f9;
         display: inline-flex; align-items: center; justify-content: center;
         cursor: pointer; flex-shrink: 0;
@@ -695,7 +676,7 @@
       .aig-drawer-gear-btn:active { transform: scale(0.93); background: rgba(59, 130, 246, 0.25); }
       .aig-settings-screen {
         position: absolute; inset: 0; z-index: 10004;
-        background: #05070b; color: #f8fafc;
+        background: #000000; color: #f8fafc;
         display: flex; flex-direction: column;
         transform: translateX(102%); transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
       }
@@ -703,8 +684,8 @@
       .aig-set-head {
         display: flex; align-items: center; gap: 10px;
         padding: 14px 14px;
-        border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-        background: #070a10; flex-shrink: 0;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        background: #000000; flex-shrink: 0;
       }
       .aig-set-head h3 { margin: 0; font-size: 17px; font-weight: 600; color: #f8fafc; }
       .aig-set-body {
@@ -716,8 +697,8 @@
         padding: 0 6px; margin-bottom: -8px; letter-spacing: 0.3px;
       }
       .aig-set-card {
-        background: #141923;
-        border: 1px solid rgba(148, 163, 184, 0.14);
+        background: #16171a;
+        border: 1px solid rgba(255, 255, 255, 0.1);
         border-radius: 16px; overflow: hidden;
       }
       .aig-set-row {
@@ -786,22 +767,22 @@
       /* Voice Picker Modal */
       .aig-voice-backdrop {
         position: absolute; inset: 0; z-index: 10004;
-        background: rgba(2, 6, 23, 0.68);
+        background: rgba(0, 0, 0, 0.76);
         display: none; align-items: flex-end; justify-content: center;
       }
       .aig-voice-backdrop.open { display: flex; }
       .aig-voice-sheet {
         width: 100%; max-height: 76vh;
         display: flex; flex-direction: column;
-        background: #0f172a; color: #f8fafc;
+        background: #0b0c0e; color: #f8fafc;
         border-top-left-radius: 20px; border-top-right-radius: 20px;
-        border-top: 1px solid rgba(148, 163, 184, 0.25);
-        box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.5);
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.65);
         overflow: hidden;
       }
       .aig-voice-head {
         display: flex; align-items: center; justify-content: space-between;
-        padding: 13px 16px; border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+        padding: 13px 16px; border-bottom: 1px solid rgba(255, 255, 255, 0.1);
       }
       .aig-voice-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
       .aig-voice-section { padding: 10px 14px 4px; }
@@ -809,8 +790,8 @@
       .aig-rate-row { display: flex; gap: 6px; flex-wrap: wrap; }
       .aig-rate-pill {
         flex: 1; min-width: 64px; padding: 7px 6px; border-radius: 10px;
-        border: 1px solid rgba(148, 163, 184, 0.24);
-        background: rgba(30, 41, 59, 0.8); color: #e2e8f0;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #16171a; color: #e2e8f0;
         font-size: 11.5px; font-weight: 600; cursor: pointer; text-align: center;
       }
       .aig-rate-pill.active {
@@ -823,8 +804,8 @@
       .aig-voice-card {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
         padding: 10px 12px; border-radius: 12px;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        background: rgba(30, 41, 59, 0.65); cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        background: #16171a; cursor: pointer;
       }
       .aig-voice-card.active {
         background: rgba(79, 70, 229, 0.24);
@@ -867,7 +848,7 @@
       /* Fullscreen image zoom modal */
       .aig-img-modal {
         position: fixed; inset: 0; z-index: 98500;
-        background: rgba(2, 6, 23, 0.92);
+        background: rgba(0, 0, 0, 0.94);
         display: none; align-items: center; justify-content: center; padding: 18px;
       }
       .aig-img-modal.open { display: flex; }
@@ -878,7 +859,7 @@
       .aig-img-modal-close {
         position: absolute; top: 16px; right: 16px;
         width: 38px; height: 38px; border-radius: 50%;
-        background: rgba(30, 41, 59, 0.9); color: #fff;
+        background: #16171a; color: #fff;
         border: 1px solid rgba(255, 255, 255, 0.25); font-size: 20px; cursor: pointer;
       }
 
@@ -893,9 +874,9 @@
         display: none; flex-direction: column; gap: 4px;
         min-width: 210px; padding: 7px;
         border-radius: 14px;
-        background: rgba(15, 23, 42, 0.98);
-        border: 1px solid rgba(148, 163, 184, 0.25);
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+        background: #16171a;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.75);
       }
       .aig-attach-menu.open { display: flex; }
       .aig-attach-opt {
