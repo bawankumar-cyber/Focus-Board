@@ -1,9 +1,10 @@
-/* Focus Board - Dedicated Live 1v1 Battleground (battle_1v1.js v=2 — Synced Matchmaking)
+/* Focus Board - Dedicated Live 1v1 Battleground (battle_1v1.js v=3 — Pro Gamified)
  * - Full-screen separate 1v1 battle page (#fbBattleScreen)
  * - Dynamically loads ALL available questions from selected Subject + Chapter
  *   (local allQuestions + Firebase /questions so newly added Qs appear automatically)
  * - Live online sync via Firebase RTDB (/id_challenges/{battleId})
  * - Winner / Draw / Participation XP rewards + side-by-side comparison result
+ * - Added: Last-Question 2x Boss Multiplier, Sound/Vibration FX, Confetti, Live Emotes & Post-Match Rewards
  */
 (function () {
   if (window.__FB_BATTLE_1V1_INIT__) return;
@@ -38,13 +39,22 @@
     pollId: null,
     answeredLock: false,
     xpAwardedThisSession: false,
-    opponentLeftShown: false
+    opponentLeftShown: false,
+    winFxPlayed: false
   };
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
     });
+  }
+
+  function playFx(name) {
+    try {
+      if (window.fbBattleFx && typeof window.fbBattleFx[name] === "function") {
+        window.fbBattleFx[name]();
+      }
+    } catch (e) {}
   }
 
   function getMe() {
@@ -128,7 +138,8 @@
       ".fbb-rule-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px;}",
       ".fbb-chip{font-size:11px;font-weight:700;color:#e2e8f0;background:rgba(59,130,246,0.16);border:1px solid rgba(96,165,250,0.3);padding:4px 9px;border-radius:99px;}",
       /* Quiz View */
-      ".fbb-qhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:800;color:#a5b4fc;}",
+      ".fbb-qhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:800;color:#a5b4fc;gap:6px;flex-wrap:wrap;}",
+      ".fbb-boss-badge{padding:2px 8px;border-radius:99px;background:linear-gradient(135deg,#f59e0b,#ef4444);color:#fff;font-size:10px;font-weight:900;letter-spacing:0.3px;box-shadow:0 0 12px rgba(245,158,11,0.55);}",
       ".fbb-timer{padding:4px 10px;border-radius:99px;background:rgba(245,158,11,0.18);color:#fde047;border:1px solid rgba(251,191,36,0.4);font-size:12px;font-weight:900;}",
       ".fbb-timer.low{background:rgba(239,68,68,0.22);color:#fca5a5;border-color:rgba(248,113,113,0.5);}",
       ".fbb-qtext{font-size:15.5px;line-height:1.5;font-weight:800;color:#fff;margin-bottom:14px;}",
@@ -160,7 +171,7 @@
       ".fbb-lm-card p{margin:0 0 14px;font-size:12.5px;line-height:1.5;color:#e2e8f0;}",
       ".fbb-lm-btns{display:grid;grid-template-columns:1fr 1fr;gap:9px;}",
       ".fbb-lm-exit{height:42px;border:none;border-radius:12px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:13px;font-weight:900;cursor:pointer;}",
-      ".fbb-lm-res{height:42px;border-radius:12px;border:1px solid #38bdf8;background:rgba(14,165,233,0.18);color:#bae6fd;font-size:12.5px;font-weight:800;cursor:pointer;}" 
+      ".fbb-lm-res{height:42px;border-radius:12px;border:1px solid #38bdf8;background:rgba(14,165,233,0.18);color:#bae6fd;font-size:12.5px;font-weight:800;cursor:pointer;}"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -308,7 +319,7 @@
     } catch (e) {}
 
     var battleObj = {
-      battleVersion: 2,
+      battleVersion: 3,
       fromId: me.fbId,
       fromName: me.name,
       fromAvatar: me.avatar || "",
@@ -493,6 +504,7 @@
           '<div class="fbb-rule-chips">' +
             '<span class="fbb-chip">📝 ' + totalQ + ' सवाल</span>' +
             '<span class="fbb-chip">⏱️ ' + Q_TIME_SEC + 's / सवाल</span>' +
+            '<span class="fbb-chip">🔥 आख़िरी सवाल: 2x Boss</span>' +
             '<span class="fbb-chip">🏆 जीत: +10 XP</span>' +
             '<span class="fbb-chip">🤝 ड्रॉ: +5 XP</span>' +
             '<span class="fbb-chip">⚔️ खेलना: +2 XP</span>' +
@@ -528,6 +540,7 @@
         finishBattle();
         return;
       }
+      var isBossQ = (totalQ > 1 && state.qIndex === totalQ - 1);
       var keys = ["A", "B", "C", "D"];
       var optsHtml = qData.options.map(function (opt, idx) {
         return (
@@ -541,7 +554,7 @@
       bodyHtml =
         '<div class="fbb-card">' +
           '<div class="fbb-qhead">' +
-            '<span>सवाल ' + (state.qIndex + 1) + ' / ' + totalQ + '</span>' +
+            '<span>सवाल ' + (state.qIndex + 1) + ' / ' + totalQ + (isBossQ ? ' <span class="fbb-boss-badge">👑 2x BOSS Q</span>' : '') + '</span>' +
             '<span id="fbbTimer" class="fbb-timer' + (state.timeLeft <= 5 ? " low" : "") + '">⏱️ ' + state.timeLeft + 's</span>' +
           '</div>' +
           '<div class="fbb-qtext">' + esc(qData.q) + '</div>' +
@@ -565,6 +578,11 @@
       var meP = pairR.me, oppP = pairR.opp;
       var outcome = computeWinner(meP, oppP);
       var xpInfo = awardBattleXp(outcome);
+
+      if (outcome === "win" && !state.winFxPlayed) {
+        state.winFxPlayed = true;
+        playFx("win");
+      }
 
       var banClass = outcome === "win" ? "fbb-ban-win" : (outcome === "lose" ? "fbb-ban-lose" : "fbb-ban-draw");
       var banTitle = outcome === "win" ? "🏆 आप जीत गए!" : (outcome === "lose" ? "😔 इस बार दोस्त जीता!" : "🤝 मुकाबला बराबर रहा!");
@@ -666,6 +684,9 @@
     state.answeredLock = false;
     state.timerId = setInterval(function () {
       state.timeLeft--;
+      if (state.timeLeft > 0 && state.timeLeft <= 5) {
+        playFx("tick");
+      }
       var tEl = document.getElementById("fbbTimer");
       if (tEl) {
         tEl.textContent = "⏱️ " + Math.max(0, state.timeLeft) + "s";
@@ -689,6 +710,7 @@
     var qList = (state.battle && state.battle.questions) || [];
     var qData = qList[state.qIndex];
     var correctIdx = qData ? qData.answer : 0;
+    var isBossQ = (qList.length > 1 && state.qIndex === qList.length - 1);
 
     var el = document.getElementById(SCREEN_ID);
     if (el) {
@@ -702,11 +724,14 @@
 
     if (chosenIdx === -1) {
       state.skipped++;
+      playFx("wrong");
     } else if (chosenIdx === correctIdx) {
       state.correct++;
-      state.score += 2;
+      state.score += isBossQ ? 4 : 2; // 2x Boss Question points!
+      playFx("correct");
     } else {
       state.wrong++;
+      playFx("wrong");
     }
 
     patchMyPlayer({ status: state.qIndex + 1 >= qList.length ? "finished" : "playing" });
@@ -776,6 +801,7 @@
     state.skipped = 0;
     state.score = 0;
     state.totalTimeSec = 0;
+    state.winFxPlayed = false;
     state.phase = "playing";
     patchMyPlayer({ status: "playing", score: 0, correct: 0, wrong: 0, skipped: 0, answered: 0, timeSec: 0 });
     render();
@@ -880,6 +906,7 @@
     state.myAvatar = me.avatar;
     state.xpAwardedThisSession = false;
     state.opponentLeftShown = false;
+    state.winFxPlayed = false;
 
     var el = ensureScreen();
     el.classList.add("open");
