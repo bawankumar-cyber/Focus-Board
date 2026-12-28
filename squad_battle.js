@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=19)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=20)
  * Combined release:
  *  1) Intercepts Student ID Modal "Battle" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -11,6 +11,7 @@
  *  5) STRICT Class 10th / 12th isolation in Lobby, Subjects, Chapters & Invite Friends drawer.
  *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
  *  7) One-tap Download PNG & Share Result buttons on Result Screen (auto-loads html2canvas).
+ *  8) Added: Last-Question 2x Boss Multiplier + Sound/Vibration/Confetti FX hooks.
  */
 (function () {
   "use strict";
@@ -70,6 +71,7 @@
     countdownVal: 3,
     answeredLock: false,
     xpAwarded: false,
+    winFxPlayed: false,
     inviteOpen: false,
     inviteTab: "online",
     inviteSearch: "",
@@ -86,6 +88,14 @@
     notifiedLeftKeys: {},
     opponentLeftModalShown: false
   };
+
+  function playFx(name) {
+    try {
+      if (window.fbBattleFx && typeof window.fbBattleFx[name] === "function") {
+        window.fbBattleFx[name]();
+      }
+    } catch (e) {}
+  }
 
   function esc(s) {
     return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
@@ -432,7 +442,7 @@
       ".fb-sq-joinbar input { flex: 1; height: 37px; border-radius: 10px; border: 1px solid rgba(148,163,184,0.35); background: #0a101e; color: #f8fafc; padding: 0 10px; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; box-sizing: border-box; }",
       ".fb-sq-joinbar button { height: 37px; padding: 0 15px; border: none; border-radius: 10px; background: #2563eb; color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }",
       ".fb-sq-note { margin-top: 9px; padding: 8px 10px; border-radius: 10px; background: rgba(16,185,129,0.12); border: 1px solid rgba(52,211,153,0.34); color: #a7f3d0; font-size: 10.5px; line-height: 1.4; }",
-      ".fb-sq-note.wait { background: rgba(245,158,11,0.12); border-color: rgba(251,191,36,0.42); color: #fde68a; }",
+      ".fb-sq-note.wait { background: rgba(245,158,11,0.12); border: 1px solid rgba(251,191,36,0.42); color: #fde68a; }",
       ".fb-sq-vslive{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin-bottom:12px;}",
       ".fb-sq-vside{background:rgba(15,23,42,.92);border:1px solid rgba(148,163,184,.25);border-radius:14px;padding:9px 8px;text-align:center;min-width:0;}",
       ".fb-sq-vside.me{border-color:rgba(20,184,166,.55);box-shadow:0 0 14px rgba(20,184,166,.12);}",
@@ -599,7 +609,7 @@
       "#fbSqTeamLeaveBanner { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 999996; width: 92%; max-width: 400px; display: none; align-items: center; gap: 10px; padding: 10px 13px; border-radius: 14px; background: linear-gradient(135deg, #3b1d12 0%, #24100d 100%); border: 1.5px solid #fb923c; box-shadow: 0 10px 28px rgba(0,0,0,0.65); color: #ffedd5; box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }",
       "#fbSqTeamLeaveBanner.open { display: flex; }",
       ".fb-tlb-txt { flex: 1; font-size: 12px; font-weight: 800; line-height: 1.35; }",
-      ".fb-tlb-ok { padding: 5px 10px; border-radius: 8px; border: 1px solid #fb923c; background: rgba(154,52,18,0.45); color: #fff; font-size: 10.5px; font-weight: 800; cursor: pointer; }" 
+      ".fb-tlb-ok { padding: 5px 10px; border-radius: 8px; border: 1px solid #fb923c; background: rgba(154,52,18,0.45); color: #fff; font-size: 10.5px; font-weight: 800; cursor: pointer; }"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -1338,6 +1348,7 @@
     state.myKey = me.key;
     state.myTeam = "A";
     state.xpAwarded = false;
+    state.winFxPlayed = false;
     state.phase = "lobby";
 
     var roomObj = {
@@ -1397,6 +1408,7 @@
       state.selectedCh = room.ch || "";
       state.selectedCount = Number(room.qCount) || getChapterQuestionCount(room.sub, room.ch);
       state.xpAwarded = false;
+      state.winFxPlayed = false;
       state.room = room;
 
       var pObj = players[me.key] || {
@@ -1775,7 +1787,7 @@
     try { window.history.pushState({ fbSquadLock: 1 }, ""); } catch (e) {}
     state.countdownVal = 3;
     state.qIndex = 0; state.correct = 0; state.wrong = 0; state.skipped = 0;
-    state.score = 0; state.totalTimeSec = 0; state.finalSnapshot = null; state.forceShowResult = false; state.notifiedLeftKeys = {}; state.opponentLeftModalShown = false;
+    state.score = 0; state.totalTimeSec = 0; state.winFxPlayed = false; state.finalSnapshot = null; state.forceShowResult = false; state.notifiedLeftKeys = {}; state.opponentLeftModalShown = false;
     renderCountdown();
     if (state.countdownId) clearInterval(state.countdownId);
     state.countdownId = setInterval(function () {
@@ -1860,6 +1872,7 @@
     var lList = getTeamPlayers(players, ord.left);
     var rList = getTeamPlayers(players, ord.right);
     var qTot = Math.max(1, state.questions.length || 1);
+    var isBossQ = (qTot > 1 && state.qIndex === qTot - 1);
     var lMax = Math.max(qTot, lList.length * qTot);
     var rMax = Math.max(qTot, rList.length * qTot);
     var lAv = (lList[0] ? avatarCircleHtml(lList[0].avatarId, lList[0].name) : avatarCircleHtml(getMe().avatarId, getMe().name));
@@ -1899,7 +1912,7 @@
           '</div>' +
         '</div>' +
         '<div class="fb-sq-qcard">' +
-          '<div class="fb-sq-qmeta">सवाल ' + (state.qIndex + 1) + ' / ' + state.questions.length + ' • Group ' + ord.left + '</div>' +
+          '<div class="fb-sq-qmeta">सवाल ' + (state.qIndex + 1) + ' / ' + state.questions.length + ' • Group ' + ord.left + (isBossQ ? ' <span class="fb-fx-boss">👑 2x BOSS Q</span>' : '') + '</div>' +
           '<div class="fb-sq-qtext">' + esc(item.q) + '</div>' +
           optsHtml +
         '</div>' +
@@ -1919,6 +1932,7 @@
     if (state.timerId) clearInterval(state.timerId);
     state.timerId = setInterval(function () {
       state.timeLeft--;
+      if (state.timeLeft > 0 && state.timeLeft <= 5) playFx("tick");
       var tEl = document.getElementById("fbSqTimer");
       if (tEl) tEl.textContent = "⏱ " + Math.max(0, state.timeLeft) + "s";
       if (state.timeLeft <= 0) {
@@ -1934,16 +1948,20 @@
     if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
 
     var item = state.questions[state.qIndex];
+    var isBossQ = (state.questions.length > 1 && state.qIndex === state.questions.length - 1);
     var elapsed = Math.min(Q_TIME_SEC, Math.max(0.2, (Date.now() - state.qStartMs) / 1000));
     state.totalTimeSec = Math.round((state.totalTimeSec + elapsed) * 10) / 10;
 
     if (chosenIdx === item.answer) {
       state.correct++;
-      state.score += 1;
+      state.score += isBossQ ? 2 : 1;
+      playFx("correct");
     } else if (chosenIdx === -1) {
       state.skipped++;
+      playFx("wrong");
     } else {
       state.wrong++;
+      playFx("wrong");
     }
 
     document.querySelectorAll("#fbSquadScreen .fb-sq-opt").forEach(function (b) {
@@ -2125,14 +2143,21 @@
     }
 
     var winnerText = "🤝 Match Draw!";
+    var iWon = false;
     if (accA > accB) {
       winnerText = "🏆 Group " + ord.left + " Jeeta! (" + accA + "%)";
+      iWon = true;
     } else if (accB > accA) {
       winnerText = "🏆 Group " + ord.right + " Jeeta! (" + accB + "%)";
     } else if (avgTimeA < avgTimeB) {
       winnerText = "🏆 Group " + ord.left + " Jeeta! (Tez Samay)";
+      iWon = true;
     } else if (avgTimeB < avgTimeA) {
       winnerText = "🏆 Group " + ord.right + " Jeeta! (Tez Samay)";
+    }
+    if (iWon && !state.winFxPlayed) {
+      state.winFxPlayed = true;
+      playFx("win");
     }
     var myXp = xpA;
     var subText = "+" + myXp + " Battle XP" + (mvp ? (" • MVP: " + mvp.name + " (" + mvp.score + " pts)") : "");
