@@ -2800,33 +2800,8 @@
   }
 
   function ensureShortNoteButton() {
-    var inp = document.getElementById("aiGuruInput");
-    if (!inp || document.getElementById("aiShortNoteBtn")) return;
-
-    var btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "aiShortNoteBtn";
-    btn.textContent = "📝 Short Note";
-    btn.style.cssText =
-      "margin-left:6px;padding:0 10px;height:38px;border-radius:10px;" +
-      "border:1px solid #f59e0b;background:rgba(245,158,11,0.18);color:#fde68a;" +
-      "font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;flex-shrink:0;";
-    btn.onclick = function () {
-      var val = inp.value.trim();
-      if (!val) {
-        alert("Pehle input box mein koi topic ya sawal likhein!");
-        inp.focus();
-        return;
-      }
-      if (!isShortNoteQuery(val)) {
-        inp.value = val + " short note";
-      }
-      askAiGuru();
-    };
-
-    if (inp.parentNode) {
-      inp.parentNode.insertBefore(btn, inp.nextSibling);
-    }
+    var oldBtn = document.getElementById("aiShortNoteBtn");
+    if (oldBtn && oldBtn.parentNode) oldBtn.parentNode.removeChild(oldBtn);
   }
 
   window.askAiGuru = async function () {
