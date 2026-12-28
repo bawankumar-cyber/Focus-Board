@@ -1,12 +1,8 @@
-/* Focus Board — Pro Battle Gamification Engine (battle_fx_pro.js v1)
- * Zero-cut add-on for squad_battle.js & battle_1v1.js
- * Features:
- *  1) Web Audio Sound Effects + Haptic Vibration (correct, wrong, tick, win, lose)
- *  2) Golden Confetti Boom Canvas animation
- *  3) 3-Card Mystery Flip (post-match surprise rewards: Coins / XP / Booster)
- *  4) Mystery Lucky Spin Wheel (free spin after win -> Coins / XP / 2x Boost / Shield)
- *  5) Live Emote Reactions Bar (😎 😂 🔥 😭) synced via Firebase RTDB
- *  6) 3-Lives Knockout Survival Mode (Solo, strictly same-class Class 10th / 12th)
+/* Focus Board — Pro Battle Gamification Engine (battle_fx_pro.js v3 — Exploit-Proof)
+ * Fixes:
+ *  1) Strict 1-time 3-Card Mystery Flip per match/room (persisted in localStorage)
+ *  2) Strict 1-time Lucky Spin per match/room + Daily Spin Limit (default: 3/day)
+ *  3) Prevents MutationObserver re-injection / farming on RTDB polling updates
  */
 (function () {
   "use strict";
@@ -15,9 +11,11 @@
 
   var DB_URL = "https://class-12th-quiz-8a614-default-rtdb.firebaseio.com";
   var STYLE_ID = "fbBattleFxCss";
+  var DAILY_SPIN_LIMIT = 3;
   var _audioCtx = null;
+  var _obsTimer = null;
 
-  /* ---------- CLASS & PROFILE HELPERS ---------- */
+  /* ---------- CLASS, USER & CLAIM LOCK HELPERS ---------- */
   function getActiveClass() {
     try {
       if (typeof window.fbGetActiveClassKey === "function") {
@@ -34,6 +32,65 @@
 
   function getClassLabel(cls) {
     return cls === "10" ? "Class 10th" : "Class 12th Arts";
+  }
+
+  function getUserKey() {
+    try {
+      return String(
+        localStorage.getItem("fb_account_fbid_v1") ||
+        localStorage.getItem("fb_permanent_id_v1") ||
+        localStorage.getItem("fb_squad_guest_key_v1") ||
+        "guest"
+      ).trim().toUpperCase();
+    } catch (e) {
+      return "guest";
+    }
+  }
+
+  function getTodayKey() {
+    var d = new Date();
+    return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+  }
+
+  function getDailySpinCount() {
+    try {
+      var raw = JSON.parse(localStorage.getItem("fb_fx_daily_spins_v1") || "{}");
+      if (raw && raw.day === getTodayKey()) return Math.max(0, parseInt(raw.count || 0, 10) || 0);
+    } catch (e) {}
+    return 0;
+  }
+
+  function incDailySpinCount() {
+    var next = getDailySpinCount() + 1;
+    try {
+      localStorage.setItem("fb_fx_daily_spins_v1", JSON.stringify({ day: getTodayKey(), count: next }));
+    } catch (e) {}
+    return next;
+  }
+
+  function getMatchKey(screenId) {
+    var pill = document.querySelector("#" + screenId + " .fb-sq-room-pill, #" + screenId + " .fb-sq-sub-pill, #" + screenId + " .fbb-room-tag");
+    var txt = pill ? String(pill.textContent || "").trim() : "";
+    var matchRoom = txt.match(/FB-\d+/i);
+    var roomPart = matchRoom ? matchRoom[0].toUpperCase() : (txt || screenId);
+    return "fb_fx_claim_" + getUserKey() + "_" + roomPart.replace(/[^A-Z0-9_-]/gi, "_");
+  }
+
+  function readClaim(matchKey) {
+    try {
+      return JSON.parse(localStorage.getItem(matchKey) || "{}") || {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function writeClaim(matchKey, patch) {
+    var cur = readClaim(matchKey);
+    var next = Object.assign({}, cur, patch || {});
+    try {
+      localStorage.setItem(matchKey, JSON.stringify(next));
+    } catch (e) {}
+    return next;
   }
 
   function addRewardXP(amount, reason) {
@@ -185,15 +242,15 @@
       ".fb-fx-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}",
       ".fb-fx-card{height:84px;border-radius:12px;border:1.5px solid #fbbf24;background:linear-gradient(145deg,#1e1b4b,#0f172a);color:#fde047;font-weight:900;font-size:11px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .28s ease,background .25s ease;}",
       ".fb-fx-card.flipped{background:linear-gradient(145deg,#065f46,#0f766e);border-color:#34d399;color:#fef9c3;transform:rotateY(360deg);}",
+      ".fb-fx-card:disabled{opacity:.7;cursor:not-allowed;}",
       ".fb-fx-spin-btn{width:100%;height:40px;margin-top:9px;border:none;border-radius:11px;background:linear-gradient(135deg,#fde047,#f59e0b);color:#0f172a;font-size:13px;font-weight:900;cursor:pointer;}",
+      ".fb-fx-spin-btn:disabled{opacity:.65;cursor:not-allowed;}",
       ".fb-fx-wheel-ov{position:fixed;inset:0;z-index:999995;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);}",
       ".fb-fx-wheel-card{width:100%;max-width:340px;border-radius:22px;background:#0f172a;border:2px solid #fbbf24;padding:18px 16px;text-align:center;color:#f8fafc;}",
       ".fb-fx-wheel-ring{width:210px;height:210px;margin:12px auto;border-radius:50%;border:6px solid #fbbf24;position:relative;overflow:hidden;background:conic-gradient(#f59e0b 0 60deg,#38bdf8 60deg 120deg,#10b981 120deg 180deg,#a855f7 180deg 240deg,#ef4444 240deg 300deg,#eab308 300deg 360deg);transition:transform 3.2s cubic-bezier(.15,.85,.25,1);box-shadow:0 0 26px rgba(251,191,36,.35);}",
       ".fb-fx-wheel-ptr{width:0;height:0;border-left:10px solid transparent;border-right:10px solid transparent;border-top:18px solid #fef08a;margin:0 auto -6px;position:relative;z-index:2;}",
-      /* Survival Mode Card in Mode Picker */
       ".fb-mp-survival{width:100%;margin-bottom:10px;border-radius:14px;padding:11px 12px;border:1.5px solid #f43f5e;background:linear-gradient(135deg,rgba(136,19,55,.55),rgba(120,53,15,.45));color:#fef2f2;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;text-align:left;box-sizing:border-box;}",
       ".fb-mp-survival:active{transform:scale(.97);}",
-      /* Fullscreen Survival Mode */
       "#fbSurvivalScreen{position:fixed;inset:0;z-index:99994;display:none;flex-direction:column;background:radial-gradient(circle at top,#3b0d1f 0%,#090e1c 56%,#060a14 100%);color:#f8fafc;overflow-y:auto;font-family:system-ui,-apple-system,sans-serif;}",
       "#fbSurvivalScreen.open{display:flex;}",
       ".fb-sv-wrap{width:100%;max-width:460px;margin:0 auto;padding:14px;box-sizing:border-box;}",
@@ -213,27 +270,37 @@
   }
   window.fbShowFloatingEmote = showFloatingEmote;
 
-  /* ---------- 3-CARD MYSTERY FLIP + LUCKY SPIN WHEEL ---------- */
-  function openLuckyWheelModal(onDone) {
+  /* ---------- LUCKY SPIN WHEEL (LOCKED PER MATCH + DAILY CAP) ---------- */
+  function openLuckyWheelModal(matchKey, onDone) {
     injectCss();
+    var claim = matchKey ? readClaim(matchKey) : {};
+    var dailyUsed = getDailySpinCount();
+    var alreadySpunMatch = !!(matchKey && claim.spinDone);
+    var dailyExhausted = dailyUsed >= DAILY_SPIN_LIMIT;
+
     var prizes = [
-      { label: "+20 Coins", coins: 20, xp: 0 },
+      { label: "+10 Coins", coins: 10, xp: 0 },
+      { label: "+20 XP", coins: 0, xp: 20 },
+      { label: "+25 Coins JACKPOT!", coins: 25, xp: 0 },
       { label: "+30 XP", coins: 0, xp: 30 },
-      { label: "+50 Coins JACKPOT!", coins: 50, xp: 0 },
-      { label: "+50 XP", coins: 0, xp: 50 },
-      { label: "+15 Coins", coins: 15, xp: 0 },
-      { label: "+25 XP + 10 Coins", coins: 10, xp: 25 }
+      { label: "+5 Coins", coins: 5, xp: 0 },
+      { label: "+15 XP + 5 Coins", coins: 5, xp: 15 }
     ];
+
     var ov = document.createElement("div");
     ov.className = "fb-fx-wheel-ov";
     ov.innerHTML =
       '<div class="fb-fx-wheel-card">' +
         '<div style="font-size:16px;font-weight:900;color:#fef08a;">🎡 Lucky Spin Wheel</div>' +
-        '<div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">1 Free Spin • ' + getClassLabel(getActiveClass()) + '</div>' +
+        '<div style="font-size:11.5px;color:#cbd5e1;margin-top:3px;">Daily Limit: ' + dailyUsed + '/' + DAILY_SPIN_LIMIT + ' • ' + getClassLabel(getActiveClass()) + '</div>' +
         '<div class="fb-fx-wheel-ptr"></div>' +
         '<div class="fb-fx-wheel-ring" id="fbFxWheelRing"></div>' +
-        '<div id="fbFxWheelRes" style="min-height:22px;font-size:14px;font-weight:900;color:#4ade80;margin-top:8px;"></div>' +
-        '<button type="button" class="fb-fx-spin-btn" id="fbFxDoSpinBtn">SPIN NOW!</button>' +
+        '<div id="fbFxWheelRes" style="min-height:22px;font-size:13px;font-weight:900;color:#4ade80;margin-top:8px;">' +
+          (alreadySpunMatch ? ("✅ Is match ka spin pehle hi ho chuka: " + (claim.spinLabel || "Reward")) : (dailyExhausted ? "⛔ Aaj ki spin limit khatam!" : "")) +
+        '</div>' +
+        '<button type="button" class="fb-fx-spin-btn" id="fbFxDoSpinBtn" ' + ((alreadySpunMatch || dailyExhausted) ? "disabled" : "") + '>' +
+          (alreadySpunMatch ? "✅ Match Spin Used" : (dailyExhausted ? "⛔ Daily Limit Reached" : "SPIN NOW! (1x)")) +
+        '</button>' +
         '<button type="button" id="fbFxWheelClose" style="margin-top:8px;width:100%;height:36px;border-radius:10px;border:1px solid #475569;background:#1e293b;color:#e2e8f0;font-weight:800;cursor:pointer;">Band Karein</button>' +
       '</div>';
     document.body.appendChild(ov);
@@ -241,7 +308,7 @@
     var spun = false;
     document.getElementById("fbFxWheelClose").onclick = function () { ov.remove(); if (onDone) onDone(); };
     document.getElementById("fbFxDoSpinBtn").onclick = function () {
-      if (spun) return;
+      if (spun || alreadySpunMatch || dailyExhausted) return;
       spun = true;
       var btn = this;
       btn.disabled = true;
@@ -252,47 +319,68 @@
       var ring = document.getElementById("fbFxWheelRing");
       if (ring) ring.style.transform = "rotate(" + deg + "deg)";
       setTimeout(function () {
+        incDailySpinCount();
+        if (matchKey) writeClaim(matchKey, { spinDone: true, spinLabel: p.label });
         fx.win();
         if (p.coins) addRewardCoins(p.coins, "Lucky Spin");
         if (p.xp) addRewardXP(p.xp, "Lucky Spin");
         var res = document.getElementById("fbFxWheelRes");
         if (res) res.textContent = "🎉 Mila: " + p.label;
-        btn.textContent = "✅ Reward Mil Gaya!";
+        btn.textContent = "✅ Match Spin Used";
       }, 3300);
     };
   }
-  window.fbOpenLuckyWheel = openLuckyWheelModal;
+  window.fbOpenLuckyWheel = function (cb) { openLuckyWheelModal(null, cb); };
 
-  function buildPostMatchRewardsHtml(uidKey) {
+  function buildPostMatchRewardsHtml(uidKey, claim) {
+    var cardDone = !!(claim && claim.cardDone);
+    var spinDone = !!(claim && claim.spinDone);
+    var dailyUsed = getDailySpinCount();
+    var dailyExhausted = dailyUsed >= DAILY_SPIN_LIMIT;
+    var cardRewards = [
+      { txt: "+10 🪙", coins: 10, xp: 0 },
+      { txt: "+15 XP", coins: 0, xp: 15 },
+      { txt: "+5 🪙", coins: 5, xp: 0 }
+    ];
+
+    var cardsHtml = [0, 1, 2].map(function (i) {
+      var pickedThis = cardDone && Number(claim.cardIdx) === i;
+      return '<button type="button" class="fb-fx-card ' + (pickedThis ? "flipped" : "") + '" data-fxc="' + i + '" ' + (cardDone ? "disabled" : "") + '>' +
+        (pickedThis ? ('<span style="font-size:15px;">🎉</span><span>' + (claim.cardLabel || "+10 🪙") + '</span>') : '<span>✨</span><span>TAP</span>') +
+      '</button>';
+    }).join("");
+
     return (
       '<div class="fb-fx-rew-box" id="fbFxRewBox_' + uidKey + '">' +
-        '<div class="fb-fx-rew-title">🃏 Pick 1 Mystery Card (1 कार्ड चुनें)</div>' +
-        '<div class="fb-fx-cards">' +
-          '<button type="button" class="fb-fx-card" data-fxc="0"><span>✨</span><span>TAP</span></button>' +
-          '<button type="button" class="fb-fx-card" data-fxc="1"><span>✨</span><span>TAP</span></button>' +
-          '<button type="button" class="fb-fx-card" data-fxc="2"><span>✨</span><span>TAP</span></button>' +
-        '</div>' +
-        '<button type="button" class="fb-fx-spin-btn" id="fbFxOpenWheel_' + uidKey + '">🎡 Lucky Spin Ready • SPIN NOW →</button>' +
+        '<div class="fb-fx-rew-title">' + (cardDone ? "✅ Mystery Card Claimed (1/1)" : "🃏 Pick 1 Mystery Card (1 कार्ड चुनें)") + '</div>' +
+        '<div class="fb-fx-cards">' + cardsHtml + '</div>' +
+        '<button type="button" class="fb-fx-spin-btn" id="fbFxOpenWheel_' + uidKey + '" ' + ((spinDone || dailyExhausted) ? "disabled" : "") + '>' +
+          (spinDone ? ("✅ Spin Used: " + (claim.spinLabel || "Done")) : (dailyExhausted ? "⛔ Daily Spin Limit (" + DAILY_SPIN_LIMIT + "/" + DAILY_SPIN_LIMIT + ")" : ("🎡 Lucky Spin Ready (" + (DAILY_SPIN_LIMIT - dailyUsed) + " left) →"))) +
+        '</button>' +
       '</div>'
     );
   }
 
-  function bindPostMatchRewards(container) {
+  function bindPostMatchRewards(container, matchKey) {
     if (!container || container.dataset.fxBound === "1") return;
     container.dataset.fxBound = "1";
-    var cardPicked = false;
     var cardRewards = [
-      { txt: "+15 🪙", coins: 15, xp: 0 },
-      { txt: "+25 XP", coins: 0, xp: 25 },
-      { txt: "+10 🪙", coins: 10, xp: 0 }
+      { txt: "+10 🪙", coins: 10, xp: 0 },
+      { txt: "+15 XP", coins: 0, xp: 15 },
+      { txt: "+5 🪙", coins: 5, xp: 0 }
     ];
     container.querySelectorAll("[data-fxc]").forEach(function (c) {
       c.onclick = function () {
-        if (cardPicked) return;
-        cardPicked = true;
+        var cur = readClaim(matchKey);
+        if (cur.cardDone) return;
+        var idx = Number(c.dataset.fxc);
         var r = cardRewards[Math.floor(Math.random() * cardRewards.length)];
+        writeClaim(matchKey, { cardDone: true, cardIdx: idx, cardLabel: r.txt });
         c.classList.add("flipped");
         c.innerHTML = '<span style="font-size:15px;">🎉</span><span>' + r.txt + '</span>';
+        container.querySelectorAll("[data-fxc]").forEach(function (ob) { ob.disabled = true; });
+        var title = container.querySelector(".fb-fx-rew-title");
+        if (title) title.textContent = "✅ Mystery Card Claimed (1/1)";
         fx.correct();
         if (r.coins) addRewardCoins(r.coins, "Mystery Card");
         if (r.xp) addRewardXP(r.xp, "Mystery Card");
@@ -301,9 +389,15 @@
     var wBtn = container.querySelector(".fb-fx-spin-btn");
     if (wBtn) {
       wBtn.onclick = function () {
-        wBtn.disabled = true;
-        wBtn.textContent = "✅ Spin Used";
-        openLuckyWheelModal();
+        var cur = readClaim(matchKey);
+        if (cur.spinDone || getDailySpinCount() >= DAILY_SPIN_LIMIT) return;
+        openLuckyWheelModal(matchKey, function () {
+          var after = readClaim(matchKey);
+          if (after.spinDone) {
+            wBtn.disabled = true;
+            wBtn.textContent = "✅ Spin Used: " + (after.spinLabel || "Done");
+          }
+        });
       };
     }
   }
@@ -424,67 +518,74 @@
     renderQ();
   };
 
-  /* ---------- AUTO-INJECT INTO EXISTING MODALS & SCREENS (ZERO-CUT!) ---------- */
+  /* ---------- DEBOUNCED AUTO-INJECT (NO DUPLICATE / NO FARMING) ---------- */
+  function runSync() {
+    var mp = document.getElementById("fbModePickerModal");
+    if (mp && mp.classList.contains("open") && !mp.querySelector("#fbMpSurvivalBtn")) {
+      var card = mp.querySelector(".fb-mp-card");
+      var joinBar = mp.querySelector(".fb-mp-join");
+      if (card && joinBar) {
+        var cls = getActiveClass();
+        var sv = document.createElement("button");
+        sv.type = "button";
+        sv.id = "fbMpSurvivalBtn";
+        sv.className = "fb-mp-survival";
+        sv.innerHTML =
+          '<div><div style="font-size:13.5px;font-weight:900;color:#fef2f2;">❤️ Survival Mode • 3 Lives</div>' +
+          '<div style="font-size:10px;color:#fecaca;">Solo High Score • Only ' + getClassLabel(cls) + '</div></div>' +
+          '<span style="font-size:10.5px;font-weight:900;padding:4px 10px;border-radius:99px;background:#f43f5e;color:#fff;">PLAY ▶</span>';
+        sv.onclick = function () {
+          mp.classList.remove("open");
+          window.fbOpenSurvivalMode();
+        };
+        card.insertBefore(sv, joinBar);
+      }
+    }
+
+    ["fbSquadScreen", "fbBattleScreen"].forEach(function (sid) {
+      var sc = document.getElementById(sid);
+      if (!sc || !sc.classList.contains("open")) return;
+
+      var qCard = sc.querySelector(".fb-sq-qcard, .fbb-opts");
+      if (qCard && !sc.querySelector(".fb-fx-emote-bar")) {
+        var bar = document.createElement("div");
+        bar.className = "fb-fx-emote-bar";
+        bar.innerHTML = ["😎", "😂", "🔥", "😭"].map(function (em) {
+          return '<button type="button" class="fb-fx-emote-btn" data-fxem="' + em + '">' + em + '</button>';
+        }).join("");
+        qCard.parentNode.appendChild(bar);
+        bar.querySelectorAll("[data-fxem]").forEach(function (b) {
+          b.onclick = function () { showFloatingEmote(b.dataset.fxem); };
+        });
+      }
+
+      var resBtns = sc.querySelector(".fb-sq-share-row, .fbb-cmp");
+      if (resBtns && !sc.querySelector(".fb-fx-rew-box")) {
+        var mKey = getMatchKey(sid);
+        var claim = readClaim(mKey);
+        var wrap = document.createElement("div");
+        wrap.innerHTML = buildPostMatchRewardsHtml(sid, claim);
+        var box = wrap.firstElementChild;
+        if (sid === "fbSquadScreen") {
+          resBtns.parentNode.insertBefore(box, resBtns);
+        } else {
+          resBtns.parentNode.insertBefore(box, resBtns.nextSibling);
+        }
+        bindPostMatchRewards(box, mKey);
+        if (!claim.winPlayed) {
+          writeClaim(mKey, { winPlayed: true });
+          fx.win();
+        }
+      }
+    });
+  }
+
   function attachObservers() {
     injectCss();
     if (typeof MutationObserver === "undefined") return;
-
     new MutationObserver(function () {
-      /* 1) Inject Survival Mode Card + Class-Only badge inside #fbModePickerModal */
-      var mp = document.getElementById("fbModePickerModal");
-      if (mp && mp.classList.contains("open") && !mp.querySelector("#fbMpSurvivalBtn")) {
-        var card = mp.querySelector(".fb-mp-card");
-        var joinBar = mp.querySelector(".fb-mp-join");
-        if (card && joinBar) {
-          var cls = getActiveClass();
-          var sv = document.createElement("button");
-          sv.type = "button";
-          sv.id = "fbMpSurvivalBtn";
-          sv.className = "fb-mp-survival";
-          sv.innerHTML =
-            '<div><div style="font-size:13.5px;font-weight:900;color:#fef2f2;">❤️ Survival Mode • 3 Lives</div>' +
-            '<div style="font-size:10px;color:#fecaca;">Solo High Score • Only ' + getClassLabel(cls) + '</div></div>' +
-            '<span style="font-size:10.5px;font-weight:900;padding:4px 10px;border-radius:99px;background:#f43f5e;color:#fff;">PLAY ▶</span>';
-          sv.onclick = function () {
-            mp.classList.remove("open");
-            window.fbOpenSurvivalMode();
-          };
-          card.insertBefore(sv, joinBar);
-        }
-      }
-
-      /* 2) Inject Live Emote Bar inside Squad Battle & 1v1 Live Question */
-      ["fbSquadScreen", "fbBattleScreen"].forEach(function (sid) {
-        var sc = document.getElementById(sid);
-        if (!sc || !sc.classList.contains("open")) return;
-        var qCard = sc.querySelector(".fb-sq-qcard, .fbb-opts");
-        if (qCard && !sc.querySelector(".fb-fx-emote-bar")) {
-          var bar = document.createElement("div");
-          bar.className = "fb-fx-emote-bar";
-          bar.innerHTML = ["😎", "😂", "🔥", "😭"].map(function (em) {
-            return '<button type="button" class="fb-fx-emote-btn" data-fxem="' + em + '">' + em + '</button>';
-          }).join("");
-          qCard.parentNode.appendChild(bar);
-          bar.querySelectorAll("[data-fxem]").forEach(function (b) {
-            b.onclick = function () { showFloatingEmote(b.dataset.fxem); };
-          });
-        }
-
-        /* 3) Inject 3-Card Mystery Flip + Lucky Spin Wheel on Result Screen */
-        var resBtns = sc.querySelector(".fb-sq-share-row, .fbb-cmp");
-        if (resBtns && !sc.querySelector(".fb-fx-rew-box")) {
-          var wrap = document.createElement("div");
-          wrap.innerHTML = buildPostMatchRewardsHtml(sid);
-          var box = wrap.firstElementChild;
-          if (sid === "fbSquadScreen") {
-            resBtns.parentNode.insertBefore(box, resBtns);
-          } else {
-            resBtns.parentNode.insertBefore(box, resBtns.nextSibling);
-          }
-          bindPostMatchRewards(box);
-          fx.win();
-        }
-      });
+      clearTimeout(_obsTimer);
+      _obsTimer = setTimeout(runSync, 120);
     }).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });
   }
 
