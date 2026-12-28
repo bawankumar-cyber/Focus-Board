@@ -1,10 +1,12 @@
-/* Focus Board — Refer & Earn + Header Gold Coin Badge + Coin Store (refer_coins.js v6)
+/* Focus Board — Refer & Earn + Header Gold Coin Badge + Coin Store (refer_coins.js v7)
  * - PW-style Gold Coin pill placed right to the LEFT of the Notification Bell (.bell-btn).
  * - Earn Rule: When a referred friend plays quizzes continuously for 10 minutes (600s) inside #quizScreen,
  *   the referrer earns +10 Gold Coins (one reward per unique friend device/account).
  * - Spend Store:
  *   #3 VIP 3D ID Card Themes (Royal Gold / Neon Cyber) & Topper Crown Badge (30–80 Coins)
  *   #4 2027 Bihar Board "Super-50 VVI Guess Mock Test" unlock per subject (40 Coins)
+ *   #5 Mega Coin Store (~60 items: Frames, Titles, Boosters, Packs, Perks) with filter & search
+ * - Custom App Modal Confirm (no browser confirm() popup)
  * - Added: window.fbAddGoldCoins(amount, reason) for Battle Rewards, Lucky Wheel & Mystery Cards
  */
 (function () {
@@ -39,15 +41,48 @@
     { id: "mock_Hindi", subject: "Hindi", name: "📖 Hindi Super-50 (2027)", desc: "2027 बोर्ड पैटर्न पर आधारित Super-50 मॉक टेस्ट", price: 40 }
   ];
 
+  function buildMegaCatalog() {
+    var items = [];
+    var cats = [
+      { key: "frames", prefix: "frame_", label: "🖼️ ID Frames", base: 25, names: ["Gold Ring", "Neon Pulse", "Emerald Crest", "Ruby Flame", "Diamond Edge", "Royal Lotus", "Cyber Grid", "Solar Flare", "Frost Aura", "Board Ace", "Master Seal", "Zenith Halo"] },
+      { key: "titles", prefix: "title_", label: "🏷️ Titles", base: 20, names: ["MCQ Slayer", "History Hawk", "Geo Explorer", "Pol Strategist", "Sahitya Star", "Streak King", "Night Owl", "Speedster", "Board Warrior", "Rank Hunter", "VVI Master", "Focus Legend"] },
+      { key: "boosters", prefix: "boost_", label: "🚀 Boosters", base: 15, names: ["2x XP 15m", "Shield Pack", "Time Freeze", "50-50 Kit", "Boss Radar", "Combo Lock", "Double Coin", "Retry Pass", "Focus Surge", "Streak Guard", "Turbo Hint", "Arena Key"] },
+      { key: "packs", prefix: "pack_", label: "📚 Study Packs", base: 35, names: ["Harappa Notes", "Mughal Map", "Samvidhan Kit", "Kavya Digest", "Dates Sheet", "PYQ Vault", "1-Mark Bank", "2-Mark Key", "5-Mark Guide", "Revision Deck", "Board Cheat", "Topper Pack"] },
+      { key: "perks", prefix: "perk_", label: "⭐ Perks", base: 45, names: ["VIP Queue", "Custom Banner", "Sound Pack", "Dark Pro", "Spark Trail", "Badge Slot+", "Squad Tag", "Zero Ads 1d", "Mentor Note", "Rank Glow", "Hall Pass", "Grand Crest"] }
+    ];
+    cats.forEach(function (c, ci) {
+      c.names.forEach(function (nm, idx) {
+        items.push({
+          id: c.prefix + (idx + 1),
+          cat: c.key,
+          name: c.label.split(" ")[0] + " " + nm,
+          desc: c.label + " • Focus Board Store #" + (ci * 12 + idx + 1),
+          price: c.base + (idx % 5) * 5
+        });
+      });
+    });
+    return items;
+  }
+
+  var STORE_MEGA = buildMegaCatalog();
+
   var lastActiveMs = Date.now();
   var timerHandle = null;
   var rewardInFlight = false;
   var cachedCoins = 0;
   var unlockedMap = {};
   var activeTab = "refer";
+  var storeCat = "all";
+  var storeSearch = "";
 
   try { cachedCoins = Math.max(0, parseInt(localStorage.getItem(COINS_KEY) || "0", 10) || 0); } catch (e) {}
   try { unlockedMap = JSON.parse(localStorage.getItem(UNLOCKED_KEY) || "{}") || {}; } catch (e) { unlockedMap = {}; }
+
+  function escHtml(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
 
   function normCode(raw) {
     var s = String(raw || "").trim().toUpperCase().replace(/[^A-Z0-9-]/g, "");
@@ -188,6 +223,46 @@
     );
   }
 
+  function askConfirmDialog(title, message, okText, cancelText) {
+    if (typeof window.fbConfirm === "function") {
+      return window.fbConfirm(message, {
+        title: title || "पुष्टि करें",
+        okText: okText || "हाँ, आगे बढ़ें",
+        cancelText: cancelText || "रद्द करें"
+      });
+    }
+    return new Promise(function (resolve) {
+      var old = document.getElementById("fbRefConfirmModal");
+      if (old && old.parentNode) old.parentNode.removeChild(old);
+      var ov = document.createElement("div");
+      ov.id = "fbRefConfirmModal";
+      ov.style.cssText =
+        "position:fixed;inset:0;z-index:999999;background:rgba(2,6,23,0.78);" +
+        "backdrop-filter:blur(5px);display:flex;align-items:center;justify-content:center;padding:16px;";
+      ov.innerHTML =
+        '<div style="width:100%;max-width:360px;background:#0f172a;color:#f8fafc;' +
+        'border:1.5px solid rgba(245,158,11,0.65);border-radius:18px;padding:18px 16px;' +
+        'box-shadow:0 18px 42px rgba(0,0,0,0.65);text-align:center;">' +
+          '<div style="font-size:16px;font-weight:900;color:#fde047;margin-bottom:8px;">' + escHtml(title || "पुष्टि करें") + '</div>' +
+          '<div style="font-size:13px;line-height:1.5;color:#e2e8f0;margin-bottom:16px;">' + message + '</div>' +
+          '<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">' +
+            '<button type="button" id="fbRefDlgCancel" style="height:40px;border-radius:11px;' +
+            'border:1px solid rgba(148,163,184,0.4);background:#1e293b;color:#e2e8f0;font-weight:800;cursor:pointer;">' + escHtml(cancelText || "रद्द करें") + '</button>' +
+            '<button type="button" id="fbRefDlgOk" style="height:40px;border:none;border-radius:11px;' +
+            'background:linear-gradient(135deg,#fde047,#f59e0b);color:#0f172a;font-weight:900;cursor:pointer;">' + escHtml(okText || "हाँ, अनलॉक करें") + '</button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(ov);
+      function done(val) {
+        if (ov && ov.parentNode) ov.parentNode.removeChild(ov);
+        resolve(val);
+      }
+      document.getElementById("fbRefDlgCancel").onclick = function () { done(false); };
+      document.getElementById("fbRefDlgOk").onclick = function () { done(true); };
+      ov.addEventListener("click", function (e) { if (e.target === ov) done(false); });
+    });
+  }
+
   function injectStyles() {
     if (document.getElementById("fbReferCoinsCss")) return;
     var css = [
@@ -276,6 +351,9 @@
       ".fb-ref-prog-bar { height: 100%; background: linear-gradient(90deg, #f59e0b, #22c55e); width: 0%; transition: width 0.3s ease; }",
       ".fb-ref-hist-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(148,163,184,0.14); font-size: 12.5px; }",
       ".fb-ref-hist-item:last-child { border-bottom: none; }",
+      ".fb-st-cats { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px; }",
+      ".fb-st-cat { border: 1px solid rgba(148,163,184,0.3); background: rgba(15,23,42,0.7); color: #cbd5e1; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap; }",
+      ".fb-st-cat.active { background: #fbbf24; color: #0f172a; border-color: #fbbf24; }",
       ".fb-st-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px; border-radius: 12px; background: rgba(15,23,42,0.55); border: 1px solid rgba(148,163,184,0.18); margin-bottom: 8px; }",
       "body.light-mode .fb-st-item { background: #fff; border-color: #e2e8f0; }",
       ".fb-st-title { font-size: 13px; font-weight: 800; }",
@@ -370,7 +448,13 @@
       showToast("⚠️ पर्याप्त XP नहीं है! आपको " + xpCost + " XP चाहिए (अभी " + curXp + " XP हैं)।");
       return;
     }
-    if (!confirm("क्या आप " + xpCost + " XP को " + coinsGain + " Gold Coins में बदलना चाहते हैं?\n(Leaderboard रैंक से " + xpCost + " XP कम होंगे।)")) return;
+    var okExch = await askConfirmDialog(
+      "⚡ XP → 🪙 Coin Exchange",
+      "क्या आप <b>" + xpCost + " XP</b> को <b>" + coinsGain + " Gold Coins</b> में बदलना चाहते हैं?<br><span style='font-size:11.5px;color:#94a3b8;'>Leaderboard रैंक से " + xpCost + " XP कम होंगे।</span>",
+      "एक्सचेंज करें",
+      "रद्द करें"
+    );
+    if (!okExch) return;
 
     var nextXp = Math.max(0, curXp - xpCost);
     var nextCoins = cachedCoins + coinsGain;
@@ -419,7 +503,13 @@
       showToast("⚠️ इस आइटम के लिए " + item.price + " Gold Coins चाहिए (आपके पास " + cachedCoins + " हैं)। दोस्त को Refer करें!");
       return;
     }
-    if (!confirm("क्या आप " + item.price + " Gold Coins से \"" + item.name + "\" अनलॉक करना चाहते हैं?")) return;
+    var okBuy = await askConfirmDialog(
+      "🪙 Coin Store Unlock",
+      "क्या आप <b>" + item.price + " Gold Coins</b> से <b>\"" + escHtml(item.name) + "\"</b> अनलॉक करना चाहते हैं?",
+      "अनलॉक करें",
+      "रद्द करें"
+    );
+    if (!okBuy) return;
 
     var myCode = getMyRefCode();
     var nextCoins = Math.max(0, cachedCoins - item.price);
@@ -633,7 +723,28 @@
       );
     }).join("");
 
+    var q = storeSearch.trim().toLowerCase();
+    var megaFiltered = STORE_MEGA.filter(function (it) {
+      if (storeCat !== "all" && it.cat !== storeCat) return false;
+      if (q && it.name.toLowerCase().indexOf(q) === -1 && it.desc.toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
+
+    var megaHtml = megaFiltered.map(function (it) {
+      var owned = !!unlockedMap[it.id];
+      var btnHtml = owned
+        ? '<button type="button" class="fb-st-btn owned" disabled>✓ अनलॉक</button>'
+        : '<button type="button" class="fb-st-btn" data-buy="' + it.id + '">🪙 ' + it.price + '</button>';
+      return (
+        '<div class="fb-st-item">' +
+          '<div><div class="fb-st-title">' + escHtml(it.name) + '</div><div class="fb-st-desc">' + escHtml(it.desc) + '</div></div>' +
+          btnHtml +
+        '</div>'
+      );
+    }).join("");
+
     var curXp = getMyXp();
+    var totalItems = STORE_VIP.length + STORE_MOCKS.length + STORE_MEGA.length;
     var exchHtml =
       '<div class="fb-ref-card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
@@ -648,15 +759,32 @@
         '</div>' +
       '</div>';
 
+    var catDefs = [
+      { k: "all", l: "Sab (" + totalItems + ")" },
+      { k: "frames", l: "Frames" },
+      { k: "titles", l: "Titles" },
+      { k: "boosters", l: "Boosters" },
+      { k: "packs", l: "Notes Packs" },
+      { k: "perks", l: "Perks" }
+    ];
+
     return (
       exchHtml +
       '<div class="fb-ref-card">' +
         '<div style="font-size:13px;font-weight:900;margin-bottom:8px;color:#fde68a;">🎨 VIP 3D ID Card &amp; Crown Badge</div>' +
         vipHtml +
       '</div>' +
-      '<div class="fb-ref-card" style="margin-bottom:0;">' +
+      '<div class="fb-ref-card">' +
         '<div style="font-size:13px;font-weight:900;margin-bottom:8px;color:#38bdf8;">🎯 2027 Super-50 VVI Guess Tests</div>' +
         mockHtml +
+      '</div>' +
+      '<div class="fb-ref-card" style="margin-bottom:0;">' +
+        '<div style="font-size:13px;font-weight:900;margin-bottom:6px;color:#fbbf24;">🛍️ Mega Coin Store (' + STORE_MEGA.length + ' Items)</div>' +
+        '<input type="text" id="fbStoreSearchInp" class="fb-ref-inp" placeholder="Item search karein..." value="' + escHtml(storeSearch) + '" style="margin-bottom:8px;" />' +
+        '<div class="fb-st-cats">' + catDefs.map(function (cd) {
+          return '<button type="button" class="fb-st-cat ' + (storeCat === cd.k ? "active" : "") + '" data-cat="' + cd.k + '">' + cd.l + '</button>';
+        }).join("") + '</div>' +
+        (megaHtml || '<div style="font-size:12px;opacity:0.75;padding:8px 0;">Koi item nahi mila.</div>') +
       '</div>'
     );
   }
@@ -752,6 +880,19 @@
       if (pending) updateModalProgressUI(sess.sec || 0);
       loadHistoryIntoModal();
     } else {
+      var sInp = document.getElementById("fbStoreSearchInp");
+      if (sInp) {
+        sInp.oninput = function (e) {
+          storeSearch = e.target.value;
+          var pos = sInp.selectionStart;
+          buildModal();
+          var again = document.getElementById("fbStoreSearchInp");
+          if (again) { again.focus(); try { again.setSelectionRange(pos, pos); } catch (er) {} }
+        };
+      }
+      modal.querySelectorAll("[data-cat]").forEach(function (b) {
+        b.onclick = function () { storeCat = b.dataset.cat; buildModal(); };
+      });
       modal.querySelectorAll("[data-exch]").forEach(function (btn) {
         btn.onclick = function () {
           var cost = parseInt(btn.getAttribute("data-exch") || "0", 10);
@@ -761,7 +902,7 @@
       modal.querySelectorAll("[data-buy]").forEach(function (btn) {
         btn.onclick = function () {
           var id = btn.getAttribute("data-buy");
-          var found = STORE_VIP.concat(STORE_MOCKS).filter(function (x) { return x.id === id; })[0];
+          var found = STORE_VIP.concat(STORE_MOCKS, STORE_MEGA).filter(function (x) { return x.id === id; })[0];
           if (found) buyStoreItem(found);
         };
       });
