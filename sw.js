@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v264";
+const CACHE_NAME = "focus-board-v265";
 const APP_SHELL = [
   "./",
   "./index.html",
