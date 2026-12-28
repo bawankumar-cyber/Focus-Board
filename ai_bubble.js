@@ -219,20 +219,10 @@
         font-size: 10.2px; color: #64748b; font-weight: 500;
       }
 
-      /* Short Note Trigger & Card Actions */
+      /* Short Note Card Actions */
       .aig-composer-left {
         display: flex; align-items: center; gap: 8px;
       }
-      .aig-sn-trigger-btn {
-        height: 36px; padding: 0 12px; border-radius: 999px;
-        border: 1px solid rgba(245, 158, 11, 0.55);
-        background: rgba(245, 158, 11, 0.16);
-        color: #fde68a; font-size: 12px; font-weight: 700;
-        cursor: pointer; white-space: nowrap;
-        transition: background 0.15s, transform 0.1s;
-      }
-      .aig-sn-trigger-btn:active { background: rgba(245, 158, 11, 0.32); transform: scale(0.95); }
-      .aig-sn-trigger-btn:disabled { opacity: 0.5; cursor: not-allowed; }
       .fb-sn-btn {
         background: #1e293b; color: #f8fafc; border: none;
         border-radius: 8px; padding: 5px 10px;
@@ -802,7 +792,7 @@
         border: 1px solid rgba(255, 255, 255, 0.25); font-size: 20px; cursor: pointer;
       }
 
-      /* + Attach Menu Popup (Photo / Camera / File) */
+      /* + Attach Menu Popup (Photo / Camera / File / Short Note / AI Image) */
       .aig-attach-backdrop {
         position: absolute; inset: 0; z-index: 10000;
         background: transparent; display: none;
@@ -811,7 +801,7 @@
       .aig-attach-menu {
         position: absolute; left: 14px; bottom: 112px; z-index: 10001;
         display: none; flex-direction: column; gap: 4px;
-        min-width: 195px; padding: 7px;
+        min-width: 210px; padding: 7px;
         border-radius: 14px;
         background: rgba(15, 23, 42, 0.98);
         border: 1px solid rgba(148, 163, 184, 0.25);
@@ -835,6 +825,7 @@
       .aig-attach-ico.gallery { background: rgba(56, 189, 248, 0.18); }
       .aig-attach-ico.camera { background: rgba(168, 85, 247, 0.2); }
       .aig-attach-ico.file { background: rgba(34, 197, 94, 0.18); }
+      .aig-attach-ico.note { background: rgba(245, 158, 11, 0.2); }
       .aig-file-badge {
         display: inline-flex; align-items: center; gap: 6px;
         padding: 6px 10px; border-radius: 9px; margin-bottom: 6px;
@@ -887,7 +878,6 @@
   function extractSvgBlocks(rawText) {
     var text = String(rawText || "");
     var svgs = [];
-    // First capture fenced ```svg ... ``` or ```xml ... ``` blocks containing <svg
     text = text.replace(/```(?:svg|xml|html)?\s*([\s\S]*?<svg[\s\S]*?<\/svg>[\s\S]*?)```/gi, function (m, inner) {
       var match = inner.match(/<svg[\s\S]*?<\/svg>/i);
       if (match) {
@@ -899,7 +889,6 @@
       }
       return m;
     });
-    // Also capture bare <svg ...>...</svg> blocks if model omitted fences
     text = text.replace(/<svg[\s\S]*?<\/svg>/gi, function (m) {
       var clean = sanitizeSvg(m);
       if (clean) {
@@ -908,7 +897,6 @@
       }
       return m;
     });
-    // Guard against truncated SVG responses so raw broken code never leaks into chat
     if (/```(?:svg|xml|html)?\s*<svg/i.test(text) || /<svg[\s>]/i.test(text)) {
       text = text.replace(/```(?:svg|xml|html)?\s*<svg[\s\S]*$/i, "\n⚠️ यह डायग्राम बीच में अधूरा रह गया (Worker token limit)। कृपया छोटा डायग्राम माँगें या 'दोबारा बनाओ' लिखें।");
       text = text.replace(/<svg[\s\S]*$/i, "\n⚠️ यह डायग्राम बीच में अधूरा रह गया। कृपया छोटा डायग्राम माँगें या 'दोबारा बनाओ' लिखें।");
@@ -1195,7 +1183,6 @@
     try {
       localStorage.setItem(key, JSON.stringify(trimmed));
     } catch (e) {
-      // If localStorage quota is tight because of thumbnails, drop oldest thumbnails and retry
       try {
         trimmed.forEach(function (s, idx) {
           if (idx > 2 && Array.isArray(s.messages)) {
@@ -1219,7 +1206,7 @@
 
   var loadedClassKey = getCurrentClassKey();
   var sessions = loadSessions(loadedClassKey);
-  var activeSessionId = null; // Always open a fresh chat tab on app reopen; old tabs stay saved in History
+  var activeSessionId = null;
 
   function setActiveSessionId(id, cls) {
     var targetCls = cls || loadedClassKey || getCurrentClassKey();
@@ -1308,7 +1295,6 @@
       s.title = autoTitle(firstText, hasImg);
     }
     s.updatedAt = Date.now();
-    // Move active session to top of history list
     var idx = sessions.indexOf(s);
     if (idx > 0) {
       sessions.splice(idx, 1);
@@ -1323,7 +1309,6 @@
     reader.onload = function (ev) {
       var img = new Image();
       img.onload = function () {
-        // Full upload size (max 1024px) for sharp vision reading
         var maxSide = 1024;
         var w = img.width, h = img.height;
         if (w > maxSide || h > maxSide) {
@@ -1337,7 +1322,6 @@
         var fullDataUrl = c.toDataURL("image/jpeg", 0.78);
         var base64 = fullDataUrl.split(",")[1] || "";
 
-        // Small thumbnail (max 380px) for fast localStorage history
         var tMax = 380;
         var tw = img.width, th = img.height;
         if (tw > tMax || th > tMax) {
@@ -1690,7 +1674,6 @@
     } else {
       match = pool.find(function (v) { return maleRe.test(v.name || ""); });
       if (!match) {
-        // Pick a non-female labeled voice if available so deep pitch sounds even richer
         match = pool.find(function (v) { return !femaleRe.test(v.name || ""); });
       }
     }
@@ -1839,8 +1822,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "12") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "12";
+    if (!sc || sc.dataset.proReady === "13") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "13";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -1884,6 +1867,9 @@
       '  <button type="button" class="aig-attach-opt" onclick="pickAiSource(\'file\')">' +
       '    <span class="aig-attach-ico file">📄</span><span>फ़ाइल (PDF / File)</span>' +
       '  </button>' +
+      '  <button type="button" class="aig-attach-opt" onclick="toggleAiAttachMenu(false); askShortNoteFromBubble();">' +
+      '    <span class="aig-attach-ico note">📝</span><span>Short Note</span>' +
+      '  </button>' +
       '  <button type="button" class="aig-attach-opt" onclick="toggleAiAttachMenu(false); toggleAiImageMode(true);">' +
       '    <span class="aig-attach-ico gallery">🎨</span><span>फ़ोटो बनाएँ (AI Image)</span>' +
       '  </button>' +
@@ -1905,10 +1891,9 @@
       '    <textarea id="aiGuruInput" class="aig-input" rows="1" placeholder="सवाल लिखें या फोटो भेजें..." autocomplete="off" oninput="autoGrowAiInput(this)" onkeydown="onAiInputKeydown(event)"></textarea>' +
       '    <div class="aig-composer-actions">' +
       '      <div class="aig-composer-left">' +
-      '        <button type="button" class="aig-photo-btn" onclick="toggleAiAttachMenu()" aria-label="Attach" title="फोटो, कैमरा या फ़ाइल">' +
+      '        <button type="button" class="aig-photo-btn" onclick="toggleAiAttachMenu()" aria-label="Attach" title="फोटो, कैमरा, फ़ाइल या Short Note">' +
       '          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
       '        </button>' +
-      '        <button type="button" id="aigShortNoteBtn" class="aig-sn-trigger-btn" onclick="askShortNoteFromBubble()" title="शॉर्ट नोट कार्ड बनाएँ">📝 Short Note</button>' +
       '      </div>' +
       '      <div class="aig-composer-right">' +
       '        <button type="button" id="aiGuruSendBtn" class="aig-send-btn" onclick="askAiGuru()" aria-label="Send">' +
@@ -2134,7 +2119,7 @@
       feed.innerHTML =
         '<div class="aig-welcome">' +
         '  <p class="aig-welcome-title">AI Guru (' + (is10 ? "Class 10th" : "Class 12th") + ') में आपका स्वागत है</p>' +
-        '  <p class="aig-welcome-sub">' + subjHint + ' या नीचे <b>📝 Short Note</b> बटन से सीधे कॉपी-स्टाइल नोट कार्ड बनाएँ।</p>' +
+        '  <p class="aig-welcome-sub">' + subjHint + ' या <b>+</b> मेनू से <b>Short Note</b> चुनकर नोट कार्ड बनाएँ।</p>' +
         '</div>';
       return;
     }
@@ -2152,8 +2137,6 @@
   function setSendDisabled(disabled) {
     var btn = document.getElementById("aiGuruSendBtn");
     if (btn) btn.disabled = !!disabled;
-    var snBtn = document.getElementById("aigShortNoteBtn");
-    if (snBtn) snBtn.disabled = !!disabled;
   }
 
   var AIG_THINK_PHRASES = [
@@ -2326,7 +2309,7 @@
       : "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है।";
 
     if (isShortNoteMode) {
-      return base + " अभी छात्र ने **Short Note Card** बटन दबाया है। कोई भूमिका या बातचीत न लिखें (जैसे 'अरे भाई' आदि बिल्कुल नहीं)। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स हिंदी में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
+      return base + " अभी छात्र ने **Short Note Card** विकल्प चुना है। कोई भूमिका या बातचीत न लिखें (जैसे 'अरे भाई' आदि बिल्कुल नहीं)। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स हिंदी में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
     }
 
     var prefExtra = "";
@@ -2344,7 +2327,6 @@
     var built = sliced.map(function (m, idx) {
       var parts = [];
       if (m.text) parts.push({ text: String(m.text).replace(/^__FB_SN__:/, "") });
-      // Attach full high-res image only on the latest outgoing user turn
       if (latestImage && idx === sliced.length - 1 && m.role === "user") {
         if ((latestImage.kind === "image" || latestImage.kind === "pdf") && latestImage.data) {
           parts.push({ inlineData: { mimeType: latestImage.mimeType, data: latestImage.data } });
@@ -2355,7 +2337,6 @@
       if (!parts.length) parts.push({ text: "इस तस्वीर को समझाइए।" });
       return { role: m.role === "user" ? "user" : "model", parts: parts };
     });
-    // Silently attach active class mode directive (+ optional colorful SVG diagram instruction)
     var directive = buildClassModeDirective(isShortNoteMode);
     var lastUserText = "";
     for (var j = messages.length - 1; j >= 0; j--) {
@@ -2604,7 +2585,6 @@
   function isCreatorQuestion(q) {
     if (!q) return false;
     var s = String(q).toLowerCase().trim();
-    // Hindi / Hinglish / English creator, builder, founder, owner queries
     var patterns = [
       /(tumhe|tumko|tujhe|aapko|apko|tmhe|tmko|ai\s*guru(\s*ko)?|focus\s*board(\s*ko)?|ye\s*app|is\s*app(\s*ko)?).{0,25}(kisne|kon|kaun).{0,20}(banaya|bnaya|banai|create|bana|ready|taiyar|tayar|develop|build|likha|chalu)/i,
       /(kisne|kon|kaun).{0,25}(banaya|bnaya|create|develop|build|taiyar|tayar).{0,25}(tumhe|tumko|tujhe|aapko|apko|ai\s*guru|focus\s*board|app)/i,
