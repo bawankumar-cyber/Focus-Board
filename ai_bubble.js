@@ -59,6 +59,19 @@
   var pendingImage = null; // { kind: 'image'|'pdf'|'text', mimeType, data, thumb, fileName, textContent }
   var pendingShortNote = false;
 
+  /* ---------- GEMINI-STYLE SVG ICONS (NO EMOJI) ---------- */
+  var GEMINI_ICONS = {
+    like: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M7 11v10"/><path d="M14.5 4.5 13 10h6.2a1.8 1.8 0 0 1 1.76 2.22l-1.6 7A1.8 1.8 0 0 1 17.6 20.6H5.8A1.8 1.8 0 0 1 4 18.8v-6.6A1.8 1.8 0 0 1 5.8 10.4h2.5L12.1 4a1.6 1.6 0 0 1 2.4.5Z"/></svg>',
+    dislike: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M17 13V3"/><path d="M9.5 19.5 11 14H4.8a1.8 1.8 0 0 1-1.76-2.22l1.6-7A1.8 1.8 0 0 1 6.4 3.4h11.8A1.8 1.8 0 0 1 20 5.2v6.6a1.8 1.8 0 0 1-1.8 1.8h-2.5L11.9 20a1.6 1.6 0 0 1-2.4-.5Z"/></svg>',
+    share: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M5 14v4.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V14"/></svg>',
+    copy: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2.2"/><path d="M5 15H4.2A1.2 1.2 0 0 1 3 13.8V4.2A1.2 1.2 0 0 1 4.2 3h9.6A1.2 1.2 0 0 1 15 4.2V5"/></svg>',
+    copied: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#4ade80" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>',
+    more: '<svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><circle cx="5.5" cy="12" r="1.65"/><circle cx="12" cy="12" r="1.65"/><circle cx="18.5" cy="12" r="1.65"/></svg>',
+    speaker: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6.5 9H3.8A1.8 1.8 0 0 0 2 10.8v2.4A1.8 1.8 0 0 0 3.8 15h2.7L11 19V5Z"/><path d="M15.5 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.8 6.4a8.5 8.5 0 0 1 0 11.2"/></svg>',
+    stop: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2.5"/></svg>',
+    mic: '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>'
+  };
+
   /* ---------- STYLES ---------- */
   function ensureStyles() {
     if (document.getElementById("aiProStyles")) return;
@@ -174,13 +187,13 @@
 
       #aiChatFeed.aig-feed {
         flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px 14px 18px 14px;
-        display: flex; flex-direction: column; gap: 12px;
+        display: flex; flex-direction: column; gap: 14px;
         background: transparent; margin: 0; max-height: none; border: none;
       }
 
       .aig-msg-row { display: flex; flex-direction: column; max-width: 90%; }
       .aig-msg-row.user { align-self: flex-end; align-items: flex-end; }
-      .aig-msg-row.bot { align-self: flex-start; align-items: flex-start; }
+      .aig-msg-row.bot { align-self: flex-start; align-items: flex-start; width: 100%; max-width: 100%; }
 
       .aig-bubble {
         padding: 10px 13px; border-radius: 14px;
@@ -193,9 +206,9 @@
         box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3);
       }
       .aig-msg-row.bot .aig-bubble {
-        background: rgba(30, 41, 59, 0.92);
-        color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.16);
-        border-bottom-left-radius: 4px;
+        background: transparent;
+        color: #f1f5f9; border: none; box-shadow: none;
+        padding: 2px 2px 0 2px;
       }
       .aig-msg-row.bot .aig-bubble.aig-sn-bubble {
         background: transparent !important;
@@ -205,7 +218,9 @@
       }
       .aig-msg-row.bot .aig-bubble.aig-error {
         background: rgba(69, 10, 10, 0.42);
-        border-color: rgba(248, 113, 113, 0.32);
+        border: 1px solid rgba(248, 113, 113, 0.32);
+        border-radius: 14px;
+        padding: 10px 13px;
         color: #fecaca;
       }
       .aig-msg-img {
@@ -223,20 +238,20 @@
         font-size: 10.2px; color: #64748b; font-weight: 500;
       }
 
-      /* ChatGPT-style Action Bar + Share Sheet + 3-Dot Menu */
+      /* Gemini-exact Action Bar (outside bubble, 1-line, SVG icons only) */
       .aig-msg-actions {
-        display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-        margin-top: 8px; padding-top: 6px;
-        border-top: 1px solid rgba(148, 163, 184, 0.14);
+        display: flex; align-items: center; flex-wrap: nowrap;
+        gap: 10px; width: 100%;
+        margin-top: 10px; padding: 6px 2px 0 2px;
       }
       .aig-act-btn {
-        height: 30px; min-width: 30px; padding: 0 8px; border-radius: 8px;
-        border: 1px solid rgba(148, 163, 184, 0.22);
-        background: rgba(15, 23, 42, 0.72); color: #e2e8f0;
-        font-size: 12px; font-weight: 600; cursor: pointer;
-        display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+        height: 32px; min-width: 32px; padding: 0 5px; border-radius: 8px;
+        border: none; background: transparent; color: #cbd5e1;
+        cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        flex-shrink: 0; transition: background 0.14s, color 0.14s, transform 0.1s;
       }
-      .aig-act-btn.active { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.16); }
+      .aig-act-btn:active { background: rgba(148, 163, 184, 0.18); transform: scale(0.94); }
+      .aig-act-btn.active { color: #93c5fd; background: rgba(59, 130, 246, 0.16); }
       .aig-more-menu {
         position: fixed; z-index: 100300; min-width: 215px;
         background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.28);
@@ -467,6 +482,17 @@
       }
       .aig-photo-btn:active { background: rgba(79, 70, 229, 0.35); transform: scale(0.94); }
       .aig-photo-btn svg { width: 22px; height: 22px; }
+      .aig-mic-btn {
+        width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+        border: none; background: transparent; color: #cbd5e1; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: background 0.15s, color 0.15s;
+      }
+      .aig-mic-btn:active { background: rgba(148, 163, 184, 0.18); }
+      .aig-mic-btn.listening {
+        background: rgba(239, 68, 68, 0.25); color: #fca5a5;
+        box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+      }
       .aig-send-btn {
         width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
         border: none; cursor: pointer;
@@ -724,27 +750,24 @@
         cursor: pointer;
       }
       .aig-speak-btn {
-        height: 30px; display: inline-flex; align-items: center; gap: 4px;
-        padding: 0 10px; border-radius: 8px;
-        border: 1px solid rgba(129, 140, 248, 0.35);
-        background: rgba(79, 70, 229, 0.16);
-        color: #c7d2fe; font-size: 11.5px; font-weight: 600;
-        cursor: pointer; transition: background 0.15s;
+        margin-left: auto;
+        height: 32px; min-width: 32px; padding: 0 5px;
+        border-radius: 8px; border: none; background: transparent;
+        color: #cbd5e1; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center;
+        flex-shrink: 0; transition: background 0.14s, color 0.14s;
       }
-      .aig-speak-btn:active { background: rgba(79, 70, 229, 0.35); }
+      .aig-speak-btn:active { background: rgba(148, 163, 184, 0.18); }
       .aig-speak-btn.speaking {
-        background: rgba(239, 68, 68, 0.22);
-        border-color: rgba(248, 113, 113, 0.45);
-        color: #fecaca;
+        background: rgba(239, 68, 68, 0.2);
+        color: #fca5a5;
       }
       body.light-mode .aig-speak-btn {
-        background: #eef2ff !important;
-        border-color: #a5b4fc !important;
-        color: #3730a3 !important;
+        background: transparent !important;
+        color: #334155 !important;
       }
       body.light-mode .aig-speak-btn.speaking {
         background: #fee2e2 !important;
-        border-color: #fca5a5 !important;
         color: #991b1b !important;
       }
 
@@ -990,26 +1013,15 @@
     var bar = document.createElement("div");
     bar.className = "aig-msg-actions";
 
-    var copyBtn = document.createElement("button");
-    copyBtn.type = "button";
-    copyBtn.className = "aig-act-btn";
-    copyBtn.textContent = "📋 Copy";
-    copyBtn.onclick = function () {
-      var txt = getBubblePlainText(bubble);
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(function () {});
-      copyBtn.textContent = "✅ Copied";
-      setTimeout(function () { copyBtn.textContent = "📋 Copy"; }, 1400);
-    };
-
     var likeBtn = document.createElement("button");
-    likeBtn.type = "button"; likeBtn.className = "aig-act-btn"; likeBtn.textContent = "👍";
+    likeBtn.type = "button"; likeBtn.className = "aig-act-btn"; likeBtn.innerHTML = GEMINI_ICONS.like; likeBtn.setAttribute("aria-label", "Like");
     var dislikeBtn = document.createElement("button");
-    dislikeBtn.type = "button"; dislikeBtn.className = "aig-act-btn"; dislikeBtn.textContent = "👎";
+    dislikeBtn.type = "button"; dislikeBtn.className = "aig-act-btn"; dislikeBtn.innerHTML = GEMINI_ICONS.dislike; dislikeBtn.setAttribute("aria-label", "Dislike");
     likeBtn.onclick = function () { likeBtn.classList.toggle("active"); dislikeBtn.classList.remove("active"); };
     dislikeBtn.onclick = function () { dislikeBtn.classList.toggle("active"); likeBtn.classList.remove("active"); };
 
     var shareBtn = document.createElement("button");
-    shareBtn.type = "button"; shareBtn.className = "aig-act-btn"; shareBtn.textContent = "🔗 Share";
+    shareBtn.type = "button"; shareBtn.className = "aig-act-btn"; shareBtn.innerHTML = GEMINI_ICONS.share; shareBtn.setAttribute("aria-label", "Share");
     shareBtn.onclick = async function () {
       var txt = getBubblePlainText(bubble);
       _aigActionTarget = { text: txt, row: row };
@@ -1019,8 +1031,20 @@
       _aigShareBackdrop.classList.add("open");
     };
 
+    var copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "aig-act-btn";
+    copyBtn.innerHTML = GEMINI_ICONS.copy;
+    copyBtn.setAttribute("aria-label", "Copy");
+    copyBtn.onclick = function () {
+      var txt = getBubblePlainText(bubble);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(function () {});
+      copyBtn.innerHTML = GEMINI_ICONS.copied;
+      setTimeout(function () { copyBtn.innerHTML = GEMINI_ICONS.copy; }, 1400);
+    };
+
     var moreBtn = document.createElement("button");
-    moreBtn.type = "button"; moreBtn.className = "aig-act-btn"; moreBtn.textContent = "⋮";
+    moreBtn.type = "button"; moreBtn.className = "aig-act-btn"; moreBtn.innerHTML = GEMINI_ICONS.more; moreBtn.setAttribute("aria-label", "More");
     moreBtn.onclick = function (e) {
       e.stopPropagation();
       _aigActionTarget = { text: getBubblePlainText(bubble), row: row };
@@ -1030,14 +1054,58 @@
       _aigMoreMenu.classList.toggle("open");
     };
 
-    bar.appendChild(copyBtn);
     bar.appendChild(likeBtn);
     bar.appendChild(dislikeBtn);
-    if (speakBtn) bar.appendChild(speakBtn);
     bar.appendChild(shareBtn);
+    bar.appendChild(copyBtn);
     bar.appendChild(moreBtn);
-    bubble.appendChild(bar);
+    if (speakBtn) bar.appendChild(speakBtn);
+
+    var metaEl = row.querySelector(".aig-meta");
+    if (metaEl) row.insertBefore(bar, metaEl);
+    else row.appendChild(bar);
   }
+
+  /* ---------- MIC SPEECH-TO-TEXT ---------- */
+  var _aigSpeechRec = null;
+  window.toggleAiMicInput = function () {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    var micBtn = document.getElementById("aigMicBtn");
+    var inp = document.getElementById("aiGuruInput");
+    if (!SR) {
+      window.alert("इस ब्राउज़र में Mic Speech-to-Text उपलब्ध नहीं है।");
+      return;
+    }
+    if (_aigSpeechRec) {
+      try { _aigSpeechRec.stop(); } catch (e) {}
+      _aigSpeechRec = null;
+      if (micBtn) micBtn.classList.remove("listening");
+      return;
+    }
+    var rec = new SR();
+    rec.lang = "hi-IN";
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    _aigSpeechRec = rec;
+    if (micBtn) micBtn.classList.add("listening");
+    var baseVal = (inp && inp.value) ? inp.value.trim() + " " : "";
+    rec.onresult = function (ev) {
+      var transcript = "";
+      for (var i = 0; i < ev.results.length; i++) transcript += ev.results[i][0].transcript;
+      if (inp) {
+        inp.value = baseVal + transcript.trim();
+        window.autoGrowAiInput(inp);
+      }
+    };
+    rec.onerror = rec.onend = function () {
+      _aigSpeechRec = null;
+      if (micBtn) micBtn.classList.remove("listening");
+    };
+    try { rec.start(); } catch (e) {
+      _aigSpeechRec = null;
+      if (micBtn) micBtn.classList.remove("listening");
+    }
+  };
 
   /* ---------- AVATAR SVG ---------- */
   var AI_GURU_AVATAR_URI = "data:image/webp;base64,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";
@@ -1767,7 +1835,7 @@
     } catch (e) {}
     if (activeSpeakBtn) {
       activeSpeakBtn.classList.remove("speaking");
-      activeSpeakBtn.textContent = "🔊 सुनें";
+      activeSpeakBtn.innerHTML = GEMINI_ICONS.speaker;
       activeSpeakBtn = null;
     }
   }
@@ -1803,12 +1871,12 @@
     if (btnEl) {
       activeSpeakBtn = btnEl;
       btnEl.classList.add("speaking");
-      btnEl.textContent = "⏹ रोकें";
+      btnEl.innerHTML = GEMINI_ICONS.stop;
     }
     utter.onend = function () {
       if (btnEl && activeSpeakBtn === btnEl) {
         btnEl.classList.remove("speaking");
-        btnEl.textContent = "🔊 सुनें";
+        btnEl.innerHTML = GEMINI_ICONS.speaker;
         activeSpeakBtn = null;
       }
     };
@@ -2018,8 +2086,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "14") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "14";
+    if (!sc || sc.dataset.proReady === "15") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "15";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2095,6 +2163,7 @@
       '        <button type="button" id="aiGuruSendBtn" class="aig-send-btn" onclick="askAiGuru()" aria-label="Send">' +
       '          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>' +
       '        </button>' +
+      '        <button type="button" id="aigMicBtn" class="aig-mic-btn" onclick="toggleAiMicInput()" aria-label="Mic" title="बोलकर सवाल लिखें">' + GEMINI_ICONS.mic + '</button>' +
       '      </div>' +
       '    </div>' +
       '  </div>' +
@@ -2245,9 +2314,7 @@
       bubble.appendChild(cardEl);
       if (!isError && text) {
         speakBtn = document.createElement("button");
-        speakBtn.type = "button";
-        speakBtn.className = "aig-speak-btn";
-        speakBtn.textContent = "🔊 सुनें";
+        speakBtn.type = "button"; speakBtn.className = "aig-speak-btn"; speakBtn.innerHTML = GEMINI_ICONS.speaker; speakBtn.setAttribute("aria-label", "Listen");
         speakBtn.onclick = function () { speakAiText(text, speakBtn); };
         row._speakBtn = speakBtn;
       }
@@ -2270,16 +2337,10 @@
       bubble.appendChild(div);
       if (!isError && text) {
         speakBtn = document.createElement("button");
-        speakBtn.type = "button";
-        speakBtn.className = "aig-speak-btn";
-        speakBtn.textContent = "🔊 सुनें";
+        speakBtn.type = "button"; speakBtn.className = "aig-speak-btn"; speakBtn.innerHTML = GEMINI_ICONS.speaker; speakBtn.setAttribute("aria-label", "Listen");
         speakBtn.onclick = function () { speakAiText(text, speakBtn); };
         row._speakBtn = speakBtn;
       }
-    }
-
-    if (role === "bot" && !isError && text) {
-      attachBotActionBar(row, bubble, speakBtn);
     }
 
     var meta = document.createElement("div");
@@ -2300,6 +2361,9 @@
     }
     row.appendChild(bubble);
     row.appendChild(meta);
+    if (role === "bot" && !isError && text) {
+      attachBotActionBar(row, bubble, speakBtn);
+    }
     feed.appendChild(row);
     feed.scrollTop = feed.scrollHeight;
   }
@@ -2772,7 +2836,6 @@
 
     bubble.appendChild(card);
     bubble.appendChild(txt);
-    attachBotActionBar(row, bubble, null);
 
     var meta = document.createElement("div");
     meta.className = "aig-meta";
@@ -2780,6 +2843,7 @@
 
     row.appendChild(bubble);
     row.appendChild(meta);
+    attachBotActionBar(row, bubble, null);
     feed.appendChild(row);
     feed.scrollTop = feed.scrollHeight;
   }
@@ -2894,7 +2958,6 @@
     card.appendChild(img);
     card.appendChild(btnRow);
     bubble.appendChild(card);
-    attachBotActionBar(row, bubble, null);
 
     var meta = document.createElement("div");
     meta.className = "aig-meta";
@@ -2902,6 +2965,7 @@
 
     row.appendChild(bubble);
     row.appendChild(meta);
+    attachBotActionBar(row, bubble, null);
     feed.appendChild(row);
     feed.scrollTop = feed.scrollHeight;
   }
