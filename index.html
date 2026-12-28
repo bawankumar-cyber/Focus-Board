@@ -133,6 +133,7 @@
       to { opacity: 1; transform: translateY(0); }
     }
   </style>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 </head>
 <body>
 <div id="fbSplashOverlay">
@@ -659,7 +660,7 @@
 <script src="result.js?v=15"></script>
 <script src="fb_dialog.js?v=1"></script>
 <script src="streak_badges.js?v=5"></script>
-<script src="nav_ai.js?v=44"></script>
+<script src="nav_ai.js?v=45"></script>
 <script src="offline_dl.js?v=6"></script>
 <script src="ai_bubble.js?v=31"></script>
 <script src="admin_manage.js?v=3"></script>
@@ -793,7 +794,7 @@
       }
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=254").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=255").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
