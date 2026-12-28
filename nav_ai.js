@@ -1466,12 +1466,57 @@
   window.showXpZoneRules = function () {
     alert(
       "🏆 XP Leaderboard 10-Day Rules:\n\n" +
-      "• Promotion Zone (हरा): Rank 1–15 aur 100+ XP (10 दिन बाद Level +1)।\n" +
-      "• Safety Zone (पीला): Rank 1–15 (50–99 XP) या Rank 16–40 (50+ XP) (वही Level)।\n" +
-      "• Demotion Zone (लाल): Rank 40+ या 50 से कम XP (10 दिन बाद Level -1, Level 1 से नीचे नहीं)।\n\n" +
+      "• Promotion Zone (हरा): Rank 1–15 aur 100+ XP (10 दिन बाद Level +1 और XP 0 से शुरू)।\n" +
+      "• Safety Zone (पीला): Rank 1–15 (50–99 XP) या Rank 16–40 (50+ XP) (वही Level, XP जैसा है वैसा ही)।\n" +
+      "• Demotion Zone (लाल): Rank 40+ या 50 से कम XP (10 दिन बाद Level -1, Level 1 से नीचे नहीं, XP जैसा है वैसा ही)।\n\n" +
       "सही Quiz जवाब पर +2 XP और गलत जवाब पर +1 XP मिलते हैं! (Skip पर 0 XP)"
     );
   };
+
+  async function fbResetPromotionXpForNewSeason(rows, uid) {
+    var total = (rows && rows.length) ? rows.length : 1;
+    var promotedIds = {};
+
+    rows.forEach(function (item, idx) {
+      if (!item || !item.id) return;
+      var z = getZoneForRank(idx + 1, total, item.xp);
+      if (z === "promotion") {
+        promotedIds[item.id] = true;
+      }
+    });
+
+    if (uid && promotedIds[uid]) {
+      try {
+        localStorage.setItem("studentXP", "0");
+        localStorage.setItem("fb_xp_spent_v1", "0");
+      } catch (e) {}
+      renderHomeXP();
+      await syncUserToFirebase(0);
+    }
+
+    if (typeof dbURL !== "undefined" && Array.isArray(rows)) {
+      await Promise.allSettled(
+        rows.map(function (item) {
+          if (!item || !item.id || !promotedIds[item.id]) return Promise.resolve();
+          var idEnc = encodeURIComponent(item.id);
+          return Promise.allSettled([
+            fetch(dbURL + "/xp_leaderboard/" + idEnc + ".json", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ xp: 0, updatedAt: Date.now() })
+            }),
+            (String(item.id).indexOf("ph_") === 0 || String(item.id).indexOf("em_") === 0)
+              ? fetch(dbURL + "/users/" + idEnc + ".json", {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ xp: 0, updatedAt: Date.now() })
+                })
+              : Promise.resolve()
+          ]);
+        })
+      );
+    }
+  }
 
   async function syncSeasonState(rows) {
     var TEN_DAYS = 10 * 24 * 60 * 60 * 1000;
@@ -1516,6 +1561,8 @@
           body: JSON.stringify(season)
         });
       } catch (e) {}
+
+      await fbResetPromotionXpForNewSeason(rows, getStudentId());
     }
     return season;
   }
@@ -1929,6 +1976,9 @@
       var myLevel = (seasonNum <= 1) ? 1 : Math.max(1, parseInt(season.levels && season.levels[uid], 10) || 1);
       window.fbLeaderboardLevel = myLevel;
       try { localStorage.setItem("fb_leaderboard_level_v1", String(myLevel)); } catch (e) {}
+
+      myXP = getTotalXP();
+      if (myEntry) myEntry.xp = myXP;
 
       _fbLbCache = {
         rows: rows,
