@@ -374,6 +374,41 @@
       saveStats(s);
     }
 
+    // Sync solved & accuracy straight to Firebase student_ids (for Student Profile & QR)
+    try {
+      var _prof = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      var _clsCode = String(_prof.cls || "").indexOf("10") !== -1 ? "10" : "12A";
+      var _fbId = (localStorage.getItem("fb_account_fbid_v1") || "").trim().toUpperCase();
+      if (!_fbId || _fbId.indexOf("FB-") !== 0) {
+        var _sc = (localStorage.getItem("fb_permanent_id_v1") || "").trim();
+        if (/^\d{6}$/.test(_sc)) {
+          _fbId = "FB-" + _clsCode + "-" + _sc.slice(0, 3) + "-" + _sc.slice(3);
+        }
+      }
+      if (_fbId) {
+        var _sNow = getStats();
+        var _cNow = Number(_sNow.correct) || 0;
+        var _wNow = Number(_sNow.wrong) || 0;
+        var _skNow = Number(_sNow.skipped) || 0;
+        var _svNow = _cNow + _wNow;
+        var _totNow = _svNow + _skNow;
+        var _accNow = _totNow > 0 ? Math.round((_cNow / _totNow) * 100) : 0;
+
+        fetch(dbURL + "/student_ids/" + encodeURIComponent(_fbId) + ".json", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            solved: _svNow,
+            correct: _cNow,
+            wrong: _wNow,
+            skipped: _skNow,
+            acc: _accNow,
+            updatedAt: Date.now()
+          })
+        }).catch(function () {});
+      }
+    } catch (e) {}
+
     await showExamSummary(correct, wrong, skipped);
   };
 
