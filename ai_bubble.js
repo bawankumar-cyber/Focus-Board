@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.2) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -103,8 +103,12 @@
         border: none !important; border-radius: 0 !important; overflow: hidden;
         padding: 0 !important; margin: 0 !important;
         transform: none !important;
+        -webkit-user-select: none; user-select: none;
       }
       #aiGuruScreen.hidden { display: none !important; }
+      #aiGuruScreen .aig-bubble, #aiGuruScreen .aig-bubble * {
+        -webkit-user-select: text; user-select: text;
+      }
 
       .aig-icon-btn {
         width: 32px; height: 32px; border-radius: 9px; flex-shrink: 0;
@@ -174,7 +178,7 @@
         background: transparent; margin: 0; max-height: none; border: none;
       }
 
-      .aig-msg-row { display: flex; flex-direction: column; max-width: 88%; }
+      .aig-msg-row { display: flex; flex-direction: column; max-width: 90%; }
       .aig-msg-row.user { align-self: flex-end; align-items: flex-end; }
       .aig-msg-row.bot { align-self: flex-start; align-items: flex-start; }
 
@@ -217,6 +221,57 @@
       .aig-meta {
         margin-top: 4px; padding: 0 3px;
         font-size: 10.2px; color: #64748b; font-weight: 500;
+      }
+
+      /* ChatGPT-style Action Bar + Share Sheet + 3-Dot Menu */
+      .aig-msg-actions {
+        display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+        margin-top: 8px; padding-top: 6px;
+        border-top: 1px solid rgba(148, 163, 184, 0.14);
+      }
+      .aig-act-btn {
+        height: 30px; min-width: 30px; padding: 0 8px; border-radius: 8px;
+        border: 1px solid rgba(148, 163, 184, 0.22);
+        background: rgba(15, 23, 42, 0.72); color: #e2e8f0;
+        font-size: 12px; font-weight: 600; cursor: pointer;
+        display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      }
+      .aig-act-btn.active { border-color: #38bdf8; color: #7dd3fc; background: rgba(56, 189, 248, 0.16); }
+      .aig-more-menu {
+        position: fixed; z-index: 100300; min-width: 215px;
+        background: #1e293b; border: 1px solid rgba(148, 163, 184, 0.28);
+        border-radius: 14px; padding: 6px; box-shadow: 0 14px 34px rgba(0,0,0,0.55);
+        display: none; flex-direction: column; gap: 2px;
+      }
+      .aig-more-menu.open { display: flex; }
+      .aig-more-item {
+        padding: 10px 12px; border: none; border-radius: 10px;
+        background: transparent; color: #f8fafc; font-size: 13px; font-weight: 600;
+        text-align: left; cursor: pointer; display: flex; align-items: center; gap: 9px;
+      }
+      .aig-more-item:hover { background: rgba(148, 163, 184, 0.14); }
+      .aig-share-backdrop {
+        position: fixed; inset: 0; z-index: 100310;
+        background: rgba(2, 6, 23, 0.7); display: none; align-items: flex-end; justify-content: center;
+      }
+      .aig-share-backdrop.open { display: flex; }
+      .aig-share-sheet {
+        width: 100%; max-width: 480px; background: #1e293b; color: #f8fafc;
+        border-radius: 20px 20px 0 0; padding: 16px 16px 26px;
+        border-top: 1px solid rgba(148, 163, 184, 0.25);
+      }
+      .aig-share-grid {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0;
+        text-align: center; font-size: 11.5px;
+      }
+      .aig-share-app {
+        background: transparent; border: none; color: inherit; cursor: pointer;
+        display: flex; flex-direction: column; align-items: center; gap: 6px;
+      }
+      .aig-share-ico {
+        width: 48px; height: 48px; border-radius: 14px;
+        display: flex; align-items: center; justify-content: center; font-size: 22px;
+        background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(148, 163, 184, 0.22);
       }
 
       /* Short Note Card Actions */
@@ -669,11 +724,11 @@
         cursor: pointer;
       }
       .aig-speak-btn {
-        display: inline-flex; align-items: center; gap: 4px;
-        margin-top: 8px; padding: 5px 10px; border-radius: 999px;
+        height: 30px; display: inline-flex; align-items: center; gap: 4px;
+        padding: 0 10px; border-radius: 8px;
         border: 1px solid rgba(129, 140, 248, 0.35);
         background: rgba(79, 70, 229, 0.16);
-        color: #c7d2fe; font-size: 11px; font-weight: 600;
+        color: #c7d2fe; font-size: 11.5px; font-weight: 600;
         cursor: pointer; transition: background 0.15s;
       }
       .aig-speak-btn:active { background: rgba(79, 70, 229, 0.35); }
@@ -841,6 +896,147 @@
       }
     `;
     document.head.appendChild(st);
+  }
+
+  /* ---------- ACTION BAR + SHARE SHEET + 3-DOT OVERLAYS ---------- */
+  var _aigMoreMenu = null;
+  var _aigShareBackdrop = null;
+  var _aigActionTarget = { text: "", row: null };
+
+  function getBubblePlainText(bubble) {
+    if (!bubble) return "";
+    var clone = bubble.cloneNode(true);
+    clone.querySelectorAll(".aig-msg-actions, .aig-speak-btn, .aig-svg-dl-btn, .fb-sn-actions").forEach(function (n) { n.remove(); });
+    return (clone.innerText || "").trim();
+  }
+
+  function ensureActionOverlays() {
+    if (!_aigMoreMenu) {
+      _aigMoreMenu = document.createElement("div");
+      _aigMoreMenu.id = "aigMoreMenu";
+      _aigMoreMenu.className = "aig-more-menu";
+      _aigMoreMenu.innerHTML =
+        '<button type="button" class="aig-more-item" data-act="branch"><span>⑂</span><span>Branch in new chat</span></button>' +
+        '<button type="button" class="aig-more-item" data-act="retry"><span>↻</span><span>Retry</span></button>' +
+        '<button type="button" class="aig-more-item" data-act="search"><span>🌐</span><span>Search the web</span></button>';
+      document.body.appendChild(_aigMoreMenu);
+      _aigMoreMenu.addEventListener("click", function (e) {
+        var item = e.target && e.target.closest ? e.target.closest("[data-act]") : null;
+        if (!item) return;
+        var act = item.getAttribute("data-act");
+        _aigMoreMenu.classList.remove("open");
+        if (act === "search") {
+          window.open("https://www.google.com/search?q=" + encodeURIComponent((_aigActionTarget.text || "").slice(0, 120)), "_blank", "noopener");
+        } else if (act === "retry") {
+          if (typeof window.retryLastAiGuru === "function") {
+            var fakeBtn = _aigActionTarget.row ? _aigActionTarget.row.querySelector("button") : null;
+            window.retryLastAiGuru(fakeBtn);
+          }
+        } else if (act === "branch") {
+          var seed = (_aigActionTarget.text || "").slice(0, 300);
+          window.startNewAiGuruChat();
+          var inp = document.getElementById("aiGuruInput");
+          if (inp && seed) {
+            inp.value = "इसी उत्तर को आगे बढ़ाएँ:\n" + seed;
+            inp.focus();
+          }
+        }
+      });
+    }
+    if (!_aigShareBackdrop) {
+      _aigShareBackdrop = document.createElement("div");
+      _aigShareBackdrop.id = "aigShareBackdrop";
+      _aigShareBackdrop.className = "aig-share-backdrop";
+      _aigShareBackdrop.innerHTML =
+        '<div class="aig-share-sheet">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;">' +
+            '<strong style="font-size:15px;">Share reply</strong>' +
+            '<button type="button" id="aigShareClose" class="aig-act-btn">✕</button>' +
+          '</div>' +
+          '<div class="aig-share-grid">' +
+            '<button type="button" class="aig-share-app" data-ch="wa"><span class="aig-share-ico">💬</span><span>WhatsApp</span></button>' +
+            '<button type="button" class="aig-share-app" data-ch="tg"><span class="aig-share-ico">✈️</span><span>Telegram</span></button>' +
+            '<button type="button" class="aig-share-app" data-ch="mail"><span class="aig-share-ico">✉️</span><span>Email</span></button>' +
+            '<button type="button" class="aig-share-app" data-ch="copy"><span class="aig-share-ico">🔗</span><span>Copy text</span></button>' +
+          '</div>' +
+        '</div>';
+      document.body.appendChild(_aigShareBackdrop);
+      _aigShareBackdrop.addEventListener("click", function (e) {
+        if (e.target === _aigShareBackdrop || (e.target && e.target.id === "aigShareClose")) {
+          _aigShareBackdrop.classList.remove("open");
+          return;
+        }
+        var chBtn = e.target && e.target.closest ? e.target.closest("[data-ch]") : null;
+        if (!chBtn) return;
+        var ch = chBtn.getAttribute("data-ch");
+        var txt = _aigActionTarget.text || "";
+        _aigShareBackdrop.classList.remove("open");
+        if (ch === "wa") window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank", "noopener");
+        else if (ch === "tg") window.open("https://t.me/share/url?text=" + encodeURIComponent(txt), "_blank", "noopener");
+        else if (ch === "mail") window.location.href = "mailto:?subject=" + encodeURIComponent("AI Guru Note") + "&body=" + encodeURIComponent(txt);
+        else if (ch === "copy" && navigator.clipboard) navigator.clipboard.writeText(txt).catch(function () {});
+      });
+      document.addEventListener("click", function (e) {
+        if (_aigMoreMenu && !_aigMoreMenu.contains(e.target)) _aigMoreMenu.classList.remove("open");
+      });
+    }
+  }
+
+  function attachBotActionBar(row, bubble, speakBtn) {
+    ensureActionOverlays();
+    if (!row || !bubble || row.dataset.aigBarDone === "1") return;
+    row.dataset.aigBarDone = "1";
+
+    var bar = document.createElement("div");
+    bar.className = "aig-msg-actions";
+
+    var copyBtn = document.createElement("button");
+    copyBtn.type = "button";
+    copyBtn.className = "aig-act-btn";
+    copyBtn.textContent = "📋 Copy";
+    copyBtn.onclick = function () {
+      var txt = getBubblePlainText(bubble);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(function () {});
+      copyBtn.textContent = "✅ Copied";
+      setTimeout(function () { copyBtn.textContent = "📋 Copy"; }, 1400);
+    };
+
+    var likeBtn = document.createElement("button");
+    likeBtn.type = "button"; likeBtn.className = "aig-act-btn"; likeBtn.textContent = "👍";
+    var dislikeBtn = document.createElement("button");
+    dislikeBtn.type = "button"; dislikeBtn.className = "aig-act-btn"; dislikeBtn.textContent = "👎";
+    likeBtn.onclick = function () { likeBtn.classList.toggle("active"); dislikeBtn.classList.remove("active"); };
+    dislikeBtn.onclick = function () { dislikeBtn.classList.toggle("active"); likeBtn.classList.remove("active"); };
+
+    var shareBtn = document.createElement("button");
+    shareBtn.type = "button"; shareBtn.className = "aig-act-btn"; shareBtn.textContent = "🔗 Share";
+    shareBtn.onclick = async function () {
+      var txt = getBubblePlainText(bubble);
+      _aigActionTarget = { text: txt, row: row };
+      if (navigator.share) {
+        try { await navigator.share({ title: "AI Guru - Focus Board", text: txt }); return; } catch (e) {}
+      }
+      _aigShareBackdrop.classList.add("open");
+    };
+
+    var moreBtn = document.createElement("button");
+    moreBtn.type = "button"; moreBtn.className = "aig-act-btn"; moreBtn.textContent = "⋮";
+    moreBtn.onclick = function (e) {
+      e.stopPropagation();
+      _aigActionTarget = { text: getBubblePlainText(bubble), row: row };
+      var rect = moreBtn.getBoundingClientRect();
+      _aigMoreMenu.style.left = Math.max(12, Math.min(window.innerWidth - 230, rect.left - 170)) + "px";
+      _aigMoreMenu.style.top = Math.min(window.innerHeight - 170, rect.bottom + 6) + "px";
+      _aigMoreMenu.classList.toggle("open");
+    };
+
+    bar.appendChild(copyBtn);
+    bar.appendChild(likeBtn);
+    bar.appendChild(dislikeBtn);
+    if (speakBtn) bar.appendChild(speakBtn);
+    bar.appendChild(shareBtn);
+    bar.appendChild(moreBtn);
+    bubble.appendChild(bar);
   }
 
   /* ---------- AVATAR SVG ---------- */
@@ -1822,8 +2018,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "13") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "13";
+    if (!sc || sc.dataset.proReady === "14") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "14";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -1999,6 +2195,7 @@
       document.body.appendChild(modal);
     }
 
+    ensureActionOverlays();
     renderAllHistory();
   }
 
@@ -2036,6 +2233,7 @@
       bubble.appendChild(fb);
     }
 
+    var speakBtn = null;
     if (role === "user") {
       if (text) {
         var sp = document.createElement("span");
@@ -2046,12 +2244,12 @@
       var cardEl = buildShortNoteCardEl(snTitle || "Short Note", text, getActiveClassBadgeText());
       bubble.appendChild(cardEl);
       if (!isError && text) {
-        var snSpeak = document.createElement("button");
-        snSpeak.type = "button";
-        snSpeak.className = "aig-speak-btn";
-        snSpeak.textContent = "🔊 सुनें";
-        snSpeak.onclick = function () { speakAiText(text, snSpeak); };
-        row._speakBtn = snSpeak;
+        speakBtn = document.createElement("button");
+        speakBtn.type = "button";
+        speakBtn.className = "aig-speak-btn";
+        speakBtn.textContent = "🔊 सुनें";
+        speakBtn.onclick = function () { speakAiText(text, speakBtn); };
+        row._speakBtn = speakBtn;
       }
     } else {
       var div = document.createElement("div");
@@ -2071,14 +2269,17 @@
       }
       bubble.appendChild(div);
       if (!isError && text) {
-        var sBtn = document.createElement("button");
-        sBtn.type = "button";
-        sBtn.className = "aig-speak-btn";
-        sBtn.textContent = "🔊 सुनें";
-        sBtn.onclick = function () { speakAiText(text, sBtn); };
-        bubble.appendChild(sBtn);
-        row._speakBtn = sBtn;
+        speakBtn = document.createElement("button");
+        speakBtn.type = "button";
+        speakBtn.className = "aig-speak-btn";
+        speakBtn.textContent = "🔊 सुनें";
+        speakBtn.onclick = function () { speakAiText(text, speakBtn); };
+        row._speakBtn = speakBtn;
       }
+    }
+
+    if (role === "bot" && !isError && text) {
+      attachBotActionBar(row, bubble, speakBtn);
     }
 
     var meta = document.createElement("div");
@@ -2571,6 +2772,7 @@
 
     bubble.appendChild(card);
     bubble.appendChild(txt);
+    attachBotActionBar(row, bubble, null);
 
     var meta = document.createElement("div");
     meta.className = "aig-meta";
@@ -2692,6 +2894,7 @@
     card.appendChild(img);
     card.appendChild(btnRow);
     bubble.appendChild(card);
+    attachBotActionBar(row, bubble, null);
 
     var meta = document.createElement("div");
     meta.className = "aig-meta";
