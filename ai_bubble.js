@@ -57,6 +57,7 @@
   })();
   var activeSpeakBtn = null;
   var pendingImage = null; // { kind: 'image'|'pdf'|'text', mimeType, data, thumb, fileName, textContent }
+  var pendingShortNote = false;
 
   /* ---------- STYLES ---------- */
   function ensureStyles() {
@@ -192,6 +193,12 @@
         color: #e2e8f0; border: 1px solid rgba(148, 163, 184, 0.16);
         border-bottom-left-radius: 4px;
       }
+      .aig-msg-row.bot .aig-bubble.aig-sn-bubble {
+        background: transparent !important;
+        border: none !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+      }
       .aig-msg-row.bot .aig-bubble.aig-error {
         background: rgba(69, 10, 10, 0.42);
         border-color: rgba(248, 113, 113, 0.32);
@@ -210,6 +217,29 @@
       .aig-meta {
         margin-top: 4px; padding: 0 3px;
         font-size: 10.2px; color: #64748b; font-weight: 500;
+      }
+
+      /* Short Note Trigger & Card Actions */
+      .aig-composer-left {
+        display: flex; align-items: center; gap: 8px;
+      }
+      .aig-sn-trigger-btn {
+        height: 36px; padding: 0 12px; border-radius: 999px;
+        border: 1px solid rgba(245, 158, 11, 0.55);
+        background: rgba(245, 158, 11, 0.16);
+        color: #fde68a; font-size: 12px; font-weight: 700;
+        cursor: pointer; white-space: nowrap;
+        transition: background 0.15s, transform 0.1s;
+      }
+      .aig-sn-trigger-btn:active { background: rgba(245, 158, 11, 0.32); transform: scale(0.95); }
+      .aig-sn-trigger-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+      .fb-sn-btn {
+        background: #1e293b; color: #f8fafc; border: none;
+        border-radius: 8px; padding: 5px 10px;
+        font-size: 11px; font-weight: 700; cursor: pointer;
+      }
+      .fb-sn-btn-dl {
+        background: linear-gradient(135deg, #0284c7, #2563eb);
       }
 
       /* Smooth send & reply animations (PW / modern AI chat feel) */
@@ -843,7 +873,7 @@
     var s = String(raw);
     s = s.replace(/<script[\s\S]*?<\/script>/gi, "");
     s = s.replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, "");
-    s = s.replace(/<(iframe|object|embed|link|meta)[^>]*>[\s\S]*?<\/>/gi, "");
+    s = s.replace(/<(iframe|object|embed|link|meta)[^>]*>[\s\S]*?<\/ >/gi, "");
     s = s.replace(/<(iframe|object|embed|link|meta)[^>]*\/?>/gi, "");
     s = s.replace(/\son[a-z]+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "");
     s = s.replace(/javascript\s*:/gi, "");
@@ -919,6 +949,140 @@
       img.onerror = function () { URL.revokeObjectURL(url); };
       img.src = url;
     } catch (e) {}
+  }
+
+  /* ---------- 5 PROFESSIONAL THEMES + FOCUS BOARD WATERMARK + DOWNLOAD ---------- */
+  var FB_SN_THEMES = [
+    {
+      name: "classic",
+      bg: "#fffdf5", line: "rgba(100,149,237,0.20)", border: "#cbd5e1", left: "#ef4444",
+      tagBg: "#fce7f3", tagClr: "#be185d", tagBrd: "#f9a8d4",
+      qClr: "#1d4ed8", qBrd: "#3b82f6",
+      ansBg: "#dcfce7", ansClr: "#15803d", ansBrd: "#86efac",
+      conclBg: "#fef3c7", conclClr: "#78350f", conclBrd: "#d97706",
+      txtClr: "#0f172a", metaClr: "#475569"
+    },
+    {
+      name: "royal",
+      bg: "#f5f7ff", line: "rgba(99,102,241,0.16)", border: "#c7d2fe", left: "#4f46e5",
+      tagBg: "#e0e7ff", tagClr: "#3730a3", tagBrd: "#a5b4fc",
+      qClr: "#312e81", qBrd: "#6366f1",
+      ansBg: "#ede9fe", ansClr: "#5b21b6", ansBrd: "#c4b5fd",
+      conclBg: "#e0f2fe", conclClr: "#0c4a6e", conclBrd: "#0284c7",
+      txtClr: "#1e1b4b", metaClr: "#4338ca"
+    },
+    {
+      name: "emerald",
+      bg: "#f2fbf7", line: "rgba(16,185,129,0.16)", border: "#a7f3d0", left: "#059669",
+      tagBg: "#d1fae5", tagClr: "#065f46", tagBrd: "#6ee7b7",
+      qClr: "#064e3b", qBrd: "#10b981",
+      ansBg: "#fef9c3", ansClr: "#854d0e", ansBrd: "#fde047",
+      conclBg: "#ecfdf5", conclClr: "#065f46", conclBrd: "#059669",
+      txtClr: "#022c22", metaClr: "#047857"
+    },
+    {
+      name: "amber",
+      bg: "#fffaf0", line: "rgba(217,119,6,0.15)", border: "#fde68a", left: "#d97706",
+      tagBg: "#ffedd5", tagClr: "#9a3412", tagBrd: "#fdba74",
+      qClr: "#78350f", qBrd: "#f59e0b",
+      ansBg: "#dcfce7", ansClr: "#166534", ansBrd: "#86efac",
+      conclBg: "#fef3c7", conclClr: "#713f12", conclBrd: "#b45309",
+      txtClr: "#292524", metaClr: "#92400e"
+    },
+    {
+      name: "slate",
+      bg: "#f8fafc", line: "rgba(51,65,85,0.12)", border: "#cbd5e1", left: "#0f172a",
+      tagBg: "#e2e8f0", tagClr: "#0f172a", tagBrd: "#94a3b8",
+      qClr: "#0f172a", qBrd: "#0284c7",
+      ansBg: "#dbeafe", ansClr: "#1e40af", ansBrd: "#93c5fd",
+      conclBg: "#f1f5f9", conclClr: "#1e293b", conclBrd: "#0f172a",
+      txtClr: "#0f172a", metaClr: "#475569"
+    }
+  ];
+  var _fbSnThemeIdx = 0;
+
+  window.downloadShortNoteCard = async function (btnEl) {
+    var card = btnEl ? btnEl.closest(".fb-sn-card") : null;
+    if (!card) return;
+    var actions = card.querySelector(".fb-sn-actions");
+    var oldText = btnEl.textContent;
+    btnEl.textContent = "⏳ Saving...";
+    if (actions) actions.style.visibility = "hidden";
+    try {
+      if (typeof html2canvas === "undefined") {
+        window.alert("इंटरनेट चेक करें, डाउनलोड टूल (html2canvas) लोड नहीं हुआ।");
+        return;
+      }
+      var canvas = await html2canvas(card, {
+        scale: 2,
+        backgroundColor: card.style.backgroundColor || "#fffdf5",
+        useCORS: true
+      });
+      var link = document.createElement("a");
+      link.download = "FocusBoard-ShortNote-" + Date.now() + ".png";
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      btnEl.textContent = "✅ Saved";
+      setTimeout(function () { btnEl.textContent = oldText; }, 1800);
+    } catch (e) {
+      btnEl.textContent = oldText;
+      window.alert("कार्ड डाउनलोड नहीं हो पाया, कृपया दोबारा कोशिश करें।");
+    } finally {
+      if (actions) actions.style.visibility = "visible";
+    }
+  };
+
+  function buildShortNoteCardEl(title, rawText, clsLabel) {
+    var t = FB_SN_THEMES[_fbSnThemeIdx % FB_SN_THEMES.length];
+    _fbSnThemeIdx++;
+
+    var cleanText = String(rawText || "").replace(/^__FB_SN__:/, "").trim();
+    var lines = cleanText
+      .split(/\n+/)
+      .map(function (l) { return l.replace(/^[#•\-\*\d\.\)]+\s*/, "").trim(); })
+      .filter(function (l) { return l.length > 2 && !/^(\*\*)?निष्कर्ष/i.test(l) && !/^(\*\*)?उत्तर/i.test(l); });
+
+    var conclMatch = cleanText.match(/निष्कर्ष\s*[:\-–—]*\s*([^\n]+)/i);
+    var concl = conclMatch ? conclMatch[1].replace(/\*\*/g, "").trim() : "एग्जाम में लिखते समय मुख्य बिंदुओं को अंडरलाइन ज़रूर करें।";
+
+    var points = lines.slice(0, 5);
+    if (!points.length) points = [cleanText.slice(0, 220)];
+
+    var card = document.createElement("div");
+    card.className = "fb-sn-card";
+    card.style.cssText =
+      "background:" + t.bg + ";" +
+      "background-image:repeating-linear-gradient(to bottom,transparent 0px,transparent 25px," + t.line + " 26px);" +
+      "color:" + t.txtClr + ";border-radius:14px;border:1.5px solid " + t.border + ";" +
+      "border-left:5px solid " + t.left + ";padding:12px 14px 12px 18px;margin-top:4px;" +
+      "box-shadow:0 8px 22px rgba(0,0,0,0.28);line-height:26px;position:relative;text-align:left;";
+
+    var liHtml = points.map(function (p) {
+      return "<li style='margin-bottom:3px;color:" + t.txtClr + ";'>" + formatReply(p) + "</li>";
+    }).join("");
+
+    card.innerHTML =
+      '<div class="fb-sn-meta" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+      '  <span style="background:' + t.tagBg + ';color:' + t.tagClr + ';border:1px solid ' + t.tagBrd + ';font-size:11px;font-weight:800;padding:1px 8px;border-radius:6px;line-height:1.4;">📝 Short Note</span>' +
+      '  <span style="font-size:10.5px;color:' + t.metaClr + ';border:1px solid ' + t.border + ';background:rgba(255,255,255,0.85);padding:1px 7px;border-radius:6px;line-height:1.4;">' + escapeHtml(clsLabel || getActiveClassBadgeText()) + ' • AI Guru</span>' +
+      '</div>' +
+      '<div style="color:' + t.qClr + ';font-weight:800;font-size:14.5px;border-bottom:1.5px dashed ' + t.qBrd + ';padding-bottom:3px;margin-bottom:8px;">प्रश्न :- ' + escapeHtml(title || "महत्वपूर्ण प्रश्न") + '</div>' +
+      '<div style="display:inline-block;background:' + t.ansBg + ';color:' + t.ansClr + ';border:1px solid ' + t.ansBrd + ';font-size:11.5px;font-weight:800;padding:1px 8px;border-radius:5px;margin-bottom:6px;line-height:1.4;">उत्तर :-</div>' +
+      '<ul style="margin:4px 0 8px 18px;padding:0;font-size:13px;">' + liHtml + '</ul>' +
+      '<div style="margin-top:8px;padding:6px 10px;background:' + t.conclBg + ';border-left:3px solid ' + t.conclBrd + ';border-radius:6px;font-size:12.5px;color:' + t.conclClr + ';line-height:1.45;"><strong>निष्कर्ष :-</strong> ' + formatReply(concl) + '</div>' +
+      '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;flex-wrap:wrap;">' +
+      '  <div class="fb-sn-actions" style="display:flex;gap:8px;">' +
+      '    <button type="button" class="fb-sn-btn" onclick="var c=this.closest(\'.fb-sn-card\');if(navigator.clipboard&&c){navigator.clipboard.writeText(c.innerText);}this.textContent=\'✅ Copied\';var b=this;setTimeout(function(){b.textContent=\'📋 Copy\';},1500);">📋 Copy</button>' +
+      '    <button type="button" class="fb-sn-btn fb-sn-btn-dl" onclick="downloadShortNoteCard(this)">📥 Download</button>' +
+      '  </div>' +
+      '  <div style="display:inline-flex;align-items:center;gap:5px;opacity:0.82;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,0.78);border:1px solid ' + t.border + ';">' +
+      '    <img src="./logo.png?v=3" alt="Focus Board" style="width:16px;height:16px;border-radius:50%;object-fit:cover;display:block;" />' +
+      '    <span style="font-size:10px;font-weight:800;color:#0f172a;letter-spacing:0.2px;line-height:1;">Focus Board</span>' +
+      '  </div>' +
+      '</div>';
+    return card;
   }
 
   function renderBotReplyWithSvgs(container, rawText) {
@@ -1036,7 +1200,7 @@
         trimmed.forEach(function (s, idx) {
           if (idx > 2 && Array.isArray(s.messages)) {
             s.messages = s.messages.map(function (m) {
-              return { role: m.role, text: m.text, time: m.time };
+              return { role: m.role, text: m.text, time: m.time, snTitle: m.snTitle };
             });
           }
         });
@@ -1404,6 +1568,7 @@
   /* ---------- VOICE / READ-ALOUD (WEB SPEECH API) ---------- */
   function cleanTextForSpeech(text) {
     return String(text || "")
+      .replace(/^__FB_SN__:/, "")
       .replace(/```[\s\S]*?```/g, " ")
       .replace(/<svg[\s\S]*?<\/svg>/gi, " ")
       .replace(/`([^`]+)`/g, "$1")
@@ -1659,10 +1824,23 @@
     } catch (e) {}
   };
 
+  window.askShortNoteFromBubble = function () {
+    var inp = document.getElementById("aiGuruInput");
+    if (!inp) return;
+    var val = (inp.value || "").trim();
+    if (!val) {
+      window.alert("पहले इनपुट बॉक्स में कोई टॉपिक या सवाल लिखें!");
+      inp.focus();
+      return;
+    }
+    pendingShortNote = true;
+    window.askAiGuru();
+  };
+
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "10") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "10";
+    if (!sc || sc.dataset.proReady === "12") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "12";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -1726,9 +1904,12 @@
       '  <div class="aig-composer-card">' +
       '    <textarea id="aiGuruInput" class="aig-input" rows="1" placeholder="सवाल लिखें या फोटो भेजें..." autocomplete="off" oninput="autoGrowAiInput(this)" onkeydown="onAiInputKeydown(event)"></textarea>' +
       '    <div class="aig-composer-actions">' +
-      '      <button type="button" class="aig-photo-btn" onclick="toggleAiAttachMenu()" aria-label="Attach" title="फोटो, कैमरा या फ़ाइल">' +
-      '        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
-      '      </button>' +
+      '      <div class="aig-composer-left">' +
+      '        <button type="button" class="aig-photo-btn" onclick="toggleAiAttachMenu()" aria-label="Attach" title="फोटो, कैमरा या फ़ाइल">' +
+      '          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>' +
+      '        </button>' +
+      '        <button type="button" id="aigShortNoteBtn" class="aig-sn-trigger-btn" onclick="askShortNoteFromBubble()" title="शॉर्ट नोट कार्ड बनाएँ">📝 Short Note</button>' +
+      '      </div>' +
       '      <div class="aig-composer-right">' +
       '        <button type="button" id="aiGuruSendBtn" class="aig-send-btn" onclick="askAiGuru()" aria-label="Send">' +
       '          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"></line><polyline points="5 12 12 5 19 12"></polyline></svg>' +
@@ -1837,7 +2018,7 @@
   }
 
   var __aigSuppressAnim = false;
-  function appendMessageRow(role, text, timeStr, isError, imgThumb, fileName) {
+  function appendMessageRow(role, text, timeStr, isError, imgThumb, fileName, snTitle) {
     var feed = document.getElementById("aiChatFeed");
     if (!feed) return;
 
@@ -1847,8 +2028,9 @@
     var row = document.createElement("div");
     row.className = "aig-msg-row " + (role === "user" ? "user" : "bot") + (__aigSuppressAnim ? "" : " aig-anim-in");
 
+    var isSnCard = (role === "bot" && String(text || "").indexOf("__FB_SN__:") === 0);
     var bubble = document.createElement("div");
-    bubble.className = "aig-bubble" + (isError ? " aig-error" : "");
+    bubble.className = "aig-bubble" + (isError ? " aig-error" : "") + (isSnCard ? " aig-sn-bubble" : "");
 
     if (imgThumb) {
       var im = document.createElement("img");
@@ -1874,6 +2056,17 @@
         var sp = document.createElement("span");
         sp.textContent = text;
         bubble.appendChild(sp);
+      }
+    } else if (isSnCard) {
+      var cardEl = buildShortNoteCardEl(snTitle || "Short Note", text, getActiveClassBadgeText());
+      bubble.appendChild(cardEl);
+      if (!isError && text) {
+        var snSpeak = document.createElement("button");
+        snSpeak.type = "button";
+        snSpeak.className = "aig-speak-btn";
+        snSpeak.textContent = "🔊 सुनें";
+        snSpeak.onclick = function () { speakAiText(text, snSpeak); };
+        row._speakBtn = snSpeak;
       }
     } else {
       var div = document.createElement("div");
@@ -1941,7 +2134,7 @@
       feed.innerHTML =
         '<div class="aig-welcome">' +
         '  <p class="aig-welcome-title">AI Guru (' + (is10 ? "Class 10th" : "Class 12th") + ') में आपका स्वागत है</p>' +
-        '  <p class="aig-welcome-sub">' + subjHint + ' या <b>+</b> बटन से फोटो भेजकर हल/व्याख्या पाएँ। आपकी सारी पुरानी चैट ऊपर <b>=</b> मेनू में हमेशा अलग-अलग सेव रहेगी।</p>' +
+        '  <p class="aig-welcome-sub">' + subjHint + ' या नीचे <b>📝 Short Note</b> बटन से सीधे कॉपी-स्टाइल नोट कार्ड बनाएँ।</p>' +
         '</div>';
       return;
     }
@@ -1949,7 +2142,7 @@
     msgs.forEach(function (item) {
       if (!item || (!item.text && !item.imgThumb)) return;
       __aigSuppressAnim = true;
-      appendMessageRow(item.role === "user" ? "user" : "bot", item.text || "", item.time || "", false, item.imgThumb || "", item.fileName || "");
+      appendMessageRow(item.role === "user" ? "user" : "bot", item.text || "", item.time || "", false, item.imgThumb || "", item.fileName || "", item.snTitle || "");
       __aigSuppressAnim = false;
     });
     scrollFeedToBottom(false);
@@ -1959,6 +2152,8 @@
   function setSendDisabled(disabled) {
     var btn = document.getElementById("aiGuruSendBtn");
     if (btn) btn.disabled = !!disabled;
+    var snBtn = document.getElementById("aigShortNoteBtn");
+    if (snBtn) snBtn.disabled = !!disabled;
   }
 
   var AIG_THINK_PHRASES = [
@@ -2124,18 +2319,16 @@
     window.toggleAiHistoryDrawer(false);
   };
 
-  function buildClassModeDirective() {
+  function buildClassModeDirective(isShortNoteMode) {
     var cls = getActiveStudentClass();
-    if (cls === "10th") {
-      var prefExtra10 = "";
-      var lMode10 = getAiPref(AI_LANG_KEY, LANG_MODES);
-      if (lMode10 === "hinglish") prefExtra10 += " उत्तर आसान Hinglish (Roman Hindi) में दें।";
-      else if (lMode10 === "hindi") prefExtra10 += " उत्तर शुद्ध और आसान हिंदी (Devanagari) में दें।";
-      var lenMode10 = getAiPref(AI_LEN_KEY, LEN_MODES);
-      if (lenMode10 === "short") prefExtra10 += " उत्तर परीक्षा के लिए छोटा और पॉइंट-वाइज़ दें।";
-      else if (lenMode10 === "detailed") prefExtra10 += " उत्तर उदाहरण सहित थोड़ा विस्तृत दें।";
-      return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 10th (Matric) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 11th, 12th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra10 + "]";
+    var base = cls === "10th"
+      ? "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है।"
+      : "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है।";
+
+    if (isShortNoteMode) {
+      return base + " अभी छात्र ने **Short Note Card** बटन दबाया है। कोई भूमिका या बातचीत न लिखें (जैसे 'अरे भाई' आदि बिल्कुल नहीं)। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स हिंदी में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
     }
+
     var prefExtra = "";
     var lMode = getAiPref(AI_LANG_KEY, LANG_MODES);
     if (lMode === "hinglish") prefExtra += " उत्तर आसान Hinglish (Roman Hindi) में दें।";
@@ -2143,14 +2336,14 @@
     var lenMode = getAiPref(AI_LEN_KEY, LEN_MODES);
     if (lenMode === "short") prefExtra += " उत्तर परीक्षा के लिए छोटा और पॉइंट-वाइज़ दें।";
     else if (lenMode === "detailed") prefExtra += " उत्तर उदाहरण सहित थोड़ा विस्तृत दें।";
-    return "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है। यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो Bihar Board Class 12th Arts (Inter) सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + "]";
+    return base + " यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो डिफ़ॉल्ट सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + "]";
   }
 
-  function buildContents(messages, latestImage) {
+  function buildContents(messages, latestImage, isShortNoteMode) {
     var sliced = messages.slice(-MAX_CONTEXT);
     var built = sliced.map(function (m, idx) {
       var parts = [];
-      if (m.text) parts.push({ text: String(m.text) });
+      if (m.text) parts.push({ text: String(m.text).replace(/^__FB_SN__:/, "") });
       // Attach full high-res image only on the latest outgoing user turn
       if (latestImage && idx === sliced.length - 1 && m.role === "user") {
         if ((latestImage.kind === "image" || latestImage.kind === "pdf") && latestImage.data) {
@@ -2163,7 +2356,7 @@
       return { role: m.role === "user" ? "user" : "model", parts: parts };
     });
     // Silently attach active class mode directive (+ optional colorful SVG diagram instruction)
-    var directive = buildClassModeDirective();
+    var directive = buildClassModeDirective(isShortNoteMode);
     var lastUserText = "";
     for (var j = messages.length - 1; j >= 0; j--) {
       if (messages[j] && messages[j].role === "user" && messages[j].text) {
@@ -2171,7 +2364,7 @@
         break;
       }
     }
-    if (isDiagramRequest(lastUserText)) {
+    if (!isShortNoteMode && isDiagramRequest(lastUserText)) {
       directive += "\n\n[डायग्राम निर्देश: छात्र ने चित्र/डायग्राम/चार्ट/टाइमलाइन/मैप माँगा है। कृपया एक साफ़, रंगीन और सरल लेबल वाला SVG डायग्राम ```svg ... ``` ब्लॉक के अंदर बनाएँ (viewBox=\"0 0 600 400\", background सफेद #ffffff, मोटे व साफ़ हिंदी/अंग्रेज़ी लेबल, <script> बिल्कुल नहीं)। नीचे 2-3 लाइन में सरल व्याख्या लिखें।]";
     }
     for (var i = built.length - 1; i >= 0; i--) {
@@ -2277,7 +2470,7 @@
     var typingRow = makeThinkingEl("AI Guru सोच रहा है");
     if (feed) { feed.appendChild(typingRow); feed.scrollTop = feed.scrollHeight; }
 
-    var contents = buildContents(session.messages, null);
+    var contents = buildContents(session.messages, null, false);
     sendWithAutoWait(
       contents,
       typingRow,
@@ -2578,6 +2771,8 @@
     if (!inp) return;
     var q = inp.value.trim();
     var imgObj = pendingImage;
+    var isShortNoteMode = pendingShortNote;
+    pendingShortNote = false;
 
     if (!q && !imgObj) return;
     if (!q && imgObj) {
@@ -2595,29 +2790,33 @@
     var reqClassKey = loadedClassKey;
     var reqSessions = sessions;
     var tUser = nowTime();
+    var displayUserText = isShortNoteMode ? ("📝 Short Note: " + q) : q;
     var session = ensureActiveSession(q, !!(imgObj && imgObj.kind === "image"));
     var savedFileName = (imgObj && imgObj.kind !== "image") ? imgObj.fileName : "";
     session.messages.push({
       role: "user",
-      text: q,
+      text: displayUserText,
       time: tUser,
       imgThumb: imgObj ? (imgObj.thumb || "") : "",
       fileName: savedFileName
     });
     saveSessions(reqSessions, reqClassKey);
-    appendMessageRow("user", q, tUser, false, imgObj ? (imgObj.thumb || "") : "", savedFileName);
+    appendMessageRow("user", displayUserText, tUser, false, imgObj ? (imgObj.thumb || "") : "", savedFileName);
 
     isBusy = true;
     setSendDisabled(true);
 
     var feed = document.getElementById("aiChatFeed");
-    var typingRow = makeThinkingEl(imgObj ? (imgObj.kind === "image" ? "तस्वीर पढ़कर जवाब तैयार कर रहा है" : "फ़ाइल पढ़कर जवाब तैयार कर रहा है") : "AI Guru सोच रहा है");
+    var thinkLabel = isShortNoteMode
+      ? "📝 शॉर्ट नोट कार्ड बना रहा है"
+      : (imgObj ? (imgObj.kind === "image" ? "तस्वीर पढ़कर जवाब तैयार कर रहा है" : "फ़ाइल पढ़कर जवाब तैयार कर रहा है") : "AI Guru सोच रहा है");
+    var typingRow = makeThinkingEl(thinkLabel);
     if (feed) {
       feed.appendChild(typingRow);
       feed.scrollTop = feed.scrollHeight;
     }
 
-    if (!imgObj && isCreatorQuestion(q)) {
+    if (!isShortNoteMode && !imgObj && isCreatorQuestion(q)) {
       setTimeout(function () {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
         var reply = CREATOR_REPLY_TEXT;
@@ -2639,7 +2838,7 @@
       return;
     }
 
-    var matchedMap = !imgObj ? findVerifiedMap(q) : null;
+    var matchedMap = (!isShortNoteMode && !imgObj) ? findVerifiedMap(q) : null;
     if (matchedMap) {
       setTimeout(function () {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
@@ -2657,14 +2856,14 @@
       return;
     }
 
-    if (!imgObj && (aiImageMode || isPhotoGenRequest(q))) {
+    if (!isShortNoteMode && !imgObj && (aiImageMode || isPhotoGenRequest(q))) {
       var wasImgMode = aiImageMode;
       if (wasImgMode) window.toggleAiImageMode(false);
       requestGeneratedImage(q, session, typingRow, reqSessions, reqClassKey);
       return;
     }
 
-    var contents = buildContents(session.messages, imgObj);
+    var contents = buildContents(session.messages, imgObj, isShortNoteMode);
 
     sendWithAutoWait(
       contents,
@@ -2672,10 +2871,18 @@
       function (reply) {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
         var tBot = nowTime();
-        session.messages.push({ role: "model", text: reply, time: tBot });
+        var storedText = isShortNoteMode ? ("__FB_SN__:" + reply) : reply;
+        session.messages.push({
+          role: "model",
+          text: storedText,
+          time: tBot,
+          snTitle: isShortNoteMode ? q : ""
+        });
         session.updatedAt = Date.now();
         saveSessions(reqSessions, reqClassKey);
-        if (loadedClassKey === reqClassKey) appendMessageRow("bot", reply, tBot, false, "");
+        if (loadedClassKey === reqClassKey) {
+          appendMessageRow("bot", storedText, tBot, false, "", "", isShortNoteMode ? q : "");
+        }
         if (autoSpeak && loadedClassKey === reqClassKey) {
           var feedEl = document.getElementById("aiChatFeed");
           var lastRow = feedEl ? feedEl.lastElementChild : null;
