@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.2) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.3) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -204,11 +204,23 @@
         background: linear-gradient(135deg, #4f46e5, #6366f1);
         color: #ffffff; border-bottom-right-radius: 4px;
         box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3);
+        font-size: 15px; line-height: 1.55;
       }
       .aig-msg-row.bot .aig-bubble {
         background: transparent;
         color: #f1f5f9; border: none; box-shadow: none;
         padding: 2px 2px 0 2px;
+        font-size: 15.5px; line-height: 1.65; letter-spacing: 0.01em;
+      }
+      .aig-msg-row.bot .aig-bubble h4 {
+        margin: 12px 0 6px 0; font-size: 16.5px; font-weight: 800; color: #ffffff;
+      }
+      .aig-msg-row.bot .aig-bubble ul,
+      .aig-msg-row.bot .aig-bubble ol {
+        margin: 8px 0 10px 20px; padding: 0;
+      }
+      .aig-msg-row.bot .aig-bubble li {
+        margin-bottom: 6px;
       }
       .aig-msg-row.bot .aig-bubble.aig-sn-bubble {
         background: transparent !important;
@@ -231,7 +243,7 @@
       .aig-bubble strong { color: #ffffff; font-weight: 700; }
       .aig-bubble code {
         background: rgba(15, 23, 42, 0.75); color: #93c5fd;
-        padding: 1px 5px; border-radius: 5px; font-size: 12.2px;
+        padding: 1px 5px; border-radius: 5px; font-size: 13.5px;
       }
       .aig-meta {
         margin-top: 4px; padding: 0 3px;
@@ -1383,9 +1395,11 @@
 
   function formatReply(text) {
     var safe = escapeHtml(String(text || ""));
+    safe = safe.replace(/^#{1,4}\s*(.+)$/gm, "<h4>$1</h4>");
     safe = safe.replace(/`([^`]+)`/g, "<code>$1</code>");
     safe = safe.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
     safe = safe.replace(/^\s*[\*\-]\s+/gm, "• ");
+    safe = safe.replace(/<\/h4>\n/g, "</h4>");
     safe = safe.replace(/\n/g, "<br>");
     return safe;
   }
@@ -2086,8 +2100,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "15") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "15";
+    if (!sc || sc.dataset.proReady === "16") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "16";
 
     sc.innerHTML =
       '<div class="aig-header">' +
