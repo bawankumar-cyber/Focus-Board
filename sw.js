@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v263";
+const CACHE_NAME = "focus-board-v264";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -19,6 +19,7 @@ const APP_SHELL = [
   "./nav_ai.js?v=45",
   "./offline_dl.js?v=6",
   "./ai_bubble.js?v=33",
+  "./ai_guru_xp_unlocks.js?v=1",
   "./admin_manage.js?v=3",
   "./admin_auth.js?v=5",
   "./theme_toggle.js?v=2",
