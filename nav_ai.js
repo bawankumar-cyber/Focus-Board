@@ -2492,6 +2492,7 @@
     checkForAppUpdate();
     checkInitialLogin();
     wrapProfilePageOpeners();
+    ensureShortNoteButton();
   });
   ensureQuoteFooter();
   renderHomeXP();
@@ -2571,6 +2572,7 @@
       document.getElementById("studyScreen").classList.remove("hidden");
     } else if (tab === "ai") {
       document.getElementById("aiGuruScreen").classList.remove("hidden");
+      ensureShortNoteButton();
     } else {
       document.getElementById("homeScreen").classList.remove("hidden");
       renderHomeXP();
@@ -2700,6 +2702,7 @@
       .fb-sn-actions {
         display: flex;
         gap: 8px;
+        flex-wrap: wrap;
         margin-top: 10px;
       }
       .fb-sn-btn {
@@ -2707,10 +2710,13 @@
         color: #f8fafc;
         border: none;
         border-radius: 8px;
-        padding: 5px 10px;
+        padding: 6px 11px;
         font-size: 11.5px;
         font-weight: 700;
         cursor: pointer;
+      }
+      .fb-sn-btn-dl {
+        background: linear-gradient(135deg, #0284c7, #2563eb);
       }
     `;
     document.head.appendChild(st);
@@ -2725,6 +2731,41 @@
     ];
     return triggers.some(function (t) { return s.indexOf(t) !== -1; });
   }
+
+  window.downloadShortNoteCard = async function (btnEl) {
+    var card = btnEl ? btnEl.closest(".fb-sn-card") : null;
+    if (!card) return;
+
+    var actions = card.querySelector(".fb-sn-actions");
+    var oldText = btnEl.textContent;
+    btnEl.textContent = "⏳ Saving...";
+    if (actions) actions.style.visibility = "hidden";
+
+    try {
+      if (typeof html2canvas === "undefined") {
+        alert("Internet check karein, download tool load nahi hua.");
+        return;
+      }
+      var canvas = await html2canvas(card, {
+        scale: 2,
+        backgroundColor: "#fffdf5",
+        useCORS: true
+      });
+      var link = document.createElement("a");
+      link.download = "FocusBoard-ShortNote-" + Date.now() + ".png";
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      btnEl.textContent = "✅ Saved";
+      setTimeout(function () { btnEl.textContent = oldText; }, 1800);
+    } catch (e) {
+      btnEl.textContent = oldText;
+      alert("Card download nahi ho paya, dobara koshish karein.");
+    } finally {
+      if (actions) actions.style.visibility = "visible";
+    }
+  };
 
   function buildShortNoteCardHtml(title, bodyText, subject, chapter) {
     ensureShortNoteStyles();
@@ -2752,9 +2793,40 @@
       '  <div class="fb-sn-concl"><strong>निष्कर्ष :-</strong> ' + escapeHtml(concl) + '</div>' +
       '  <div class="fb-sn-actions">' +
       '    <button type="button" class="fb-sn-btn" onclick="navigator.clipboard && navigator.clipboard.writeText(this.closest(\'.fb-sn-card\').innerText); this.textContent=\'✅ Copied\';">📋 Copy</button>' +
+      '    <button type="button" class="fb-sn-btn fb-sn-btn-dl" onclick="downloadShortNoteCard(this)">📥 Download</button>' +
       '  </div>' +
       '</div>'
     );
+  }
+
+  function ensureShortNoteButton() {
+    var inp = document.getElementById("aiGuruInput");
+    if (!inp || document.getElementById("aiShortNoteBtn")) return;
+
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "aiShortNoteBtn";
+    btn.textContent = "📝 Short Note";
+    btn.style.cssText =
+      "margin-left:6px;padding:0 10px;height:38px;border-radius:10px;" +
+      "border:1px solid #f59e0b;background:rgba(245,158,11,0.18);color:#fde68a;" +
+      "font-size:12px;font-weight:800;white-space:nowrap;cursor:pointer;flex-shrink:0;";
+    btn.onclick = function () {
+      var val = inp.value.trim();
+      if (!val) {
+        alert("Pehle input box mein koi topic ya sawal likhein!");
+        inp.focus();
+        return;
+      }
+      if (!isShortNoteQuery(val)) {
+        inp.value = val + " short note";
+      }
+      askAiGuru();
+    };
+
+    if (inp.parentNode) {
+      inp.parentNode.insertBefore(btn, inp.nextSibling);
+    }
   }
 
   window.askAiGuru = async function () {
