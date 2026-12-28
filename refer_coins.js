@@ -1,10 +1,11 @@
-/* Focus Board — Refer & Earn + Header Gold Coin Badge + Coin Store (refer_coins.js v5)
+/* Focus Board — Refer & Earn + Header Gold Coin Badge + Coin Store (refer_coins.js v6)
  * - PW-style Gold Coin pill placed right to the LEFT of the Notification Bell (.bell-btn).
  * - Earn Rule: When a referred friend plays quizzes continuously for 10 minutes (600s) inside #quizScreen,
  *   the referrer earns +10 Gold Coins (one reward per unique friend device/account).
  * - Spend Store:
  *   #3 VIP 3D ID Card Themes (Royal Gold / Neon Cyber) & Topper Crown Badge (30–80 Coins)
  *   #4 2027 Bihar Board "Super-50 VVI Guess Mock Test" unlock per subject (40 Coins)
+ * - Added: window.fbAddGoldCoins(amount, reason) for Battle Rewards, Lucky Wheel & Mystery Cards
  */
 (function () {
   "use strict";
@@ -356,7 +357,6 @@
       }
     } catch (e) {}
   }
-
 
   function getMyXp() {
     try { return Math.max(0, parseInt(localStorage.getItem("studentXP") || "0", 10) || 0); } catch (e) { return 0; }
@@ -789,6 +789,26 @@
 
   window.fbOpenReferModal = openReferModal;
   window.fbGetGoldCoins = function () { return cachedCoins; };
+
+  window.fbAddGoldCoins = async function (amount, reason) {
+    var add = Math.max(0, Math.floor(Number(amount) || 0));
+    if (!add) return cachedCoins;
+    cachedCoins += add;
+    try { localStorage.setItem(COINS_KEY, String(cachedCoins)); } catch (e) {}
+    updateHeaderCoinUI();
+    var myCode = getMyRefCode();
+    if (myCode) {
+      try {
+        await fetch(DB_URL + "/referrals/" + encodeURIComponent(myCode) + "/coins.json", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(cachedCoins)
+        });
+      } catch (e) {}
+    }
+    showToast("🪙 +" + add + " Gold Coins mile" + (reason ? (" (" + reason + ")") : "") + "!");
+    return cachedCoins;
+  };
 
   function init() {
     injectStyles();
