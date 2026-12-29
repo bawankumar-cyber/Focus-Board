@@ -1,10 +1,10 @@
-/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v20)
+/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v21)
  * 1) Verify Student ID (?verify=FB-...)
  * 2) 1v1 Friend Quiz Challenge (via FB-ID + Subject + WhatsApp share)
  * 3) Live QR Code on ID Card & downloadable PNG Certificate
  * 4) Daily Mystery Mission (10-20 Qs) + Board Target & Exam Countdown
  * 5) Auto Special Badge (Rank / Streak / XP / Accuracy) + Live Home Countdown Bar
- * 6) Fix: PATCH sync instead of PUT + safe solved/acc/correct/wrong/skipped sync & fallback
+ * 6) Fix: PATCH sync + /users/<uid>/stats fallback + safe solved/questionsSolved/acc sync & display
  */
 (function () {
   "use strict";
@@ -244,12 +244,30 @@
       var cN = Math.max(0, Number(rawStats.correct) || 0);
       var wN = Math.max(0, Number(rawStats.wrong) || 0);
       var sN = Math.max(0, Number(rawStats.skipped) || 0);
+
+      // Fallback: if localStorage stats are empty, read from /users/<uid>/stats.json
+      if ((cN + wN) === 0 && d.uid) {
+        try {
+          var uStRes = await fetch(DB_URL + "/users/" + encodeURIComponent(d.uid) + "/stats.json").catch(function () { return null; });
+          var uSt = uStRes && uStRes.ok ? await uStRes.json().catch(function () { return null; }) : null;
+          if (uSt && typeof uSt === "object") {
+            cN = Math.max(cN, Number(uSt.correct) || 0);
+            wN = Math.max(wN, Number(uSt.wrong) || 0);
+            sN = Math.max(sN, Number(uSt.skipped) || 0);
+          }
+        } catch (e) {}
+      }
+
       var calcSolved = cN + wN;
       var calcTot = calcSolved + sN;
       var calcAcc = calcTot > 0 ? Math.round((cN / calcTot) * 100) : 0;
 
-      var existingSolved = existing && existing.solved ? (parseInt(existing.solved, 10) || 0) : 0;
-      var existingAcc = existing && existing.acc ? (parseInt(String(existing.acc).replace(/[^\d]/g, ""), 10) || 0) : 0;
+      var existingSolved = existing && (existing.solved || existing.questionsSolved)
+        ? (parseInt(existing.solved || existing.questionsSolved, 10) || 0)
+        : 0;
+      var existingAcc = existing && (existing.acc != null || existing.accuracy != null)
+        ? (parseInt(String(existing.acc != null ? existing.acc : existing.accuracy).replace(/[^\d]/g, ""), 10) || 0)
+        : 0;
 
       var safeSolved = Math.max(d.solved || 0, calcSolved, existingSolved);
       var safeAcc = (d.solved > 0 || calcSolved > 0) ? (calcSolved > 0 ? calcAcc : d.acc) : existingAcc;
@@ -535,8 +553,9 @@
     var sR = parseInt(data.skipped || (data.stats && data.stats.skipped) || 0, 10) || 0;
     var solvedVal = parseInt(data.solved || data.questionsSolved || (cR + wR) || 0, 10) || 0;
     var totR = cR + wR + sR;
-    var accVal = data.acc != null
-      ? (parseInt(String(data.acc).replace(/[^\d]/g, ""), 10) || 0)
+    var rawAcc = data.acc != null ? data.acc : data.accuracy;
+    var accVal = rawAcc != null
+      ? (parseInt(String(rawAcc).replace(/[^\d]/g, ""), 10) || 0)
       : (totR > 0 ? Math.round((cR / totR) * 100) : 0);
     var accText = solvedVal > 0 || accVal > 0 ? (accVal + "%") : "—";
     box.innerHTML =
