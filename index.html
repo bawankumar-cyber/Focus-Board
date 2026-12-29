@@ -811,11 +811,12 @@
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("./sw.js?v=283").catch(function () {});
       setTimeout(function () {
-        var svgEl = document.querySelector("#aiGuruFloat svg, .aig-avatar-wrap svg");
+        var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
-        if (svgEl && hl) {
+        if (hl) {
           hl.style.background = "#c8c2f8";
-          hl.innerHTML = svgEl.outerHTML;
+          var src = (im && im.src) ? im.src : "./ai_guru_avatar.png?v=1";
+          hl.innerHTML = '<img src="' + src + '" alt="AI Guru" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />';
         }
       }, 700);
     });
