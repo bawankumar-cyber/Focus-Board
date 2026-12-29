@@ -180,7 +180,7 @@
         position: fixed; width: 58px; height: 58px; border-radius: 50%; padding: 0;
         border: 2px solid rgba(165, 180, 252, 0.85);
         background: #c8c2f8;
-        box-shadow: 0 10px 26px rgba(79, 70, 229, 0.48), 0 0 0 3px rgba(99, 102, 241, 0.18);
+        box-shadow: 0 10px 26px rgba(79, 70, 229, 0.48), 0 0 0 3px rgba(99, 102, 241, 0.18), inset 0 0 0 2px #c8c2f8;
         z-index: 9998; cursor: grab; display: flex; align-items: center; justify-content: center;
         overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none;
         transition: box-shadow 0.2s, transform 0.15s;
@@ -190,7 +190,7 @@
         box-shadow: 0 14px 32px rgba(79, 70, 229, 0.65), 0 0 0 4px rgba(129, 140, 248, 0.3);
       }
       #aiGuruFloat.snapping { transition: left 0.22s ease, top 0.22s ease, transform 0.15s; }
-      #aiGuruFloat img, #aiGuruFloat svg { width: 100%; height: 100%; pointer-events: none; display: block; object-fit: cover; }
+      #aiGuruFloat img, #aiGuruFloat svg { width: 100%; height: 100%; pointer-events: none; display: block; object-fit: contain; object-position: center; border-radius: 50%; }
       #aiGuruFloat.hidden-on-ai { opacity: 0; pointer-events: none; transform: scale(0.75); }
 
       /* Full-screen Professional AI Guru Mode */
@@ -245,7 +245,7 @@
         border: 1px solid rgba(196, 181, 253, 0.35);
         display: flex; align-items: center; justify-content: center;
       }
-      .aig-avatar-wrap img, .aig-avatar-wrap svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+      .aig-avatar-wrap img, .aig-avatar-wrap svg { width: 100%; height: 100%; display: block; object-fit: contain; object-position: center; border-radius: 50%; }
       .aig-title { margin: 0; font-size: 15px; font-weight: 700; color: #f8fafc; letter-spacing: 0.2px; }
       .aig-status {
         display: flex; align-items: center; gap: 5px;
@@ -452,11 +452,11 @@
         border-radius: 50%; flex-shrink: 0;
         overflow: hidden; background: #c8c2f8;
         border: 2.5px solid rgba(129, 140, 248, 0.82);
-        box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5);
+        box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.5), inset 0 0 0 2px #c8c2f8;
         display: inline-flex; align-items: center; justify-content: center;
         animation: aigAvatarHalo 1.5s ease-in-out infinite, aigAvatarBob 1.9s ease-in-out infinite;
       }
-      .aig-think-avatar-pic img, .aig-think-avatar-pic svg { width: 100%; height: 100%; display: block; object-fit: cover; }
+      .aig-think-avatar-pic img, .aig-think-avatar-pic svg { width: 100%; height: 100%; display: block; object-fit: contain; object-position: center; border-radius: 50%; }
       @keyframes aigAvatarHalo {
         0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45); }
         50% { box-shadow: 0 0 0 7px rgba(99, 102, 241, 0); }
@@ -1233,8 +1233,8 @@
   function avatarSvg() {
     bindAvatarFallbackHandler();
     return (
-      '<img src="./ai_guru_avatar.png?v=1" alt="AI Guru" data-fb-avatar="1" ' +
-      'style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none;" />'
+      '<img src="./ai_guru_avatar.png?v=3" alt="AI Guru" data-fb-avatar="1" ' +
+      'style="width:100%;height:100%;object-fit:contain;object-position:center;border-radius:50%;display:block;pointer-events:none;" />'
     );
   }
 
@@ -1246,6 +1246,14 @@
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#39;");
+  }
+
+  function stripRepeatGreeting(reply, isFirstTurnInSession) {
+    if (isFirstTurnInSession || !reply) return String(reply || "");
+    return String(reply)
+      .replace(/^(नमस्ते|प्रणाम|hello|hi|hey)[!।,\s-–—]*/i, "")
+      .replace(/^((?:आपकी|मैं)\s+(?:पढ़ाई\s+में\s+)?सहायता\s+के\s+लिए\s+(?:पूरी\s+तरह\s+)?तैयार\s+हूँ[.।!,\s-]*)/i, "")
+      .trim();
   }
 
   function sanitizeSvg(raw) {
@@ -2249,8 +2257,8 @@
         try { localStorage.setItem(VOICE_NAME_KEY, p.id); } catch (e) {}
         renderVoicePicker();
         var sample = p.gender === "female"
-          ? "नमस्ते! अब मैं इसी साफ़ आवाज़ में आपके सवालों के जवाब दूँगी।"
-          : "नमस्ते! अब मैं इसी गहरी आवाज़ में आपके सवालों के जवाब दूँगा।";
+          ? "अब मैं इसी साफ़ आवाज़ में आपके सवालों के जवाब दूँगी।"
+          : "अब मैं इसी गहरी आवाज़ में आपके सवालों के जवाब दूँगा।";
         speakAiText(sample, null);
       };
 
@@ -2269,8 +2277,8 @@
         var prev = selectedVoiceURI;
         selectedVoiceURI = p.id;
         var sample = p.gender === "female"
-          ? "नमस्ते! मैं प्रिया हूँ, आपकी AI Guru सहायक।"
-          : "नमस्ते! मैं आपका AI Guru हूँ। आइए आज कुछ नया सीखते हैं।";
+          ? "मैं प्रिया हूँ, आपकी AI Guru सहायक।"
+          : "मैं आपका AI Guru हूँ। आइए आज कुछ नया सीखते हैं।";
         speakAiText(sample, null);
         selectedVoiceURI = prev;
       };
@@ -2869,13 +2877,22 @@
     window.toggleAiHistoryDrawer(false);
   };
 
-  function buildClassModeDirective(isShortNoteMode) {
+  function buildClassModeDirective(isShortNoteMode, isFirstTurnInSession) {
     var cls = getActiveStudentClass();
+    var studentName = getActiveStudentName();
     var base = cls === "10th"
       ? "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है।"
       : "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है।";
 
     var cleanToneRule = " लहजे का कड़ा नियम: उत्तर की शुरुआत या बीच में कभी भी 'अरे मेरे शेर/शेरनी', 'शेर', 'शेरनी', 'अरे भाई', 'दोस्त', 'लो भाई', 'झंडा गाड़ देना' जैसे नाटकीय या अनौपचारिक शब्दों का बिल्कुल भी उपयोग न करें। बिल्कुल पेशेवर, शांत और सीधे शब्दों में सीधे सवाल का सटीक उत्तर दें।";
+
+    if (isFirstTurnInSession) {
+      cleanToneRule += studentName
+        ? (" यह चैट का पहला संदेश है: ज़रूरत हो तो केवल 'Welcome back, " + studentName + "!' के भाव में शुरुआत करें, उसके बाद 'नमस्ते' न लिखें।")
+        : " यह चैट का पहला संदेश है: 'नमस्ते' न लिखें, सीधे काम की बात से शुरू करें।";
+    } else {
+      cleanToneRule += " बातचीत पहले से जारी है: उत्तर में 'नमस्ते', 'प्रणाम', 'स्वागत है', 'मैं आपकी सहायता के लिए तैयार हूँ' या खुद का परिचय बिल्कुल न दोहराएँ—सीधे पिछले संदर्भ के फ़्लो में जवाब दें।";
+    }
 
     if (activePluginMode === "thinking") {
       cleanToneRule += " छात्र ने Thinking मोड चुना है: पहले चरण-दर-चरण (step-by-step) तर्क समझाएँ, फिर अंतिम निष्कर्ष दें।";
@@ -2921,7 +2938,8 @@
       if (!parts.length) parts.push({ text: "इस तस्वीर को समझाइए।" });
       return { role: m.role === "user" ? "user" : "model", parts: parts };
     });
-    var directive = buildClassModeDirective(isShortNoteMode);
+    var isFirstTurnInSession = messages.length <= 1;
+    var directive = buildClassModeDirective(isShortNoteMode, isFirstTurnInSession);
     var lastUserText = "";
     for (var j = messages.length - 1; j >= 0; j--) {
       if (messages[j] && messages[j].role === "user" && messages[j].text) {
@@ -2941,7 +2959,7 @@
     return built;
   }
 
-  function sendWithAutoWait(contents, typingRow, onSuccess, onFinalFail) {
+  function sendWithAutoWait(contents, typingRow, onSuccess, onFinalFail, metaPayload) {
     var startedAt = Date.now();
     var MAX_WAIT_MS = 120000;
     var ATTEMPT_TIMEOUT_MS = 35000;
@@ -2994,11 +3012,16 @@
 
       var ctrl = (typeof AbortController === "function") ? new AbortController() : null;
       var tOut = ctrl ? setTimeout(function () { ctrl.abort(); }, ATTEMPT_TIMEOUT_MS) : null;
+      var reqBody = { contents: contents };
+      if (metaPayload && typeof metaPayload === "object") {
+        reqBody.sessionTurn = metaPayload.sessionTurn;
+        reqBody.studentName = metaPayload.studentName || "";
+      }
 
       fetch(WORKER_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: contents }),
+        body: JSON.stringify(reqBody),
         signal: ctrl ? ctrl.signal : undefined
       })
         .then(function (res) {
@@ -3036,24 +3059,27 @@
     var typingRow = makeThinkingEl("AI Guru सोच रहा है");
     if (feed) { feed.appendChild(typingRow); feed.scrollTop = feed.scrollHeight; }
 
+    var isFirstTurnInSession = session.messages.length <= 1;
     var contents = buildContents(session.messages, null, false);
     sendWithAutoWait(
       contents,
       typingRow,
       function (reply) {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        var cleanReply = stripRepeatGreeting(reply, isFirstTurnInSession) || reply;
         var tBot = nowTime();
-        session.messages.push({ role: "model", text: reply, time: tBot });
+        session.messages.push({ role: "model", text: cleanReply, time: tBot });
         session.updatedAt = Date.now();
         saveSessions(sessions);
-        appendMessageRow("bot", reply, tBot, false, "");
+        appendMessageRow("bot", cleanReply, tBot, false, "");
         isBusy = false; setSendDisabled(false);
       },
       function () {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
         showRetryError();
         isBusy = false; setSendDisabled(false);
-      }
+      },
+      { sessionTurn: session.messages.length, studentName: getActiveStudentName() }
     );
   };
 
@@ -3360,6 +3386,7 @@
     var tUser = nowTime();
     var displayUserText = isShortNoteMode ? ("📝 Short Note: " + q) : q;
     var session = ensureActiveSession(q, !!(imgObj && imgObj.kind === "image"));
+    var isFirstTurnInSession = session.messages.length === 0;
     var savedFileName = (imgObj && imgObj.kind !== "image") ? imgObj.fileName : "";
     session.messages.push({
       role: "user",
@@ -3444,8 +3471,9 @@
       typingRow,
       function (reply) {
         if (typingRow.parentNode) typingRow.parentNode.removeChild(typingRow);
+        var cleanReply = isShortNoteMode ? reply : (stripRepeatGreeting(reply, isFirstTurnInSession) || reply);
         var tBot = nowTime();
-        var storedText = isShortNoteMode ? ("__FB_SN__:" + reply) : reply;
+        var storedText = isShortNoteMode ? ("__FB_SN__:" + cleanReply) : cleanReply;
         session.messages.push({
           role: "model",
           text: storedText,
@@ -3456,13 +3484,13 @@
         saveSessions(reqSessions, reqClassKey);
         if (loadedClassKey === reqClassKey) {
           appendMessageRow("bot", storedText, tBot, false, "", "", isShortNoteMode ? q : "");
-          if (autoSpeak && !isShortNoteMode && reply.indexOf("<svg") === -1) {
+          if (autoSpeak && !isShortNoteMode && cleanReply.indexOf("<svg") === -1) {
             var feedEl = document.getElementById("aiChatFeed");
             var lastRow = feedEl ? feedEl.lastElementChild : null;
             var textDiv = lastRow ? lastRow.querySelector(".aig-bubble > div") : null;
             if (textDiv) {
               textDiv.innerHTML = "";
-              streamTextWithSpeech(reply, textDiv, lastRow._speakBtn || null);
+              streamTextWithSpeech(cleanReply, textDiv, lastRow._speakBtn || null);
             }
           }
         }
@@ -3476,7 +3504,8 @@
         showRetryError();
         isBusy = false;
         setSendDisabled(false);
-      }
+      },
+      { sessionTurn: session.messages.length, studentName: getActiveStudentName() }
     );
   };
 
@@ -3575,7 +3604,7 @@
         var activeSess = getActiveSession();
         var sName = getActiveStudentName();
         if (sName && (!activeSess || !activeSess.messages || !activeSess.messages.length)) {
-          var greetText = "Welcome back, " + sName + "! बताइए आज क्या पढ़ना है?";
+          var greetText = "Welcome back, " + sName + "!";
           var feed = document.getElementById("aiChatFeed");
           if (feed && !feed.querySelector(".aig-msg-row.bot")) {
             appendMessageRow("bot", greetText, nowTime(), false, "");
