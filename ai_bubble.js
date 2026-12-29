@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.11) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.14) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -190,7 +190,7 @@
         box-shadow: 0 14px 32px rgba(79, 70, 229, 0.65), 0 0 0 4px rgba(129, 140, 248, 0.3);
       }
       #aiGuruFloat.snapping { transition: left 0.22s ease, top 0.22s ease, transform 0.15s; }
-      #aiGuruFloat svg { width: 100%; height: 100%; pointer-events: none; display: block; }
+      #aiGuruFloat img, #aiGuruFloat svg { width: 100%; height: 100%; pointer-events: none; display: block; object-fit: cover; }
       #aiGuruFloat.hidden-on-ai { opacity: 0; pointer-events: none; transform: scale(0.75); }
 
       /* Full-screen Professional AI Guru Mode */
@@ -245,7 +245,7 @@
         border: 1px solid rgba(196, 181, 253, 0.35);
         display: flex; align-items: center; justify-content: center;
       }
-      .aig-avatar-wrap svg { width: 100%; height: 100%; display: block; }
+      .aig-avatar-wrap img, .aig-avatar-wrap svg { width: 100%; height: 100%; display: block; object-fit: cover; }
       .aig-title { margin: 0; font-size: 15px; font-weight: 700; color: #f8fafc; letter-spacing: 0.2px; }
       .aig-status {
         display: flex; align-items: center; gap: 5px;
@@ -456,7 +456,7 @@
         display: inline-flex; align-items: center; justify-content: center;
         animation: aigAvatarHalo 1.5s ease-in-out infinite, aigAvatarBob 1.9s ease-in-out infinite;
       }
-      .aig-think-avatar-pic svg { width: 100%; height: 100%; display: block; }
+      .aig-think-avatar-pic img, .aig-think-avatar-pic svg { width: 100%; height: 100%; display: block; object-fit: cover; }
       @keyframes aigAvatarHalo {
         0%, 100% { box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45); }
         50% { box-shadow: 0 0 0 7px rgba(99, 102, 241, 0); }
@@ -1198,27 +1198,20 @@
     }
   };
 
-  /* ---------- AVATAR SVG (1000186923.png SCREENSHOT MATCH) ---------- */
+  /* ---------- AVATAR IMAGE (100% SCREENSHOT MATCH) ---------- */
+  var AI_GURU_AVATAR_FALLBACK_SVG =
+    '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AI Guru">' +
+      '<circle cx="60" cy="60" r="60" fill="#c8c2f8"/>' +
+      '<circle cx="60" cy="62" r="28" fill="#f7c59f"/>' +
+      '<circle cx="48" cy="60" r="9" fill="none" stroke="#181922" stroke-width="3"/>' +
+      '<circle cx="72" cy="60" r="9" fill="none" stroke="#181922" stroke-width="3"/>' +
+    '</svg>';
+
   function avatarSvg() {
     return (
-      '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AI Guru">' +
-        '<circle cx="60" cy="60" r="60" fill="#c8c2f8"/>' +
-        '<path d="M26 52 C27 25, 46 16, 65 18 C85 20, 95 33, 92 56 C89 67, 84 70, 81 66 C82 52, 77 41, 61 40 C44 40, 38 50, 39 66 C34 71, 27 65, 26 52 Z" fill="#232533" stroke="#181922" stroke-width="3"/>' +
-        '<path d="M40 53 C40 42, 48 37, 60 37 C72 37, 80 42, 80 53 L80 78 C80 93, 69 102, 60 102 C51 102, 40 93, 40 78 Z" fill="#f7c59f" stroke="#181922" stroke-width="3"/>' +
-        '<ellipse cx="38" cy="69" rx="6.5" ry="9" fill="#f7c59f" stroke="#181922" stroke-width="2.6"/>' +
-        '<ellipse cx="82" cy="69" rx="6.5" ry="9" fill="#f7c59f" stroke="#181922" stroke-width="2.6"/>' +
-        '<path d="M46 57 Q52 54 56 57" fill="none" stroke="#181922" stroke-width="3" stroke-linecap="round"/>' +
-        '<path d="M64 57 Q68 54 74 57" fill="none" stroke="#181922" stroke-width="3" stroke-linecap="round"/>' +
-        '<circle cx="49" cy="67" r="10.5" fill="none" stroke="#181922" stroke-width="3.2"/>' +
-        '<circle cx="71" cy="67" r="10.5" fill="none" stroke="#181922" stroke-width="3.2"/>' +
-        '<line x1="59.5" y1="67" x2="60.5" y2="67" stroke="#181922" stroke-width="3.2"/>' +
-        '<line x1="34" y1="66" x2="38.5" y2="67" stroke="#181922" stroke-width="2.8"/>' +
-        '<line x1="81.5" y1="67" x2="86" y2="66" stroke="#181922" stroke-width="2.8"/>' +
-        '<ellipse cx="49.5" cy="68" rx="2.6" ry="4.4" fill="#181922"/>' +
-        '<ellipse cx="70.5" cy="68" rx="2.6" ry="4.4" fill="#181922"/>' +
-        '<path d="M60 66 L58.5 78 L62.5 79" fill="none" stroke="#181922" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>' +
-        '<path d="M51 87 Q60 93 69 87" fill="none" stroke="#181922" stroke-width="2.8" stroke-linecap="round"/>' +
-      '</svg>'
+      '<img src="./ai_guru_avatar.png?v=1" alt="AI Guru" ' +
+      'style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none;" ' +
+      'onerror="this.outerHTML=\'' + AI_GURU_AVATAR_FALLBACK_SVG.replace(/'/g, "\\'") + '\';" />'
     );
   }
 
