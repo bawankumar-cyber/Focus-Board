@@ -1,4 +1,4 @@
-const CACHE_NAME = "focus-board-v282";
+const CACHE_NAME = "focus-board-v283";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -18,7 +18,8 @@ const APP_SHELL = [
   "./streak_badges.js?v=6",
   "./nav_ai.js?v=47",
   "./offline_dl.js?v=7",
-  "./ai_bubble.js?v=45",
+  "./ai_bubble.js?v=46",
+  "./ai_guru_plugins_easy.js?v=1",
   "./admin_manage.js?v=4",
   "./admin_auth.js?v=6",
   "./theme_toggle.js?v=3",
@@ -138,11 +139,11 @@ const APP_SHELL = [
   "./streak.js?v=9",
   "./streak_grace.js?v=2",
   "./header_fix.js?v=5",
-  "./profile_page.js?v=29",
+  "./profile_page.js?v=30",
   "./qr_scan_pro.js?v=3",
   "./back_resume.js?v=14",
   "./battle_1v1.js?v=6",
-  "./student_card.js?v=22",
+  "./student_card.js?v=23",
   "./refer_coins.js?v=8",
   "./power_hub.js?v=10",
   "./reels_quiz.js?v=5",
