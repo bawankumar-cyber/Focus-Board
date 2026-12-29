@@ -1,4 +1,4 @@
-/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=20)
+/* Focus Board — Live Squad Clash Multiplayer (squad_battle.js v=21)
  * Combined release:
  *  1) Intercepts Student ID Modal "Battle" tab (.fb-idm-tab[data-tab="challenge"])
  *     and opens a sleek "Choose Your Battle Mode" popup (1v1, 2v2, 3v3, 4v4, 1v2, 1v4 + Room JOIN).
@@ -12,6 +12,7 @@
  *  6) Winner decided by Accuracy (%) so 1v2 / 1v4 matches stay fair (tie-breaker: avg time).
  *  7) One-tap Download PNG & Share Result buttons on Result Screen (auto-loads html2canvas).
  *  8) Added: Last-Question 2x Boss Multiplier + Sound/Vibration/Confetti FX hooks.
+ *  9) Fixes: Result scroll-jump guard (__sqResultKey), tick timer lock, clean URL/state reset on exit.
  */
 (function () {
   "use strict";
@@ -33,6 +34,8 @@
   var STYLE_ID = "fbSquadStyles";
   var POLL_MS = 1400;
   var Q_TIME_SEC = 15;
+
+  var __sqResultKey = "";
 
   var MODES = {
     "1v1": { a: 1, b: 1, label: "1v1", sub: "Classic Duel", tag: "LIVE", color: "#f59e0b", bg: "#2a1e10", pillBg: "#442e14" },
@@ -798,10 +801,20 @@
       leaveCurrentRoomSlot(true);
     }
     stopTimers();
+    __sqResultKey = "";
     state.roomCode = "";
     state.room = null;
+    state.finalSnapshot = null;
+    state.forceShowResult = false;
     state.notifiedLeftKeys = {};
     state.opponentLeftModalShown = false;
+    try {
+      var u = new URL(window.location.href);
+      if (u.searchParams.has("squad")) {
+        u.searchParams.delete("squad");
+        window.history.replaceState({}, "", u.toString());
+      }
+    } catch (e) {}
     var sc = document.getElementById(SCREEN_ID);
     if (sc) sc.classList.remove("open");
     state.phase = "lobby";
@@ -1340,6 +1353,7 @@
     var chs = getChaptersForSub(subKey);
     var chKey = state.selectedCh && chs.indexOf(state.selectedCh) !== -1 ? state.selectedCh : (chs[0] || "");
 
+    __sqResultKey = "";
     state.selectedSub = subKey;
     state.selectedCh = chKey;
     state.selectedCount = getChapterQuestionCount(subKey, chKey);
@@ -1399,6 +1413,7 @@
       else if (countTeam(players, "A") < modeCfg.a) team = "A";
       else { showToast("Room full ho chuka hai!", true); return; }
 
+      __sqResultKey = "";
       state.roomCode = code;
       state.isHost = room.hostKey === me.key;
       state.myKey = me.key;
@@ -1783,6 +1798,7 @@
   }
 
   function startCountdown() {
+    __sqResultKey = "";
     state.phase = "countdown";
     try { window.history.pushState({ fbSquadLock: 1 }, ""); } catch (e) {}
     state.countdownVal = 3;
@@ -1931,12 +1947,18 @@
 
     if (state.timerId) clearInterval(state.timerId);
     state.timerId = setInterval(function () {
+      if (state.phase !== "playing" || !state.roomCode) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+        return;
+      }
       state.timeLeft--;
       if (state.timeLeft > 0 && state.timeLeft <= 5) playFx("tick");
       var tEl = document.getElementById("fbSqTimer");
       if (tEl) tEl.textContent = "⏱ " + Math.max(0, state.timeLeft) + "s";
       if (state.timeLeft <= 0) {
-        clearInterval(state.timerId); state.timerId = null;
+        clearInterval(state.timerId);
+        state.timerId = null;
         submitAnswer(-1);
       }
     }, 1000);
@@ -1994,6 +2016,7 @@
   }
 
   function finishMatch() {
+    if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
     state.phase = "result";
     var totalAttempted = state.correct + state.wrong + state.skipped;
     var finalProg = Math.max(state.questions.length || 0, totalAttempted);
@@ -2040,6 +2063,19 @@
         name: getMe().name, team: state.myTeam, avatarId: getMe().avatarId
       }, state.finalSnapshot);
     }
+
+    var snapKey = (state.roomCode || "") + "|" + Object.keys(players).sort().map(function (k) {
+      var p = players[k] || {};
+      return k + ":" + (p.score || 0) + ":" + (p.progress || 0) + ":" + (p.done ? 1 : 0) + ":" + (p.correct || 0);
+    }).join(",") + "|" + (state.forceShowResult ? 1 : 0);
+
+    if (__sqResultKey === snapKey && sc.querySelector("#fbSqResultCaptureArea")) {
+      return;
+    }
+    __sqResultKey = snapKey;
+
+    var prevScrollTop = sc.scrollTop;
+
     var mode = room.mode || state.selectedMode || "2v2";
     var qCount = Number(room.qCount || state.questions.length || getChapterQuestionCount(room.sub || state.selectedSub, room.ch || state.selectedCh) || 1);
 
@@ -2226,6 +2262,8 @@
     document.getElementById("fbSqRematchBtn").onclick = function () { createHostRoom(mode); };
     document.getElementById("fbSqResExitBtn").onclick = closeScreen;
     document.getElementById("fbSqResExitTop").onclick = closeScreen;
+
+    sc.scrollTop = prevScrollTop;
   }
 
   /* ---------- PUBLIC OPENER ---------- */
