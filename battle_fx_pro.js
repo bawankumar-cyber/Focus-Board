@@ -1,8 +1,9 @@
-/* Focus Board — Pro Battle Gamification Engine (battle_fx_pro.js v3 — Exploit-Proof)
+/* Focus Board — Pro Battle Gamification Engine (battle_fx_pro.js v4 — Exploit-Proof)
  * Fixes:
  *  1) Strict 1-time 3-Card Mystery Flip per match/room (persisted in localStorage)
  *  2) Strict 1-time Lucky Spin per match/room + Daily Spin Limit (default: 3/day)
  *  3) Prevents MutationObserver re-injection / farming on RTDB polling updates
+ *  4) Safety guard on fx.tick so tick sound never plays after battle screens close
  */
 (function () {
   "use strict";
@@ -163,6 +164,11 @@
       try { if (navigator.vibrate) navigator.vibrate([80, 40, 80]); } catch (e) {}
     },
     tick: function () {
+      var sq = document.getElementById("fbSquadScreen");
+      var bt = document.getElementById("fbBattleScreen");
+      if ((!sq || !sq.classList.contains("open")) && (!bt || !bt.classList.contains("open"))) {
+        return;
+      }
       beep(1040, 0.05, "square", 0.03);
     },
     win: function () {
