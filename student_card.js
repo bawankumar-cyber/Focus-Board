@@ -1,10 +1,10 @@
-/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v6)
+/* Focus Board — 3D Flip Student ID Pass & Smart ID Hub (student_card.js v20)
  * 1) Verify Student ID (?verify=FB-...)
  * 2) 1v1 Friend Quiz Challenge (via FB-ID + Subject + WhatsApp share)
  * 3) Live QR Code on ID Card & downloadable PNG Certificate
  * 4) Daily Mystery Mission (10-20 Qs) + Board Target & Exam Countdown
  * 5) Auto Special Badge (Rank / Streak / XP / Accuracy) + Live Home Countdown Bar
- * Zero changes to any existing app feature or data.
+ * 6) Fix: PATCH sync instead of PUT + safe solved/acc/correct/wrong/skipped sync & fallback
  */
 (function () {
   "use strict";
@@ -88,7 +88,14 @@
 
     var acc = 0, solved = 0;
     try {
-      var st = JSON.parse(localStorage.getItem("studentStats") || "null");
+      var rawRead = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+      var clsKey = String(cls || "").indexOf("10") !== -1 ? "10" : "12";
+      var st = JSON.parse(
+        localStorage.getItem("studentStats") ||
+        rawRead(clsKey === "10" ? "studentStats__c10" : "studentStats") ||
+        rawRead(clsKey === "10" ? "fb_student_stats_v1__c10" : "fb_student_stats_v1") ||
+        "null"
+      );
       if (st) {
         var c = parseInt(st.correct || 0, 10) || 0;
         var w = parseInt(st.wrong || 0, 10) || 0;
@@ -221,8 +228,32 @@
       if (autoBadge) {
         try { localStorage.setItem(MY_BADGE_KEY, autoBadge); } catch (e) {}
       }
-      var safeSolved = d.solved > 0 ? d.solved : (existing && existing.solved ? (parseInt(existing.solved, 10) || 0) : 0);
-      var safeAcc = d.solved > 0 ? d.acc : (existing && existing.acc ? (parseInt(String(existing.acc).replace(/[^\d]/g, ""), 10) || 0) : 0);
+
+      var rawStats = {};
+      try {
+        var rawRead = window.__fbOrigLsGet ? window.__fbOrigLsGet.bind(localStorage) : localStorage.getItem.bind(localStorage);
+        var clsKey = String(d.cls || "").indexOf("10") !== -1 ? "10" : "12";
+        rawStats = JSON.parse(
+          localStorage.getItem("studentStats") ||
+          rawRead(clsKey === "10" ? "studentStats__c10" : "studentStats") ||
+          rawRead(clsKey === "10" ? "fb_student_stats_v1__c10" : "fb_student_stats_v1") ||
+          "{}"
+        ) || {};
+      } catch (e) {}
+
+      var cN = Math.max(0, Number(rawStats.correct) || 0);
+      var wN = Math.max(0, Number(rawStats.wrong) || 0);
+      var sN = Math.max(0, Number(rawStats.skipped) || 0);
+      var calcSolved = cN + wN;
+      var calcTot = calcSolved + sN;
+      var calcAcc = calcTot > 0 ? Math.round((cN / calcTot) * 100) : 0;
+
+      var existingSolved = existing && existing.solved ? (parseInt(existing.solved, 10) || 0) : 0;
+      var existingAcc = existing && existing.acc ? (parseInt(String(existing.acc).replace(/[^\d]/g, ""), 10) || 0) : 0;
+
+      var safeSolved = Math.max(d.solved || 0, calcSolved, existingSolved);
+      var safeAcc = (d.solved > 0 || calcSolved > 0) ? (calcSolved > 0 ? calcAcc : d.acc) : existingAcc;
+
       var payload = {
         fbId: d.fbId,
         uid: d.uid,
@@ -233,12 +264,16 @@
         bestStreak: d.bestStreak,
         acc: safeAcc,
         solved: safeSolved,
+        questionsSolved: safeSolved,
+        correct: Math.max(cN, Number(existing && existing.correct) || 0),
+        wrong: Math.max(wN, Number(existing && existing.wrong) || 0),
+        skipped: Math.max(sN, Number(existing && existing.skipped) || 0),
         badge: cachedBadge,
         invites: cachedInvites,
         updatedAt: Date.now()
       };
       await fetch(DB_URL + "/student_ids/" + encodeURIComponent(d.fbId) + ".json", {
-        method: "PUT",
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
       });
@@ -495,8 +530,14 @@
       box.innerHTML = '<div class="fb-idm-card" style="color:#fca5a5;">⚠️ यह ID नंबर Focus Board में नहीं मिला। सही ID डालकर दोबारा चेक करें।</div>';
       return;
     }
-    var solvedVal = parseInt(data.solved || 0, 10) || 0;
-    var accVal = parseInt(String(data.acc || 0).replace(/[^\d]/g, ""), 10) || 0;
+    var cR = parseInt(data.correct || (data.stats && data.stats.correct) || 0, 10) || 0;
+    var wR = parseInt(data.wrong || (data.stats && data.stats.wrong) || 0, 10) || 0;
+    var sR = parseInt(data.skipped || (data.stats && data.stats.skipped) || 0, 10) || 0;
+    var solvedVal = parseInt(data.solved || data.questionsSolved || (cR + wR) || 0, 10) || 0;
+    var totR = cR + wR + sR;
+    var accVal = data.acc != null
+      ? (parseInt(String(data.acc).replace(/[^\d]/g, ""), 10) || 0)
+      : (totR > 0 ? Math.round((cR / totR) * 100) : 0);
     var accText = solvedVal > 0 || accVal > 0 ? (accVal + "%") : "—";
     box.innerHTML =
       '<div class="fb-idm-card">' +
@@ -1064,8 +1105,6 @@
           setTimeout(function () { if (gMsg) gMsg.textContent = ""; }, 2500);
         }
       };
-
-
     }
 
     var idTxt = document.getElementById("fbIdmMyIdTxt");
@@ -1169,8 +1208,6 @@
           '<button type="button" class="fb-sc-cta" id="fbScOpenCertBtn">🪪 Open Smart ID Hub →</button>' +
         '</div>' +
       '</div>';
-
-
   }
 
   window.fbSyncStudentCard = function () {
