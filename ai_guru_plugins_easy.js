@@ -1,7 +1,7 @@
 /* Focus Board — AI Guru Easy Plugins (No API Required)
  * Features:
  * - '+' popover with Plugins menu & live search
- * - Modes: Thinking, Study (BSEB), Create task (localStorage), Sketch (Canvas)
+ * - Modes: Normal (Off), Thinking, Study (BSEB), Create task (localStorage), Sketch (Canvas)
  * - Templates: Notes, Flashcards, Timetable
  * - Exports: Documents (.txt/.md), Spreadsheets (.csv), PDF (print view)
  * - API-gated placeholders: Deep research, Create image
@@ -13,6 +13,7 @@
   var ACTIVE_MODE_KEY = "fb_ai_guru_mode_v1";
 
   var EASY_PLUGINS = [
+    { id: "normal", label: "Normal (Off)", badge: "Reset", desc: "Turn off Thinking / Study mode" },
     { id: "thinking", label: "Thinking", badge: "Mode", desc: "Step-by-step reasoning mode" },
     { id: "study", label: "Study", badge: "BSEB", desc: "Class 10/12 notes & MCQ style" },
     { id: "task", label: "Create task", badge: "Save", desc: "Study task & reminder list" },
@@ -43,12 +44,27 @@
     } catch (e) {}
   }
 
-  function setActiveMode(modeId) {
+  function getActiveMode() {
     try {
-      localStorage.setItem(ACTIVE_MODE_KEY, String(modeId || ""));
+      return localStorage.getItem(ACTIVE_MODE_KEY) || "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  function setActiveMode(modeId) {
+    var normalized = (modeId === "thinking" || modeId === "study") ? modeId : "";
+    try {
+      if (normalized) localStorage.setItem(ACTIVE_MODE_KEY, normalized);
+      else localStorage.removeItem(ACTIVE_MODE_KEY);
     } catch (e) {}
-    window.fbAiGuruActiveMode = modeId || "";
-    window.dispatchEvent(new CustomEvent("fb:ai-mode-change", { detail: { mode: modeId } }));
+    window.fbAiGuruActiveMode = normalized;
+    window.fbCurrentAiGuruMode = normalized;
+    if (typeof window.setAiGuruPluginMode === "function" && window.fbCurrentAiGuruMode !== normalized) {
+      window.setAiGuruPluginMode(normalized);
+      return;
+    }
+    window.dispatchEvent(new CustomEvent("fb:ai-mode-change", { detail: { mode: normalized } }));
   }
 
   function downloadFile(filename, content, mime) {
@@ -75,10 +91,12 @@
       ".fb-aip-search{width:100%;box-sizing:border-box;padding:9px 12px;border-radius:11px;border:1px solid rgba(148,163,184,0.3);background:#1e293b;color:#f8fafc;font-size:13px;margin-bottom:10px;}",
       ".fb-aip-list{display:flex;flex-direction:column;gap:7px;}",
       ".fb-aip-item{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;padding:10px 12px;border-radius:13px;border:1px solid rgba(148,163,184,0.18);background:#111c32;color:#f8fafc;cursor:pointer;}",
+      ".fb-aip-item.active-mode{border-color:#60a5fa;background:rgba(37,99,235,0.24);}",
       ".fb-aip-item.locked{opacity:0.55;cursor:not-allowed;}",
       ".fb-aip-item strong{display:block;font-size:13px;}",
       ".fb-aip-item small{display:block;font-size:11px;color:#94a3b8;}",
       ".fb-aip-tag{font-size:10px;font-weight:800;padding:3px 8px;border-radius:999px;background:rgba(56,189,248,0.16);color:#7dd3fc;border:1px solid rgba(56,189,248,0.35);white-space:nowrap;}",
+      ".fb-aip-tag.active{background:rgba(34,197,94,0.2);color:#86efac;border-color:rgba(34,197,94,0.45);}",
       ".fb-aip-tag.api{background:rgba(245,158,11,0.14);color:#fde68a;border-color:rgba(251,191,36,0.35);}",
       ".fb-aip-canvas{width:100%;height:240px;background:#ffffff;border-radius:12px;touch-action:none;display:block;margin:8px 0 10px;}",
       ".fb-aip-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;}",
@@ -233,12 +251,18 @@
     if (p.requiresApi) {
       openToolView(
         p.label,
-        '<div style="font-size:13px;line-height:1.55;color:#fde68a;">यह फ़ीचर API proxy setup के बाद चालू होगा। अभी आप आसान client-side plugins (Thinking, Study, Create task, Sketch, Templates, Docs, CSV, PDF) इस्तेमाल कर सकते हैं।</div>'
+        '<div style="font-size:13px;line-height:1.55;color:#fde68a;">यह फ़ीचर API proxy setup के बाद चालू होगा। अभी आप आसान client-side plugins (Normal, Thinking, Study, Create task, Sketch, Templates, Docs, CSV, PDF) इस्तेमाल कर सकते हैं।</div>'
       );
       return;
     }
+    if (p.id === "normal") {
+      setActiveMode("");
+      closeSheet();
+      return;
+    }
     if (p.id === "thinking" || p.id === "study") {
-      setActiveMode(p.id);
+      var cur = getActiveMode();
+      setActiveMode(cur === p.id ? "" : p.id);
       closeSheet();
       return;
     }
@@ -265,13 +289,18 @@
 
   function renderPluginList(query) {
     var q = String(query || "").trim().toLowerCase();
+    var activeMode = getActiveMode();
     var all = EASY_PLUGINS.concat(API_PLUGINS).filter(function (p) {
       return !q || p.label.toLowerCase().indexOf(q) !== -1 || p.desc.toLowerCase().indexOf(q) !== -1;
     });
     var html = all.map(function (p) {
-      return '<button type="button" class="fb-aip-item' + (p.requiresApi ? " locked" : "") + '" data-pid="' + p.id + '">' +
+      var isActive = (p.id === "thinking" || p.id === "study") && activeMode === p.id;
+      var isNormalActive = p.id === "normal" && !activeMode;
+      var tagClass = p.requiresApi ? "fb-aip-tag api" : ((isActive || isNormalActive) ? "fb-aip-tag active" : "fb-aip-tag");
+      var tagText = isActive ? "Active ×" : (isNormalActive ? "Default" : p.badge);
+      return '<button type="button" class="fb-aip-item' + (p.requiresApi ? " locked" : (isActive ? " active-mode" : "")) + '" data-pid="' + p.id + '">' +
         '<div><strong>' + p.label + '</strong><small>' + p.desc + '</small></div>' +
-        '<span class="fb-aip-tag' + (p.requiresApi ? " api" : "") + '">' + p.badge + '</span>' +
+        '<span class="' + tagClass + '">' + tagText + '</span>' +
       '</button>';
     }).join("");
     var listEl = document.getElementById("fbAipList");
