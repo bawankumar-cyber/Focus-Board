@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.5) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.6) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -2081,8 +2081,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "18") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "18";
+    if (!sc || sc.dataset.proReady === "19") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "19";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2373,12 +2373,16 @@
 
     if (!msgs.length) {
       var is10 = getCurrentClassKey() === "10";
+      var studentName = getActiveStudentName();
+      var welcomeHeading = studentName
+        ? ("Welcome back, " + escapeHtml(studentName) + "!")
+        : ("AI Guru (" + (is10 ? "Class 10th" : "Class 12th") + ") में आपका स्वागत है");
       var subjHint = is10
         ? "Science, Math, Social Science और Hindi के सवाल पूछें"
         : "History, Geography, Political Science और Hindi के सवाल पूछें";
       feed.innerHTML =
         '<div class="aig-welcome">' +
-        '  <p class="aig-welcome-title">AI Guru (' + (is10 ? "Class 10th" : "Class 12th") + ') में आपका स्वागत है</p>' +
+        '  <p class="aig-welcome-title">' + welcomeHeading + '</p>' +
         '  <p class="aig-welcome-sub">' + subjHint + ' या <b>+</b> मेनू से <b>Short Note</b> चुनकर नोट कार्ड बनाएँ।</p>' +
         '</div>';
       return;
@@ -2466,6 +2470,15 @@
 
   function getActiveClassBadgeText() {
     return getActiveStudentClass() === "10th" ? "Class 10th" : "Class 12th";
+  }
+
+  function getActiveStudentName() {
+    try {
+      var saved = JSON.parse(localStorage.getItem("studentProfile") || "{}");
+      var nm = String((saved && (saved.name || saved.fullName || saved.username)) || "").trim();
+      if (nm) return nm;
+    } catch (e) {}
+    return "";
   }
 
   function syncAiGuruBatchUi() {
@@ -2568,8 +2581,10 @@
       ? "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है।"
       : "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है।";
 
+    var cleanToneRule = " लहजे का कड़ा नियम: उत्तर की शुरुआत या बीच में कभी भी 'अरे मेरे शेर/शेरनी', 'शेर', 'शेरनी', 'अरे भाई', 'दोस्त', 'लो भाई', 'झंडा गाड़ देना' जैसे नाटकीय या अनौपचारिक शब्दों का बिल्कुल भी उपयोग न करें। बिल्कुल पेशेवर, शांत और सीधे शब्दों में सीधे सवाल का सटीक उत्तर दें।";
+
     if (isShortNoteMode) {
-      return base + " अभी छात्र ने **Short Note Card** विकल्प चुना है। कोई भूमिका या बातचीत न लिखें (जैसे 'अरे भाई' आदि बिल्कुल नहीं)। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स केवल हिंदी (देवनागरी लिपि) में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
+      return base + cleanToneRule + " अभी छात्र ने **Short Note Card** विकल्प चुना है। कोई भूमिका या बातचीत न लिखें। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स केवल हिंदी (देवनागरी लिपि) में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
     }
 
     var prefExtra = "";
@@ -2579,7 +2594,6 @@
     } else if (lMode === "hindi") {
       prefExtra += " उत्तर हमेशा केवल शुद्ध और सरल हिंदी (देवनागरी लिपि) में ही दें—Roman Hindi/Hinglish का उपयोग बिल्कुल न करें।";
     } else {
-      // Smart Auto Rule:
       prefExtra += " भाषा का कड़ा नियम: " +
         "1) यदि छात्र अपने सवाल में स्पष्ट रूप से किसी विशेष भाषा में उत्तर देने को कहे (जैसे 'Hindi mein batao', 'answer in English', 'Hinglish mein samjhao'), तो सबसे पहले उसी निर्देश का पालन करें। " +
         "2) यदि कोई विशेष भाषा न बताई गई हो और सवाल शुद्ध English में हो, तो आसान English में ही उत्तर दें। " +
@@ -2589,7 +2603,7 @@
     var lenMode = getAiPref(AI_LEN_KEY, LEN_MODES);
     if (lenMode === "short") prefExtra += " उत्तर परीक्षा के लिए छोटा और पॉइंट-वाइज़ दें।";
     else if (lenMode === "detailed") prefExtra += " उत्तर उदाहरण सहित थोड़ा विस्तृत दें।";
-    return base + " यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो डिफ़ॉल्ट सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + "]";
+    return base + cleanToneRule + " यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो डिफ़ॉल्ट सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + "]";
   }
 
   function buildContents(messages, latestImage, isShortNoteMode) {
@@ -3244,6 +3258,11 @@
       if (btn) btn.classList.add("hidden-on-ai");
       if (!wasAiOpen) {
         scrollFeedToBottom(false);
+        var activeSess = getActiveSession();
+        var sName = getActiveStudentName();
+        if (autoSpeak && sName && (!activeSess || !activeSess.messages || !activeSess.messages.length)) {
+          speakAiText("Welcome back " + sName + "! बताइए आज क्या पढ़ना है?", null);
+        }
       }
       wasAiOpen = true;
     } else {
