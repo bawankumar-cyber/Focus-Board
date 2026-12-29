@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.7) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.8) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -34,6 +34,7 @@
   var VOICE_KEY = "focusBoardAiVoice_v1";
   var VOICE_NAME_KEY = "focusBoardAiVoicePreset_v2";
   var VOICE_RATE_KEY = "focusBoardAiVoiceRate_v1";
+  var SYNC_CAL_KEY = "focusBoardAiSyncCal_v1";
   var VOICE_PRESETS = [
     { id: "dev",   name: "देव (Dev)",    desc: "पुरुष • गहरी टीचर आवाज़",     icon: "👨‍🏫", gender: "male",   pitch: 0.72, rateMult: 0.94 },
     { id: "brian", name: "ब्रायन (Brian)", desc: "पुरुष • दमदार Deep Voice",   icon: "🎙️",  gender: "male",   pitch: 0.62, rateMult: 0.96 },
@@ -58,6 +59,97 @@
   var activeSpeakBtn = null;
   var pendingImage = null; // { kind: 'image'|'pdf'|'text', mimeType, data, thumb, fileName, textContent }
   var pendingShortNote = false;
+  var aiWakeLock = null;
+
+  /* ---------- SCREEN WAKE LOCK (KEEP SCREEN ON DURING AI GURU) ---------- */
+  function isAiScreenOpen() {
+    var aiSc = document.getElementById("aiGuruScreen");
+    return !!(aiSc && !aiSc.classList.contains("hidden"));
+  }
+
+  async function requestAiWakeLock() {
+    try {
+      if (!("wakeLock" in navigator) || !navigator.wakeLock || typeof navigator.wakeLock.request !== "function") return;
+      if (aiWakeLock) return;
+      aiWakeLock = await navigator.wakeLock.request("screen");
+      aiWakeLock.addEventListener("release", function () {
+        aiWakeLock = null;
+      });
+    } catch (e) {
+      aiWakeLock = null;
+    }
+  }
+
+  async function releaseAiWakeLock() {
+    try {
+      if (aiWakeLock && typeof aiWakeLock.release === "function") {
+        await aiWakeLock.release();
+      }
+    } catch (e) {}
+    aiWakeLock = null;
+  }
+
+  /* ---------- DEVICE & VOICE SYNC PROFILE + AUTO-CALIBRATION ---------- */
+  function detectDeviceSyncProfile(langCode, voiceObj) {
+    var ua = String((navigator && navigator.userAgent) || "").toLowerCase();
+    var isAndroid = ua.indexOf("android") !== -1;
+    var isIOS = /iphone|ipad|ipod/.test(ua);
+    var isWebView = /wv|webview/.test(ua) || (isAndroid && ua.indexOf("version/") !== -1);
+    var voiceName = String((voiceObj && voiceObj.name) || "").toLowerCase();
+
+    var baseMs = (langCode === "hi-IN") ? 115 : 80;
+    var gapMs = 130;
+    var periodPause = 420;
+    var commaPause = 220;
+    var profileKey = (isIOS ? "ios" : (isAndroid ? (isWebView ? "android_wv" : "android") : "desktop")) +
+      "_" + (langCode || "hi-IN");
+
+    if (isAndroid) {
+      baseMs = (langCode === "hi-IN") ? 122 : 84;
+      gapMs = 145;
+    } else if (isIOS) {
+      baseMs = (langCode === "hi-IN") ? 105 : 74;
+      gapMs = 115;
+    }
+
+    if (voiceName.indexOf("samsung") !== -1) {
+      baseMs += 10;
+      profileKey += "_samsung";
+    } else if (voiceName.indexOf("google") !== -1) {
+      profileKey += "_google";
+    }
+
+    var savedMult = 1.0;
+    try {
+      var calMap = JSON.parse(localStorage.getItem(SYNC_CAL_KEY) || "{}");
+      if (calMap && typeof calMap[profileKey] === "number" && isFinite(calMap[profileKey])) {
+        savedMult = Math.max(0.65, Math.min(1.65, calMap[profileKey]));
+      }
+    } catch (e) {}
+
+    return {
+      key: profileKey,
+      baseMs: baseMs * savedMult,
+      gapMs: gapMs * savedMult,
+      periodPause: periodPause,
+      commaPause: commaPause,
+      mult: savedMult
+    };
+  }
+
+  function recordSyncCalibration(profileKey, expectedMs, actualMs) {
+    if (!profileKey || !expectedMs || !actualMs) return;
+    if (actualMs < 1800 || expectedMs < 1800) return;
+    try {
+      var ratio = actualMs / expectedMs;
+      if (ratio < 0.55 || ratio > 1.85) return;
+      var calMap = JSON.parse(localStorage.getItem(SYNC_CAL_KEY) || "{}");
+      var prev = (typeof calMap[profileKey] === "number" && isFinite(calMap[profileKey])) ? calMap[profileKey] : 1.0;
+      var blended = prev * 0.7 + ratio * 0.3;
+      calMap[profileKey] = Math.max(0.65, Math.min(1.65, Number(blended.toFixed(3))));
+      localStorage.setItem(SYNC_CAL_KEY, JSON.stringify(calMap));
+    } catch (e) {}
+  }
 
   /* ---------- GEMINI-STYLE SVG ICONS (NO EMOJI) ---------- */
   var GEMINI_ICONS = {
@@ -1893,9 +1985,18 @@
     var wordIdx = 0;
     var usedBoundary = false;
     var fallbackTimer = null;
+    var stopped = false;
+    var speechStartedAt = 0;
+    var expectedTotalMs = 0;
+
+    function clearFallback() {
+      if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
+    }
 
     function finishAll() {
-      if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+      if (stopped) return;
+      stopped = true;
+      clearFallback();
       targetDiv.innerHTML = formatReply(rawText);
       var feedEl = document.getElementById("aiChatFeed");
       if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
@@ -1903,21 +2004,24 @@
     }
 
     function showNextWord() {
-      if (wordIdx >= words.length) {
-        finishAll();
-        return;
-      }
-      shown += words[wordIdx++];
+      if (stopped || wordIdx >= words.length) return "";
+      var curWord = words[wordIdx++];
+      shown += curWord;
       while (wordIdx < words.length && /^\s+$/.test(words[wordIdx])) {
         shown += words[wordIdx++];
       }
       targetDiv.innerHTML = formatReply(shown);
       var feedEl = document.getElementById("aiChatFeed");
       if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
+      return curWord;
     }
 
     if (!autoSpeak || !("speechSynthesis" in window) || !cleaned) {
-      fallbackTimer = setInterval(showNextWord, 65);
+      (function typeOnly() {
+        var w = showNextWord();
+        if (!w || wordIdx >= words.length) { finishAll(); return; }
+        fallbackTimer = setTimeout(typeOnly, 80);
+      })();
       return;
     }
 
@@ -1930,18 +2034,19 @@
 
     var preset = VOICE_PRESETS.find(function (p) { return p.id === selectedVoiceURI; }) || VOICE_PRESETS[0];
     var detectedLang = detectSpeechLang(cleaned);
+    var chosen = null;
+    try { chosen = pickBestDeviceVoice(detectedLang, preset.gender); } catch (e) {}
+    var profile = detectDeviceSyncProfile(detectedLang, chosen);
+
     var utter = new SpeechSynthesisUtterance(cleaned);
     utter.lang = detectedLang;
     utter.pitch = preset.pitch;
     utter.rate = Math.max(0.65, Math.min(1.5, (selectedVoiceRate || 1.0) * preset.rateMult));
 
-    try {
-      var chosen = pickBestDeviceVoice(detectedLang, preset.gender);
-      if (chosen) {
-        utter.voice = chosen;
-        if (chosen.lang) utter.lang = chosen.lang;
-      }
-    } catch (e) {}
+    if (chosen) {
+      utter.voice = chosen;
+      if (chosen.lang) utter.lang = chosen.lang;
+    }
 
     if (btnEl) {
       activeSpeakBtn = btnEl;
@@ -1949,22 +2054,47 @@
       btnEl.innerHTML = GEMINI_ICONS.stop;
     }
 
+    function calcDelayForWord(w) {
+      var cleanW = String(w || "").replace(/[*#`]/g, "");
+      var len = Math.max(2, cleanW.length);
+      var delay = len * profile.baseMs + profile.gapMs;
+      if (/[।.!?]$/.test(cleanW)) delay += profile.periodPause;
+      else if (/[,;:]$/.test(cleanW)) delay += profile.commaPause;
+      return Math.round(delay / utter.rate);
+    }
+
+    expectedTotalMs = words.reduce(function (sum, token) {
+      if (!token || /^\s+$/.test(token)) return sum;
+      return sum + calcDelayForWord(token);
+    }, 0);
+
+    function scheduleNextFallback() {
+      if (stopped || usedBoundary || wordIdx >= words.length) return;
+      var w = showNextWord();
+      if (!w || wordIdx >= words.length) return;
+      fallbackTimer = setTimeout(scheduleNextFallback, calcDelayForWord(w));
+    }
+
+    utter.onstart = function () {
+      speechStartedAt = Date.now();
+      requestAiWakeLock();
+      if (!usedBoundary) scheduleNextFallback();
+    };
+
     utter.onboundary = function (ev) {
       if (ev && ev.name === "word") {
         if (!usedBoundary) {
           usedBoundary = true;
-          if (fallbackTimer) { clearInterval(fallbackTimer); fallbackTimer = null; }
+          clearFallback();
         }
         showNextWord();
       }
     };
 
-    var msPerWord = Math.round(310 / utter.rate);
-    fallbackTimer = setInterval(function () {
-      if (!usedBoundary) showNextWord();
-    }, msPerWord);
-
     utter.onend = function () {
+      if (speechStartedAt && !usedBoundary) {
+        recordSyncCalibration(profile.key, expectedTotalMs, Date.now() - speechStartedAt);
+      }
       if (btnEl && activeSpeakBtn === btnEl) {
         btnEl.classList.remove("speaking");
         btnEl.innerHTML = GEMINI_ICONS.speaker;
@@ -2183,8 +2313,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "20") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "20";
+    if (!sc || sc.dataset.proReady === "21") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "21";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2833,6 +2963,7 @@
     if (!session || !session.messages.length) return;
     isBusy = true;
     setSendDisabled(true);
+    requestAiWakeLock();
     var feed = document.getElementById("aiChatFeed");
     var typingRow = makeThinkingEl("AI Guru सोच रहा है");
     if (feed) { feed.appendChild(typingRow); feed.scrollTop = feed.scrollHeight; }
@@ -3134,6 +3265,7 @@
     if (isBusy) return;
     stopAiSpeech();
     upgradeAiGuruScreen();
+    requestAiWakeLock();
 
     var inp = document.getElementById("aiGuruInput");
     if (!inp) return;
@@ -3322,6 +3454,7 @@
 
   window.closeAiGuruFull = function () {
     window.fbStopAiSpeech();
+    releaseAiWakeLock();
     document.body.classList.remove("ai-full-open");
     if (typeof window.toggleAiSettingsPanel === "function") window.toggleAiSettingsPanel(false);
     window.toggleAiHistoryDrawer(false);
@@ -3366,6 +3499,7 @@
     if (isOpen) {
       upgradeAiGuruScreen();
       syncAiGuruBatchUi();
+      requestAiWakeLock();
       document.body.classList.add("ai-full-open");
       if (btn) btn.classList.add("hidden-on-ai");
       if (!wasAiOpen) {
@@ -3391,6 +3525,7 @@
       wasAiOpen = false;
       document.body.classList.remove("ai-full-open");
       if (btn) btn.classList.remove("hidden-on-ai");
+      releaseAiWakeLock();
       window.fbStopAiSpeech();
     }
   }
@@ -3512,15 +3647,18 @@
     }
     document.addEventListener("visibilitychange", function () {
       if (document.hidden) {
+        releaseAiWakeLock();
         window.fbStopAiSpeech();
       } else {
         var aiSc = document.getElementById("aiGuruScreen");
         if (aiSc && !aiSc.classList.contains("hidden")) {
+          requestAiWakeLock();
           scrollFeedToBottom(false);
         }
       }
     });
     window.addEventListener("pagehide", function () {
+      releaseAiWakeLock();
       window.fbStopAiSpeech();
     });
     var aiScObs = document.getElementById("aiGuruScreen");
@@ -3531,6 +3669,7 @@
         var nowHidden = aiScObs.classList.contains("hidden");
         if (lastHidden && !nowHidden) {
           syncAiGuruBatchUi();
+          requestAiWakeLock();
           scrollFeedToBottom(false);
         }
         lastHidden = nowHidden;
