@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.4) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.5) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -2081,8 +2081,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "16") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "16";
+    if (!sc || sc.dataset.proReady === "18") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "18";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2414,7 +2414,7 @@
     row.innerHTML =
       '<div class="aig-think-row" style="gap:12px;">' +
       '  <span class="aig-think-avatar-pic" aria-hidden="true">' + avatarSvg() + '</span>' +
-      '  <div class="aig-bubble" style="background:rgba(15,23,42,0.82);border:1px solid rgba(129,140,248,0.32);padding:11px 16px;border-radius:18px;border-bottom-left-radius:5px;">' +
+      '  <div class="aig-bubble" style="background:#16171a;border:1px solid rgba(255,255,255,0.14);padding:11px 16px;border-radius:18px;border-bottom-left-radius:5px;">' +
       '    <div class="aig-thinking" style="font-size:14px;">' +
       '      <span class="aig-think-text">' + escapeHtml(initialText) + '</span>' +
       '    </div>' +
@@ -2569,13 +2569,23 @@
       : "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है।";
 
     if (isShortNoteMode) {
-      return base + " अभी छात्र ने **Short Note Card** विकल्प चुना है। कोई भूमिका या बातचीत न लिखें (जैसे 'अरे भाई' आदि बिल्कुल नहीं)। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स हिंदी में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
+      return base + " अभी छात्र ने **Short Note Card** विकल्प चुना है। कोई भूमिका या बातचीत न लिखें (जैसे 'अरे भाई' आदि बिल्कुल नहीं)। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स केवल हिंदी (देवनागरी लिपि) में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
     }
 
     var prefExtra = "";
     var lMode = getAiPref(AI_LANG_KEY, LANG_MODES);
-    if (lMode === "hinglish") prefExtra += " उत्तर आसान Hinglish (Roman Hindi) में दें।";
-    else if (lMode === "hindi") prefExtra += " उत्तर शुद्ध और आसान हिंदी (Devanagari) में दें।";
+    if (lMode === "hinglish") {
+      prefExtra += " उत्तर आसान Hinglish (Roman Hindi) में दें।";
+    } else if (lMode === "hindi") {
+      prefExtra += " उत्तर हमेशा केवल शुद्ध और सरल हिंदी (देवनागरी लिपि) में ही दें—Roman Hindi/Hinglish का उपयोग बिल्कुल न करें।";
+    } else {
+      // Smart Auto Rule:
+      prefExtra += " भाषा का कड़ा नियम: " +
+        "1) यदि छात्र अपने सवाल में स्पष्ट रूप से किसी विशेष भाषा में उत्तर देने को कहे (जैसे 'Hindi mein batao', 'answer in English', 'Hinglish mein samjhao'), तो सबसे पहले उसी निर्देश का पालन करें। " +
+        "2) यदि कोई विशेष भाषा न बताई गई हो और सवाल शुद्ध English में हो, तो आसान English में ही उत्तर दें। " +
+        "3) यदि सवाल हिंदी (देवनागरी लिपि) या Hinglish (Roman Hindi, जैसे 'kya hota hai', 'mujhe batao') में हो, तो उत्तर हमेशा केवल शुद्ध और सरल हिंदी (देवनागरी लिपि) में ही लिखें—Roman Hindi/Hinglish का उपयोग बिल्कुल न करें (सिर्फ़ ज़रूरी तकनीकी शब्द, विषय या किताब का नाम English में रख सकते हैं)।";
+    }
+
     var lenMode = getAiPref(AI_LEN_KEY, LEN_MODES);
     if (lenMode === "short") prefExtra += " उत्तर परीक्षा के लिए छोटा और पॉइंट-वाइज़ दें।";
     else if (lenMode === "detailed") prefExtra += " उत्तर उदाहरण सहित थोड़ा विस्तृत दें।";
