@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.8) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble (v8.9) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -34,7 +34,7 @@
   var VOICE_KEY = "focusBoardAiVoice_v1";
   var VOICE_NAME_KEY = "focusBoardAiVoicePreset_v2";
   var VOICE_RATE_KEY = "focusBoardAiVoiceRate_v1";
-  var SYNC_CAL_KEY = "focusBoardAiSyncCal_v1";
+  var SYNC_CAL_KEY = "focusBoardAiSyncCal_v2";
   var VOICE_PRESETS = [
     { id: "dev",   name: "देव (Dev)",    desc: "पुरुष • गहरी टीचर आवाज़",     icon: "👨‍🏫", gender: "male",   pitch: 0.72, rateMult: 0.94 },
     { id: "brian", name: "ब्रायन (Brian)", desc: "पुरुष • दमदार Deep Voice",   icon: "🎙️",  gender: "male",   pitch: 0.62, rateMult: 0.96 },
@@ -97,23 +97,23 @@
     var isWebView = /wv|webview/.test(ua) || (isAndroid && ua.indexOf("version/") !== -1);
     var voiceName = String((voiceObj && voiceObj.name) || "").toLowerCase();
 
-    var baseMs = (langCode === "hi-IN") ? 115 : 80;
-    var gapMs = 130;
-    var periodPause = 420;
-    var commaPause = 220;
+    var baseMs = (langCode === "hi-IN") ? 58 : 48;
+    var gapMs = 70;
+    var periodPause = 180;
+    var commaPause = 90;
     var profileKey = (isIOS ? "ios" : (isAndroid ? (isWebView ? "android_wv" : "android") : "desktop")) +
       "_" + (langCode || "hi-IN");
 
     if (isAndroid) {
-      baseMs = (langCode === "hi-IN") ? 122 : 84;
-      gapMs = 145;
+      baseMs = (langCode === "hi-IN") ? 62 : 50;
+      gapMs = 75;
     } else if (isIOS) {
-      baseMs = (langCode === "hi-IN") ? 105 : 74;
-      gapMs = 115;
+      baseMs = (langCode === "hi-IN") ? 54 : 45;
+      gapMs = 65;
     }
 
     if (voiceName.indexOf("samsung") !== -1) {
-      baseMs += 10;
+      baseMs += 4;
       profileKey += "_samsung";
     } else if (voiceName.indexOf("google") !== -1) {
       profileKey += "_google";
@@ -123,7 +123,7 @@
     try {
       var calMap = JSON.parse(localStorage.getItem(SYNC_CAL_KEY) || "{}");
       if (calMap && typeof calMap[profileKey] === "number" && isFinite(calMap[profileKey])) {
-        savedMult = Math.max(0.65, Math.min(1.65, calMap[profileKey]));
+        savedMult = Math.max(0.75, Math.min(1.25, calMap[profileKey]));
       }
     } catch (e) {}
 
@@ -139,14 +139,14 @@
 
   function recordSyncCalibration(profileKey, expectedMs, actualMs) {
     if (!profileKey || !expectedMs || !actualMs) return;
-    if (actualMs < 1800 || expectedMs < 1800) return;
+    if (actualMs < 2000 || expectedMs < 2000) return;
     try {
       var ratio = actualMs / expectedMs;
-      if (ratio < 0.55 || ratio > 1.85) return;
+      if (ratio < 0.7 || ratio > 1.35) return;
       var calMap = JSON.parse(localStorage.getItem(SYNC_CAL_KEY) || "{}");
       var prev = (typeof calMap[profileKey] === "number" && isFinite(calMap[profileKey])) ? calMap[profileKey] : 1.0;
-      var blended = prev * 0.7 + ratio * 0.3;
-      calMap[profileKey] = Math.max(0.65, Math.min(1.65, Number(blended.toFixed(3))));
+      var blended = prev * 0.85 + ratio * 0.15;
+      calMap[profileKey] = Math.max(0.75, Math.min(1.25, Number(blended.toFixed(3))));
       localStorage.setItem(SYNC_CAL_KEY, JSON.stringify(calMap));
     } catch (e) {}
   }
@@ -2056,11 +2056,11 @@
 
     function calcDelayForWord(w) {
       var cleanW = String(w || "").replace(/[*#`]/g, "");
-      var len = Math.max(2, cleanW.length);
+      var len = Math.max(2, Math.min(8, cleanW.length));
       var delay = len * profile.baseMs + profile.gapMs;
       if (/[।.!?]$/.test(cleanW)) delay += profile.periodPause;
       else if (/[,;:]$/.test(cleanW)) delay += profile.commaPause;
-      return Math.round(delay / utter.rate);
+      return Math.max(95, Math.min(520, Math.round(delay / utter.rate)));
     }
 
     expectedTotalMs = words.reduce(function (sum, token) {
@@ -2313,8 +2313,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "21") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "21";
+    if (!sc || sc.dataset.proReady === "22") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "22";
 
     sc.innerHTML =
       '<div class="aig-header">' +
