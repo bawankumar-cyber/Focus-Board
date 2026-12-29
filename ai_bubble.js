@@ -1198,7 +1198,7 @@
     }
   };
 
-  /* ---------- AVATAR IMAGE (100% SCREENSHOT MATCH) ---------- */
+  /* ---------- AVATAR IMAGE (100% SCREENSHOT MATCH + SAFE img.onerror) ---------- */
   var AI_GURU_AVATAR_FALLBACK_SVG =
     '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AI Guru">' +
       '<circle cx="60" cy="60" r="60" fill="#c8c2f8"/>' +
@@ -1207,11 +1207,34 @@
       '<circle cx="72" cy="60" r="9" fill="none" stroke="#181922" stroke-width="3"/>' +
     '</svg>';
 
+  var _avatarFallbackBound = false;
+  function bindAvatarFallbackHandler() {
+    if (_avatarFallbackBound) return;
+    _avatarFallbackBound = true;
+    document.addEventListener("error", function (ev) {
+      var target = ev && ev.target;
+      if (!target || target.tagName !== "IMG") return;
+      if (target.getAttribute("data-fb-avatar") !== "1") return;
+      if (target.dataset.fbFallbackApplied === "1") return;
+      target.dataset.fbFallbackApplied = "1";
+      var wrap = document.createElement("span");
+      wrap.innerHTML = AI_GURU_AVATAR_FALLBACK_SVG;
+      var svgEl = wrap.firstElementChild;
+      if (svgEl && target.parentNode) {
+        svgEl.style.width = "100%";
+        svgEl.style.height = "100%";
+        svgEl.style.display = "block";
+        svgEl.style.pointerEvents = "none";
+        target.parentNode.replaceChild(svgEl, target);
+      }
+    }, true);
+  }
+
   function avatarSvg() {
+    bindAvatarFallbackHandler();
     return (
-      '<img src="./ai_guru_avatar.png?v=1" alt="AI Guru" ' +
-      'style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none;" ' +
-      'onerror="this.outerHTML=\'' + AI_GURU_AVATAR_FALLBACK_SVG.replace(/'/g, "\\'") + '\';" />'
+      '<img src="./ai_guru_avatar.png?v=1" alt="AI Guru" data-fb-avatar="1" ' +
+      'style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;pointer-events:none;" />'
     );
   }
 
@@ -3576,6 +3599,7 @@
   }
 
   function initAll() {
+    bindAvatarFallbackHandler();
     ensureStyles();
     upgradeAiGuruScreen();
 
