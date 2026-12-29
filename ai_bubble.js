@@ -2361,6 +2361,20 @@
     window.askAiGuru();
   };
 
+  window.setAiGuruPluginMode = function (mode) {
+    var next = (mode === "thinking" || mode === "study") ? mode : "";
+    activePluginMode = next;
+    window.fbCurrentAiGuruMode = next;
+    try {
+      if (next) localStorage.setItem("fb_ai_guru_mode_v1", next);
+      else localStorage.removeItem("fb_ai_guru_mode_v1");
+    } catch (e) {}
+    updateActiveModeTag();
+    try {
+      window.dispatchEvent(new CustomEvent("fb:ai-mode-change", { detail: { mode: next } }));
+    } catch (e) {}
+  };
+
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
     if (!sc || sc.dataset.proReady === "24") { syncAiGuruBatchUi(); return; }
@@ -2552,9 +2566,22 @@
   function updateActiveModeTag() {
     var tag = document.getElementById("aigActiveModeTag");
     if (!tag) return;
-    if (activePluginMode === "thinking") tag.textContent = " • 🧠 Thinking";
-    else if (activePluginMode === "study") tag.textContent = " • 📚 Study";
-    else tag.textContent = "";
+    if (activePluginMode === "thinking") {
+      tag.textContent = " • 🧠 Thinking ×";
+      tag.title = "Thinking मोड हटाने के लिए टैप करें";
+      tag.style.cursor = "pointer";
+      tag.onclick = function () { window.setAiGuruPluginMode(""); };
+    } else if (activePluginMode === "study") {
+      tag.textContent = " • 📚 Study ×";
+      tag.title = "Study मोड हटाने के लिए टैप करें";
+      tag.style.cursor = "pointer";
+      tag.onclick = function () { window.setAiGuruPluginMode(""); };
+    } else {
+      tag.textContent = "";
+      tag.title = "";
+      tag.style.cursor = "default";
+      tag.onclick = null;
+    }
   }
 
   window.addEventListener("fb:ai-mode-change", function (e) {
@@ -2895,9 +2922,9 @@
     }
 
     if (activePluginMode === "thinking") {
-      cleanToneRule += " छात्र ने Thinking मोड चुना है: पहले चरण-दर-चरण (step-by-step) तर्क समझाएँ, फिर अंतिम निष्कर्ष दें।";
+      cleanToneRule += " छात्र ने Thinking मोड चुना है: गहराई से सोचकर सीधा और नैचुरल जवाब दें, लेकिन 'चरण-दर-चरण विश्लेषण' या बनावटी हेडिंग बार-बार न लिखें।";
     } else if (activePluginMode === "study") {
-      cleanToneRule += " छात्र ने Study मोड चुना है: परीक्षा के लिए मुख्य बिंदु, परिभाषा और संभावित MCQ/प्रश्न-उत्तर शैली में समझाएँ।";
+      cleanToneRule += " छात्र ने Study मोड चुना है: परीक्षा के काम के मुख्य बिंदु और आसान उदाहरण दें, बिना रोबोटिक भूमिका के।";
     }
 
     if (isShortNoteMode) {
