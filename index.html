@@ -357,7 +357,7 @@
   <!-- AI GURU SCREEN (BOTTOM TAB) -->
   <div id="aiGuruScreen" class="hidden">
     <div class="ai-header-box">
-      <h2 style="display:flex;align-items:center;gap:8px;"><span id="fbAiGuruHdrLogo" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#6366f1,#4f46e5);color:#fff;font-size:11px;font-weight:900;flex-shrink:0;">AI</span><span>AI Guru</span></h2>
+      <h2 style="display:flex;align-items:center;gap:8px;"><span id="fbAiGuruHdrLogo" style="display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;overflow:hidden;background:#c8c2f8;color:#fff;font-size:11px;font-weight:900;flex-shrink:0;">AI</span><span>AI Guru</span></h2>
       <p>Class 12 Arts ke kisi bhi topic, sawal ya chapter ke baare mein poochhein!</p>
     </div>
     <div class="ai-chips">
@@ -811,10 +811,11 @@
     window.addEventListener("load", function () {
       navigator.serviceWorker.register("./sw.js?v=283").catch(function () {});
       setTimeout(function () {
-        var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
+        var svgEl = document.querySelector("#aiGuruFloat svg, .aig-avatar-wrap svg");
         var hl = document.getElementById("fbAiGuruHdrLogo");
-        if (im && im.src && hl) {
-          hl.innerHTML = '<img src="' + im.src + '" alt="AI Guru" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />';
+        if (svgEl && hl) {
+          hl.style.background = "#c8c2f8";
+          hl.innerHTML = svgEl.outerHTML;
         }
       }, 700);
     });
