@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.15) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.16) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -2025,6 +2025,59 @@
     if (box) box.focus();
   };
 
+  /* ---------- SMART CHATGPT-STYLE SCROLL LOCK & CENTER ↓ BUTTON ---------- */
+  var _aigUserScrolledUp = false;
+  var _aigScrollBtn = null;
+
+  function isFeedNearBottom(feedEl, threshold) {
+    if (!feedEl) return true;
+    var gap = feedEl.scrollHeight - feedEl.scrollTop - feedEl.clientHeight;
+    return gap <= (threshold || 90);
+  }
+
+  function ensureScrollDownBtn() {
+    var sc = document.getElementById("aiGuruScreen");
+    if (!sc) return null;
+    if (!_aigScrollBtn) {
+      _aigScrollBtn = document.createElement("button");
+      _aigScrollBtn.type = "button";
+      _aigScrollBtn.id = "aigScrollDownBtn";
+      _aigScrollBtn.setAttribute("aria-label", "Scroll to bottom");
+      _aigScrollBtn.innerHTML =
+        '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">' +
+        '<line x1="12" y1="5" x2="12" y2="19"></line><polyline points="19 12 12 19 5 12"></polyline></svg>';
+      _aigScrollBtn.style.cssText =
+        "position:absolute;left:50%;transform:translateX(-50%);bottom:126px;z-index:9900;" +
+        "width:38px;height:38px;border-radius:50%;" +
+        "border:1px solid rgba(255,255,255,0.22);background:rgba(31,41,55,0.92);color:#f8fafc;" +
+        "display:none;align-items:center;justify-content:center;cursor:pointer;" +
+        "backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);" +
+        "box-shadow:0 6px 18px rgba(0,0,0,0.48);transition:opacity 0.2s,transform 0.2s;";
+      _aigScrollBtn.onclick = function () {
+        var feedEl = document.getElementById("aiChatFeed");
+        _aigUserScrolledUp = false;
+        _aigScrollBtn.style.display = "none";
+        if (feedEl) {
+          feedEl.scrollTo({ top: feedEl.scrollHeight, behavior: "smooth" });
+        }
+      };
+      sc.appendChild(_aigScrollBtn);
+    }
+    return _aigScrollBtn;
+  }
+
+  function bindSmartScrollListener() {
+    var feedEl = document.getElementById("aiChatFeed");
+    if (!feedEl || feedEl.dataset.smartScrollBound === "1") return;
+    feedEl.dataset.smartScrollBound = "1";
+    feedEl.addEventListener("scroll", function () {
+      var nearBottom = isFeedNearBottom(feedEl, 95);
+      _aigUserScrolledUp = !nearBottom;
+      var btn = ensureScrollDownBtn();
+      if (btn) btn.style.display = nearBottom ? "none" : "flex";
+    }, { passive: true });
+  }
+
   /* ---------- VOICE / READ-ALOUD (WEB SPEECH API) ---------- */
   function cleanTextForSpeech(text) {
     return String(text || "")
@@ -2098,12 +2151,16 @@
   }
 
   function streamTextWithSpeech(rawText, targetDiv, btnEl, onDone) {
+    bindSmartScrollListener();
     var cleaned = cleanTextForSpeech(rawText);
+    var feedEl = document.getElementById("aiChatFeed");
     if (!targetDiv) {
       speakAiText(rawText, btnEl);
       if (typeof onDone === "function") onDone();
       return;
     }
+
+    _aigUserScrolledUp = feedEl ? !isFeedNearBottom(feedEl, 110) : false;
 
     var words = String(rawText || "").split(/(\s+)/);
     var shown = "";
@@ -2118,13 +2175,17 @@
       if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
     }
 
+    function maybeAutoScroll() {
+      if (!feedEl || _aigUserScrolledUp) return;
+      feedEl.scrollTop = feedEl.scrollHeight;
+    }
+
     function finishAll() {
       if (stopped) return;
       stopped = true;
       clearFallback();
       targetDiv.innerHTML = formatReply(rawText);
-      var feedEl = document.getElementById("aiChatFeed");
-      if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
+      maybeAutoScroll();
       if (typeof onDone === "function") onDone();
     }
 
@@ -2136,8 +2197,7 @@
         shown += words[wordIdx++];
       }
       targetDiv.innerHTML = formatReply(shown);
-      var feedEl = document.getElementById("aiChatFeed");
-      if (feedEl) feedEl.scrollTop = feedEl.scrollHeight;
+      maybeAutoScroll();
       return curWord;
     }
 
@@ -2145,7 +2205,7 @@
       (function typeOnly() {
         var w = showNextWord();
         if (!w || wordIdx >= words.length) { finishAll(); return; }
-        fallbackTimer = setTimeout(typeOnly, 45);
+        fallbackTimer = setTimeout(typeOnly, 38);
       })();
       return;
     }
@@ -2185,7 +2245,7 @@
       var delay = len * profile.baseMs + profile.gapMs;
       if (/[।.!?]$/.test(cleanW)) delay += profile.periodPause;
       else if (/[,;:]$/.test(cleanW)) delay += profile.commaPause;
-      return Math.max(45, Math.min(240, Math.round(delay / utter.rate)));
+      return Math.max(40, Math.min(220, Math.round(delay / utter.rate)));
     }
 
     expectedTotalMs = words.reduce(function (sum, token) {
@@ -2453,8 +2513,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "25") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "25";
+    if (!sc || sc.dataset.proReady === "26") { bindSmartScrollListener(); syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "26";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2635,6 +2695,8 @@
     }
 
     ensureActionOverlays();
+    bindSmartScrollListener();
+    ensureScrollDownBtn();
     syncAiGuruBatchUi();
     renderAllHistory();
   }
@@ -2764,7 +2826,9 @@
       attachBotActionBar(row, bubble, speakBtn);
     }
     feed.appendChild(row);
-    feed.scrollTop = feed.scrollHeight;
+    if (role === "user" || !_aigUserScrolledUp) {
+      feed.scrollTop = feed.scrollHeight;
+    }
   }
 
   function renderAllHistory() {
@@ -3516,6 +3580,9 @@
     });
     saveSessions(reqSessions, reqClassKey);
     appendMessageRow("user", displayUserText, tUser, false, imgObj ? (imgObj.thumb || "") : "", savedFileName);
+
+    _aigUserScrolledUp = false;
+    if (_aigScrollBtn) _aigScrollBtn.style.display = "none";
 
     isBusy = true;
     setSendDisabled(true);
