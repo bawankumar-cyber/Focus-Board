@@ -1,9 +1,10 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.14) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.15) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
   var SESSIONS_KEY = "focusBoardAiGuruSessions_v2";
   var ACTIVE_SESSION_KEY = "focusBoardAiGuruActiveSession_v2";
+  var USER_MEMORY_KEY = "fb_ai_user_memory_v1";
 
   function getCurrentClassKey() {
     try {
@@ -26,6 +27,75 @@
   function getActiveSessionKey(cls) {
     return ACTIVE_SESSION_KEY + "_" + (cls || getCurrentClassKey());
   }
+
+  /* ---------- LIGHTWEIGHT USER MEMORY (localStorage) ---------- */
+  function loadUserMemory() {
+    try {
+      var raw = JSON.parse(localStorage.getItem(USER_MEMORY_KEY) || "{}");
+      return (raw && typeof raw === "object") ? raw : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveUserMemory(mem) {
+    try {
+      localStorage.setItem(USER_MEMORY_KEY, JSON.stringify(mem || {}));
+    } catch (e) {}
+  }
+
+  function updateUserMemoryFromMessage(text) {
+    if (!text) return;
+    var s = String(text);
+    var mem = loadUserMemory();
+    var changed = false;
+
+    var subjMatch = s.match(/(History|Geography|Political Science|Polity|Hindi|English|Science|Math|Biology|Economics|इतिहास|भूगोल|राजनीति विज्ञान|हिंदी|अंग्रेज़ी|विज्ञान|गणित)/i);
+    if (subjMatch) {
+      var subj = subjMatch[1].trim();
+      var list = Array.isArray(mem.recentSubjects) ? mem.recentSubjects : [];
+      list = list.filter(function (x) { return String(x).toLowerCase() !== subj.toLowerCase(); });
+      list.unshift(subj);
+      mem.recentSubjects = list.slice(0, 4);
+      changed = true;
+    }
+
+    if (/(samajh nahi|कठिन|weak|कमज़ोर|confused|उलझन|भूल जाता)/i.test(s)) {
+      mem.needsSimpleExamples = true;
+      changed = true;
+    }
+
+    if (/(short|संक्षेप|जल्दी|point wise|पॉइंट)/i.test(s)) {
+      mem.stylePref = "short";
+      changed = true;
+    } else if (/(detail|विस्तार|पूरा समझा|गहराई)/i.test(s)) {
+      mem.stylePref = "detailed";
+      changed = true;
+    }
+
+    if (changed) {
+      mem.updatedAt = Date.now();
+      saveUserMemory(mem);
+    }
+  }
+
+  function buildMemoryContextLine() {
+    var mem = loadUserMemory();
+    var parts = [];
+    if (Array.isArray(mem.recentSubjects) && mem.recentSubjects.length) {
+      parts.push("हाल के विषय: " + mem.recentSubjects.join(", "));
+    }
+    if (mem.needsSimpleExamples) {
+      parts.push("कठिन टॉपिक पर सरल उदाहरण पसंद करता है");
+    }
+    if (mem.stylePref === "short") {
+      parts.push("संक्षिप्त उत्तर पसंद करता है");
+    } else if (mem.stylePref === "detailed") {
+      parts.push("विस्तृत व्याख्या पसंद करता है");
+    }
+    return parts.length ? (" [छात्र का संदर्भ (केवल ज़रूरत पड़ने पर उपयोग करें, दोहराएँ नहीं): " + parts.join("; ") + ".]") : "";
+  }
+
   var WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
   var MAX_SESSIONS = 30;
   var MAX_MSGS_PER_SESSION = 60;
@@ -1249,11 +1319,17 @@
   }
 
   function stripRepeatGreeting(reply, isFirstTurnInSession) {
-    if (isFirstTurnInSession || !reply) return String(reply || "");
-    return String(reply)
-      .replace(/^(नमस्ते|प्रणाम|hello|hi|hey)[!।,\s-–—]*/i, "")
-      .replace(/^((?:आपकी|मैं)\s+(?:पढ़ाई\s+में\s+)?सहायता\s+के\s+लिए\s+(?:पूरी\s+तरह\s+)?तैयार\s+हूँ[.।!,\s-]*)/i, "")
+    if (!reply) return "";
+    var out = String(reply).trim();
+    if (!isFirstTurnInSession) {
+      out = out
+        .replace(/^(नमस्ते|प्रणाम|hello|hi|hey)[!।,\s-–—]*/i, "")
+        .replace(/^((?:आपकी|मैं)\s+(?:पढ़ाई\s+में\s+)?सहायता\s+के\s+लिए\s+(?:पूरी\s+तरह\s+)?तैयार\s+हूँ[.।!,\s-]*)/i, "");
+    }
+    out = out
+      .replace(/^(बहुत\s+अच्छा\s+सवाल(?:\s+है)?|अच्छा\s+सवाल(?:\s+है)?|बिल्कुल|जी\s+हाँ|चिंता\s+मत\s+करो|चिंता\s+मत\s+कीजिए)[!।,\s-–—]*/i, "")
       .trim();
+    return out || String(reply).trim();
   }
 
   function sanitizeSvg(raw) {
@@ -2377,8 +2453,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "24") { syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "24";
+    if (!sc || sc.dataset.proReady === "25") { syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "25";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2911,18 +2987,29 @@
       ? "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है।"
       : "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है।";
 
-    var cleanToneRule = " लहजे का कड़ा नियम: उत्तर की शुरुआत या बीच में कभी भी 'अरे मेरे शेर/शेरनी', 'शेर', 'शेरनी', 'अरे भाई', 'दोस्त', 'लो भाई', 'झंडा गाड़ देना' जैसे नाटकीय या अनौपचारिक शब्दों का बिल्कुल भी उपयोग न करें। बिल्कुल पेशेवर, शांत और सीधे शब्दों में सीधे सवाल का सटीक उत्तर दें।";
+    var cleanToneRule =
+      " बातचीत की शैली: तुम्हारी बातचीत natural, शांत और context-aware होनी चाहिए।" +
+      " ऐसा महसूस नहीं होना चाहिए कि तुम हर उत्तर को एक fixed template से बना रहे हो।" +
+      " तुम्हारा उद्देश्य इंसान की नकल करना नहीं, बल्कि एक समझदार, natural और helpful teacher की तरह बातचीत करना है।" +
+      " उपयोगकर्ता को सम्मानपूर्वक लेकिन सरल और स्वाभाविक भाषा में जवाब दो।" +
+      " कठिन शब्दों का आसान अर्थ और जरूरत पड़ने पर उदाहरण दो।" +
+      " अगर जानकारी निश्चित नहीं है, तो अनुमान लगाने के बजाय साफ बताओ।" +
+      " उपयोगकर्ता ने जितना पूछा है, उतना ही जवाब दो। बिना जरूरत follow-up question मत पूछो।" +
+      " बातचीत में पिछले messages का context ध्यान में रखो और एक ही बात दोहराने से बचो।" +
+      " कड़े नियम:" +
+      " 1) बेवजह तारीफ, motivational lines, emojis, greetings, और repeated questions से बचो।" +
+      " 2) हर उत्तर की शुरुआत 'बहुत अच्छा सवाल', 'बिल्कुल', 'जी हाँ', 'चिंता मत करो' जैसे fixed phrases से मत करो।" +
+      " 3) 'अरे मेरे शेर/शेरनी', 'शेर', 'शेरनी', 'अरे भाई', 'दोस्त', 'लो भाई', 'झंडा गाड़ देना' जैसे शब्दों का उपयोग कभी मत करो।" +
+      " 4) उपयोगकर्ता का नाम केवल तभी इस्तेमाल करो जब उसका उपयोग बातचीत में स्वाभाविक और आवश्यक हो—बार-बार नाम मत दोहराओ।";
 
-    if (isFirstTurnInSession) {
-      cleanToneRule += studentName
-        ? (" यह चैट का पहला संदेश है: ज़रूरत हो तो केवल 'Welcome back, " + studentName + "!' के भाव में शुरुआत करें, उसके बाद 'नमस्ते' न लिखें।")
-        : " यह चैट का पहला संदेश है: 'नमस्ते' न लिखें, सीधे काम की बात से शुरू करें।";
-    } else {
+    if (!isFirstTurnInSession) {
       cleanToneRule += " बातचीत पहले से जारी है: उत्तर में 'नमस्ते', 'प्रणाम', 'स्वागत है', 'मैं आपकी सहायता के लिए तैयार हूँ' या खुद का परिचय बिल्कुल न दोहराएँ—सीधे पिछले संदर्भ के फ़्लो में जवाब दें।";
+    } else if (studentName) {
+      cleanToneRule += " यह चैट का पहला संदेश है: छात्र का नाम " + studentName + " है, लेकिन बार-बार नाम लेने से बचें और सीधे सवाल पर आएं।";
     }
 
     if (activePluginMode === "thinking") {
-      cleanToneRule += " छात्र ने Thinking मोड चुना है: गहराई से सोचकर सीधा और नैचुरल जवाब दें, लेकिन 'चरण-दर-चरण विश्लेषण' या बनावटी हेडिंग बार-बार न लिखें।";
+      cleanToneRule += " छात्र ने Thinking मोड चुना है: गहराई से सोचकर सीधा और स्वाभाविक जवाब दें, लेकिन 'चरण-दर-चरण विश्लेषण' या बनावटी हेडिंग बार-बार न लिखें।";
     } else if (activePluginMode === "study") {
       cleanToneRule += " छात्र ने Study मोड चुना है: परीक्षा के काम के मुख्य बिंदु और आसान उदाहरण दें, बिना रोबोटिक भूमिका के।";
     }
@@ -2947,7 +3034,10 @@
     var lenMode = getAiPref(AI_LEN_KEY, LEN_MODES);
     if (lenMode === "short") prefExtra += " उत्तर परीक्षा के लिए छोटा और पॉइंट-वाइज़ दें।";
     else if (lenMode === "detailed") prefExtra += " उत्तर उदाहरण सहित थोड़ा विस्तृत दें।";
-    return base + cleanToneRule + " यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो डिफ़ॉल्ट सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + "]";
+    else prefExtra += " छोटा सवाल हो तो छोटा और सीधा जवाब दो; विस्तार से पूछा गया हो तो detail में समझाओ; छात्र confused लगे तो आसान उदाहरण दो; गलती करे तो politely सही करो।";
+
+    var memLine = buildMemoryContextLine();
+    return base + cleanToneRule + " यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो डिफ़ॉल्ट सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + memLine + "]";
   }
 
   function buildContents(messages, latestImage, isShortNoteMode) {
@@ -3125,7 +3215,7 @@
     feed.scrollTop = feed.scrollHeight;
   }
 
-  var CREATOR_REPLY_TEXT = "मुझे Focus Board टीम (Focus Board के बिल्डर Bawan Sir) ने तैयार किया है—मेरा मक़सद बिहार बोर्ड के छात्रों की बोर्ड परीक्षा की तैयारी को आसान और तेज़ बनाना है। मैं आपका अपना AI Guru हूँ—बताओ आज किस टॉपिक में मदद करूँ?";
+  var CREATOR_REPLY_TEXT = "मुझे Focus Board टीम (Focus Board के बिल्डर Bawan Sir) ने तैयार किया है—मेरा मक़सद बिहार बोर्ड के छात्रों की बोर्ड परीक्षा की तैयारी को आसान और तेज़ बनाना है।";
 
   var VERIFIED_MAPS = [
     {
@@ -3401,6 +3491,8 @@
         ? "इस तस्वीर को ध्यान से देखकर विस्तार से समझाएँ या हल करें।"
         : "इस फ़ाइल को पढ़कर मुख्य बिंदु और उत्तर समझाएँ।";
     }
+
+    updateUserMemoryFromMessage(q);
 
     inp.value = "";
     inp.style.height = "auto";
