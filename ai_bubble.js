@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.16) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.17) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -172,19 +172,19 @@
     var isWebView = /wv|webview/.test(ua) || (isAndroid && ua.indexOf("version/") !== -1);
     var voiceName = String((voiceObj && voiceObj.name) || "").toLowerCase();
 
-    var baseMs = (langCode === "hi-IN") ? 32 : 26;
-    var gapMs = 32;
-    var periodPause = 90;
-    var commaPause = 45;
+    var baseMs = (langCode === "hi-IN") ? 35 : 29;
+    var gapMs = 36;
+    var periodPause = 95;
+    var commaPause = 50;
     var profileKey = (isIOS ? "ios" : (isAndroid ? (isWebView ? "android_wv" : "android") : "desktop")) +
       "_" + (langCode || "hi-IN");
 
     if (isAndroid) {
-      baseMs = (langCode === "hi-IN") ? 35 : 28;
-      gapMs = 36;
+      baseMs = (langCode === "hi-IN") ? 38 : 31;
+      gapMs = 40;
     } else if (isIOS) {
-      baseMs = (langCode === "hi-IN") ? 28 : 24;
-      gapMs = 30;
+      baseMs = (langCode === "hi-IN") ? 31 : 27;
+      gapMs = 34;
     }
 
     if (voiceName.indexOf("samsung") !== -1) {
@@ -289,6 +289,16 @@
       #aiGuruScreen.hidden { display: none !important; }
       #aiGuruScreen .aig-bubble, #aiGuruScreen .aig-bubble * {
         -webkit-user-select: text; user-select: text;
+      }
+
+      /* Smooth ChatGPT-style word fade-in animation */
+      @keyframes aigWordFadeIn {
+        0% { opacity: 0; transform: translateY(2px); }
+        100% { opacity: 1; transform: translateY(0); }
+      }
+      .aig-w {
+        display: inline;
+        animation: aigWordFadeIn 0.22s ease-out both;
       }
 
       .aig-icon-btn {
@@ -420,10 +430,15 @@
       }
 
       /* Gemini-exact Action Bar (outside bubble, 1-line, SVG icons only) */
+      @keyframes aigBarFadeIn {
+        0% { opacity: 0; transform: translateY(4px); }
+        100% { opacity: 1; transform: translateY(0); }
+      }
       .aig-msg-actions {
         display: flex; align-items: center; flex-wrap: nowrap;
         gap: 10px; width: 100%;
         margin-top: 10px; padding: 6px 2px 0 2px;
+        animation: aigBarFadeIn 0.24s ease-out both;
       }
       .aig-act-btn {
         height: 32px; min-width: 32px; padding: 0 5px; border-radius: 8px;
@@ -2150,21 +2165,25 @@
     try { window.speechSynthesis.speak(utter); } catch (e) { stopAiSpeech(); }
   }
 
-  function streamTextWithSpeech(rawText, targetDiv, btnEl, onDone) {
+  function streamTextWithSpeech(rawText, targetDiv, btnEl, onDone, rowEl) {
     bindSmartScrollListener();
     var cleaned = cleanTextForSpeech(rawText);
     var feedEl = document.getElementById("aiChatFeed");
+    var msgRow = rowEl || (targetDiv && targetDiv.closest ? targetDiv.closest(".aig-msg-row") : null);
+    var barEl = msgRow ? msgRow.querySelector(".aig-msg-actions") : null;
+
     if (!targetDiv) {
       speakAiText(rawText, btnEl);
+      if (barEl) barEl.style.display = "flex";
       if (typeof onDone === "function") onDone();
       return;
     }
 
+    if (barEl) barEl.style.display = "none";
     _aigUserScrolledUp = feedEl ? !isFeedNearBottom(feedEl, 110) : false;
 
-    var words = String(rawText || "").split(/(\s+)/);
-    var shown = "";
-    var wordIdx = 0;
+    var tokens = String(rawText || "").split(/(\s+)/);
+    var tokIdx = 0;
     var usedBoundary = false;
     var fallbackTimer = null;
     var stopped = false;
@@ -2180,32 +2199,51 @@
       feedEl.scrollTop = feedEl.scrollHeight;
     }
 
+    function appendNextTokenFade() {
+      if (stopped || tokIdx >= tokens.length) return "";
+      var cur = tokens[tokIdx++];
+      if (cur) {
+        if (/^\s+$/.test(cur)) {
+          targetDiv.appendChild(document.createTextNode(cur));
+        } else {
+          var sp = document.createElement("span");
+          sp.className = "aig-w";
+          sp.textContent = cur;
+          targetDiv.appendChild(sp);
+        }
+      }
+      while (tokIdx < tokens.length && /^\s+$/.test(tokens[tokIdx])) {
+        var ws = tokens[tokIdx++];
+        if (ws.indexOf("\n") !== -1) {
+          targetDiv.appendChild(document.createElement("br"));
+        } else {
+          targetDiv.appendChild(document.createTextNode(ws));
+        }
+      }
+      maybeAutoScroll();
+      return cur;
+    }
+
     function finishAll() {
       if (stopped) return;
       stopped = true;
       clearFallback();
       targetDiv.innerHTML = formatReply(rawText);
+      if (barEl) {
+        barEl.style.display = "flex";
+      } else if (msgRow && msgRow.dataset.aigBarDone !== "1") {
+        var bubbleEl = msgRow.querySelector(".aig-bubble");
+        if (bubbleEl) attachBotActionBar(msgRow, bubbleEl, btnEl || msgRow._speakBtn || null);
+      }
       maybeAutoScroll();
       if (typeof onDone === "function") onDone();
     }
 
-    function showNextWord() {
-      if (stopped || wordIdx >= words.length) return "";
-      var curWord = words[wordIdx++];
-      shown += curWord;
-      while (wordIdx < words.length && /^\s+$/.test(words[wordIdx])) {
-        shown += words[wordIdx++];
-      }
-      targetDiv.innerHTML = formatReply(shown);
-      maybeAutoScroll();
-      return curWord;
-    }
-
     if (!autoSpeak || !("speechSynthesis" in window) || !cleaned) {
       (function typeOnly() {
-        var w = showNextWord();
-        if (!w || wordIdx >= words.length) { finishAll(); return; }
-        fallbackTimer = setTimeout(typeOnly, 38);
+        var w = appendNextTokenFade();
+        if (!w || tokIdx >= tokens.length) { finishAll(); return; }
+        fallbackTimer = setTimeout(typeOnly, 50);
       })();
       return;
     }
@@ -2245,18 +2283,18 @@
       var delay = len * profile.baseMs + profile.gapMs;
       if (/[।.!?]$/.test(cleanW)) delay += profile.periodPause;
       else if (/[,;:]$/.test(cleanW)) delay += profile.commaPause;
-      return Math.max(40, Math.min(220, Math.round(delay / utter.rate)));
+      return Math.max(48, Math.min(245, Math.round(delay / utter.rate)));
     }
 
-    expectedTotalMs = words.reduce(function (sum, token) {
+    expectedTotalMs = tokens.reduce(function (sum, token) {
       if (!token || /^\s+$/.test(token)) return sum;
       return sum + calcDelayForWord(token);
     }, 0);
 
     function scheduleNextFallback() {
-      if (stopped || usedBoundary || wordIdx >= words.length) return;
-      var w = showNextWord();
-      if (!w || wordIdx >= words.length) return;
+      if (stopped || usedBoundary || tokIdx >= tokens.length) return;
+      var w = appendNextTokenFade();
+      if (!w || tokIdx >= tokens.length) return;
       fallbackTimer = setTimeout(scheduleNextFallback, calcDelayForWord(w));
     }
 
@@ -2273,7 +2311,7 @@
           usedBoundary = true;
           clearFallback();
         }
-        showNextWord();
+        appendNextTokenFade();
       }
     };
 
@@ -2513,8 +2551,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "26") { bindSmartScrollListener(); syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "26";
+    if (!sc || sc.dataset.proReady === "27") { bindSmartScrollListener(); syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "27";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2730,7 +2768,7 @@
   });
 
   var __aigSuppressAnim = false;
-  function appendMessageRow(role, text, timeStr, isError, imgThumb, fileName, snTitle) {
+  function appendMessageRow(role, text, timeStr, isError, imgThumb, fileName, snTitle, deferActions) {
     var feed = document.getElementById("aiChatFeed");
     if (!feed) return;
 
@@ -2822,7 +2860,7 @@
     }
     row.appendChild(bubble);
     row.appendChild(meta);
-    if (role === "bot" && !isError && text) {
+    if (role === "bot" && !isError && text && !deferActions) {
       attachBotActionBar(row, bubble, speakBtn);
     }
     feed.appendChild(row);
@@ -3606,14 +3644,15 @@
         session.updatedAt = Date.now();
         saveSessions(reqSessions, reqClassKey);
         if (loadedClassKey === reqClassKey) {
-          appendMessageRow("bot", reply, tBot, false, "");
-          if (autoSpeak) {
+          var willStreamC = !!autoSpeak;
+          appendMessageRow("bot", reply, tBot, false, "", "", "", willStreamC);
+          if (willStreamC) {
             var feedEl = document.getElementById("aiChatFeed");
             var lastRow = feedEl ? feedEl.lastElementChild : null;
             var textDiv = lastRow ? lastRow.querySelector(".aig-bubble > div") : null;
             if (textDiv) {
               textDiv.innerHTML = "";
-              streamTextWithSpeech(reply, textDiv, lastRow._speakBtn || null);
+              streamTextWithSpeech(reply, textDiv, lastRow._speakBtn || null, null, lastRow);
             }
           }
         }
@@ -3669,14 +3708,15 @@
         session.updatedAt = Date.now();
         saveSessions(reqSessions, reqClassKey);
         if (loadedClassKey === reqClassKey) {
-          appendMessageRow("bot", storedText, tBot, false, "", "", isShortNoteMode ? q : "");
-          if (autoSpeak && !isShortNoteMode && cleanReply.indexOf("<svg") === -1) {
+          var willStream = !isShortNoteMode && cleanReply.indexOf("<svg") === -1;
+          appendMessageRow("bot", storedText, tBot, false, "", "", isShortNoteMode ? q : "", willStream);
+          if (willStream) {
             var feedEl = document.getElementById("aiChatFeed");
             var lastRow = feedEl ? feedEl.lastElementChild : null;
             var textDiv = lastRow ? lastRow.querySelector(".aig-bubble > div") : null;
             if (textDiv) {
               textDiv.innerHTML = "";
-              streamTextWithSpeech(cleanReply, textDiv, lastRow._speakBtn || null);
+              streamTextWithSpeech(cleanReply, textDiv, lastRow._speakBtn || null, null, lastRow);
             }
           }
         }
@@ -3793,12 +3833,12 @@
           var greetText = "Welcome back, " + sName + "!";
           var feed = document.getElementById("aiChatFeed");
           if (feed && !feed.querySelector(".aig-msg-row.bot")) {
-            appendMessageRow("bot", greetText, nowTime(), false, "");
+            appendMessageRow("bot", greetText, nowTime(), false, "", "", "", true);
             var lastRow = feed.lastElementChild;
             var textDiv = lastRow ? lastRow.querySelector(".aig-bubble > div") : null;
             if (textDiv) {
               textDiv.innerHTML = "";
-              streamTextWithSpeech(greetText, textDiv, lastRow._speakBtn || null);
+              streamTextWithSpeech(greetText, textDiv, lastRow._speakBtn || null, null, lastRow);
             }
           }
         }
