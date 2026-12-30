@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.17) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.18-hybrid) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -94,6 +94,20 @@
       parts.push("विस्तृत व्याख्या पसंद करता है");
     }
     return parts.length ? (" [छात्र का संदर्भ (केवल ज़रूरत पड़ने पर उपयोग करें, दोहराएँ नहीं): " + parts.join("; ") + ".]") : "";
+  }
+
+  /* ---------- NCERT HYBRID FLOW (BSEB + GEMINI/CHATGPT/PERPLEXITY/GROK MIX) ---------- */
+  function buildNcertHybridFlowBlock(clsLabel) {
+    return (
+      " NCERT हाइब्रिड फ़्लो (" + clsLabel + " / BSEB): " +
+      "प्रत्येक उत्तर को NCERT/BSEB पाठ्यपुस्तक के तथ्यों, परिभाषाओं और सटीक आँकड़ों पर आधारित रखो (अनिश्चित आँकड़ों का अनुमान मत लगाओ)। " +
+      "उत्तर की संरचना स्वाभाविक रखें: " +
+      "(1) पहली 1–2 पंक्तियों में सरल व दोस्ताना शुरुआत; " +
+      "(2) मुख्य NCERT तथ्य या आँकड़ा (जहाँ लागू हो); " +
+      "(3) प्रश्न को छोटे-छोटे आसान उप-प्रश्नों/बिंदुओं में तोड़कर स्पष्टीकरण व वास्तविक उदाहरण (जैसे मैदान, नदी-घाटी, रेगिस्तान, शहर); " +
+      "(4) ज़रूरत होने पर संक्षिप्त तुलना (जैसे सघन बनाम विरल या अंतर); " +
+      "(5) अंत में परीक्षा के लिए 1-पंक्ति याद रखने की ट्रिक और केवल ज़रूरत पड़ने पर अगला छोटा अभ्यास प्रश्न।"
+    );
   }
 
   var WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
@@ -2551,8 +2565,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "27") { bindSmartScrollListener(); syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "27";
+    if (!sc || sc.dataset.proReady === "28") { bindSmartScrollListener(); syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "28";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2649,7 +2663,7 @@
       '  <div id="aigDrawerList" class="aig-drawer-list"></div>' +
       '  <div class="aig-drawer-footer-split">' +
       '    <button type="button" id="aigDrawerSettingsBtn" class="aig-drawer-gear-btn" onclick="toggleAiSettingsPanel(true)" aria-label="Settings" title="AI Guru सेटिंग्स">' +
-      '      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>' +
+      '      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06-.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>' +
       '    </button>' +
       '    <button type="button" class="aig-drawer-chat-pill" onclick="startNewAiGuruChat()">' +
       '      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path></svg>' +
@@ -3084,10 +3098,9 @@
 
   function buildClassModeDirective(isShortNoteMode, isFirstTurnInSession) {
     var cls = getActiveStudentClass();
+    var clsLabel = cls === "10th" ? "Bihar Board (BSEB) Class 10th (Matric)" : "Bihar Board (BSEB) Class 12th Arts (Inter)";
     var studentName = getActiveStudentName();
-    var base = cls === "10th"
-      ? "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 10th (Matric) है।"
-      : "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी Bihar Board (BSEB) Class 12th Arts (Inter) है।";
+    var base = "[निर्देश (इसे उत्तर में न दोहराएँ): छात्र की डिफ़ॉल्ट क्लास अभी " + clsLabel + " है।";
 
     var cleanToneRule =
       " बातचीत की शैली: तुम्हारी बातचीत natural, शांत और context-aware होनी चाहिए।" +
@@ -3120,6 +3133,8 @@
       return base + cleanToneRule + " अभी छात्र ने **Short Note Card** विकल्प चुना है। कोई भूमिका या बातचीत न लिखें। सीधे 4 या 5 छोटे और सटीक बुलेट पॉइंट्स केवल हिंदी (देवनागरी लिपि) में लिखें (हर पॉइंट एक लाइन में), और सबसे अंत में `निष्कर्ष :-` लिखकर 1 लाइन में सार लिखें।]";
     }
 
+    var hybridRule = buildNcertHybridFlowBlock(clsLabel);
+
     var prefExtra = "";
     var lMode = getAiPref(AI_LANG_KEY, LANG_MODES);
     if (lMode === "hinglish") {
@@ -3139,7 +3154,7 @@
     else prefExtra += " छोटा सवाल हो तो छोटा और सीधा जवाब दो; विस्तार से पूछा गया हो तो detail में समझाओ; छात्र confused लगे तो आसान उदाहरण दो; गलती करे तो politely सही करो।";
 
     var memLine = buildMemoryContextLine();
-    return base + cleanToneRule + " यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो डिफ़ॉल्ट सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + memLine + "]";
+    return base + cleanToneRule + hybridRule + " यदि छात्र अपने सवाल में कोई क्लास न बताए (जैसे 'History Chapter 1 बताओ'), तो डिफ़ॉल्ट सिलेबस के अनुसार उत्तर दें। यदि छात्र ख़ुद किसी दूसरी क्लास का नाम लेकर पूछे (जैसे 7th, 8th, 9th, 10th, 11th, Graduation आदि), तो बिना रोके उसी बताई गई क्लास का सही और पूरा उत्तर दें।" + prefExtra + memLine + "]";
   }
 
   function buildContents(messages, latestImage, isShortNoteMode) {
