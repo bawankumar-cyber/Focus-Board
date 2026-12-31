@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.20-human-engine) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.21-human-engine-fast) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -319,14 +319,59 @@
         -webkit-user-select: text; user-select: text;
       }
 
-      /* Smooth ChatGPT-style word fade-in animation */
+      /* Smooth ChatGPT-style word fade-in + subtle glow shadow */
       @keyframes aigWordFadeIn {
-        0% { opacity: 0; transform: translateY(2px); }
-        100% { opacity: 1; transform: translateY(0); }
+        0% {
+          opacity: 0;
+          transform: translateY(3px);
+          text-shadow: 0 0 10px rgba(147, 197, 253, 0.72), 0 0 18px rgba(99, 102, 241, 0.45);
+        }
+        55% {
+          opacity: 0.92;
+          transform: translateY(0);
+          text-shadow: 0 0 6px rgba(147, 197, 253, 0.32);
+        }
+        100% {
+          opacity: 1;
+          transform: translateY(0);
+          text-shadow: 0 0 0 rgba(147, 197, 253, 0);
+        }
       }
       .aig-w {
         display: inline;
-        animation: aigWordFadeIn 0.22s ease-out both;
+        animation: aigWordFadeIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+        will-change: opacity, transform, text-shadow;
+      }
+      .aig-user-meta-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .aig-user-copy-btn {
+        height: 22px;
+        min-width: 22px;
+        padding: 0 5px;
+        border-radius: 6px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #16171a;
+        color: #94a3b8;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        font-size: 10px;
+        font-weight: 600;
+        transition: background 0.14s, color 0.14s, transform 0.1s;
+      }
+      .aig-user-copy-btn:active {
+        background: rgba(148, 163, 184, 0.2);
+        transform: scale(0.94);
+      }
+      .aig-user-copy-btn svg {
+        width: 12px;
+        height: 12px;
       }
 
       .aig-icon-btn {
@@ -2271,7 +2316,7 @@
       (function typeOnly() {
         var w = appendNextTokenFade();
         if (!w || tokIdx >= tokens.length) { finishAll(); return; }
-        fallbackTimer = setTimeout(typeOnly, 50);
+        fallbackTimer = setTimeout(typeOnly, 22);
       })();
       return;
     }
@@ -2308,10 +2353,10 @@
     function calcDelayForWord(w) {
       var cleanW = String(w || "").replace(/[*#`]/g, "");
       var len = Math.max(2, Math.min(7, cleanW.length));
-      var delay = len * profile.baseMs + profile.gapMs;
-      if (/[।.!?]$/.test(cleanW)) delay += profile.periodPause;
-      else if (/[,;:]$/.test(cleanW)) delay += profile.commaPause;
-      return Math.max(48, Math.min(245, Math.round(delay / utter.rate)));
+      var delay = len * (profile.baseMs * 0.62) + (profile.gapMs * 0.55);
+      if (/[।.!?]$/.test(cleanW)) delay += Math.round(profile.periodPause * 0.55);
+      else if (/[,;:]$/.test(cleanW)) delay += Math.round(profile.commaPause * 0.55);
+      return Math.max(28, Math.min(125, Math.round(delay / utter.rate)));
     }
 
     expectedTotalMs = tokens.reduce(function (sum, token) {
@@ -2579,8 +2624,8 @@
 
   function upgradeAiGuruScreen() {
     var sc = ensureAiGuruOnBody();
-    if (!sc || sc.dataset.proReady === "30") { bindSmartScrollListener(); syncAiGuruBatchUi(); return; }
-    sc.dataset.proReady = "30";
+    if (!sc || sc.dataset.proReady === "31") { bindSmartScrollListener(); syncAiGuruBatchUi(); return; }
+    sc.dataset.proReady = "31";
 
     sc.innerHTML =
       '<div class="aig-header">' +
@@ -2883,7 +2928,31 @@
       });
     }
     row.appendChild(bubble);
-    row.appendChild(meta);
+
+    if (role === "user" && text) {
+      var uMetaRow = document.createElement("div");
+      uMetaRow.className = "aig-user-meta-row";
+      var uCopyBtn = document.createElement("button");
+      uCopyBtn.type = "button";
+      uCopyBtn.className = "aig-user-copy-btn";
+      uCopyBtn.setAttribute("aria-label", "Copy question");
+      uCopyBtn.title = "सवाल कॉपी करें";
+      uCopyBtn.innerHTML = GEMINI_ICONS.copy;
+      uCopyBtn.onclick = function () {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(String(text)).catch(function () {});
+        }
+        uCopyBtn.innerHTML = GEMINI_ICONS.copied;
+        setTimeout(function () { uCopyBtn.innerHTML = GEMINI_ICONS.copy; }, 1400);
+      };
+      meta.style.marginTop = "0";
+      uMetaRow.appendChild(uCopyBtn);
+      uMetaRow.appendChild(meta);
+      row.appendChild(uMetaRow);
+    } else {
+      row.appendChild(meta);
+    }
+
     if (role === "bot" && !isError && text && !deferActions) {
       attachBotActionBar(row, bubble, speakBtn);
     }
