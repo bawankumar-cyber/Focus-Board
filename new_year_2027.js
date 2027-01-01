@@ -3,6 +3,7 @@
  * - Keeps top-left Focus Board logo (./logo.png) and curved glowing Power button untouched.
  * - Auto-flips every 20 seconds + sweeps metallic shine.
  * - Shows Happy New Year 2027 ribbon ONLY on 1 Jan 2027 (auto-hides after midnight).
+ * - Applies all 6 subject PNGs + Bihar Board logo (./bseb_logo.png).
  */
 (function () {
   "use strict";
