@@ -262,9 +262,11 @@
     };
   }
 
-  function promptPinAndOpen() {
+  async function promptPinAndOpen() {
     var activePin = (typeof ADMIN_PIN !== "undefined") ? ADMIN_PIN : "Arts@2026";
-    var entered = window.prompt("Verified Admin (" + currentAdminEmail + ")\nAdmin PIN डालें:");
+    var entered = (typeof window.fbAskAdminPin === "function")
+      ? await window.fbAskAdminPin("Verified Admin (" + currentAdminEmail + ")")
+      : window.prompt("Verified Admin (" + currentAdminEmail + ")\nAdmin PIN डालें:");
     if (entered === activePin) {
       updateAdminHeaderBar();
       if (typeof window.openAdmin === "function") window.openAdmin();
