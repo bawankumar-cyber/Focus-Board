@@ -665,7 +665,7 @@
 <script src="ai_bubble.js?v=65"></script>
 <script src="ai_guru_plugins_easy.js?v=2"></script>
 <script src="admin_manage.js?v=4"></script>
-<script src="admin_auth.js?v=6"></script>
+<script src="admin_auth.js?v=7"></script>
 <script src="theme_toggle.js?v=3"></script>
 <script src="ai_tracker.js?v=3"></script>
 <script src="doubt_alerts.js?v=9"></script>
@@ -810,7 +810,7 @@
       }
     });
     window.addEventListener("load", function () {
-      navigator.serviceWorker.register("./sw.js?v=306").catch(function () {});
+      navigator.serviceWorker.register("./sw.js?v=307").catch(function () {});
       setTimeout(function () {
         var im = document.querySelector("#aiGuruFloat img, .aig-avatar-wrap img");
         var hl = document.getElementById("fbAiGuruHdrLogo");
@@ -992,5 +992,164 @@
 </script>
 <script src="squad_battle.js?v=22"></script>
 <script src="./battle_fx_pro.js?v=4"></script>
+<!-- Professional Admin PIN Popup (Replaces default browser prompt) -->
+<script>
+(function () {
+  "use strict";
+
+  function ensurePinModalStyles() {
+    if (document.getElementById("fbProPinCss")) return;
+    var st = document.createElement("style");
+    st.id = "fbProPinCss";
+    st.textContent = [
+      "#fbPinBackdrop {",
+      "  position: fixed; inset: 0; z-index: 999999;",
+      "  background: rgba(5, 8, 16, 0.78);",
+      "  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);",
+      "  display: none; align-items: center; justify-content: center; padding: 18px;",
+      "}",
+      "#fbPinBackdrop.open { display: flex; }",
+      ".fb-pin-card {",
+      "  width: 100%; max-width: 340px;",
+      "  background: linear-gradient(160deg, #111827 0%, #0b1120 100%);",
+      "  border: 1.5px solid rgba(245, 158, 11, 0.45);",
+      "  border-radius: 20px; padding: 20px 18px 16px;",
+      "  color: #f8fafc;",
+      "  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255,255,255,0.06);",
+      "  animation: fbPinPop 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;",
+      "}",
+      "@keyframes fbPinPop {",
+      "  from { opacity: 0; transform: scale(0.92) translateY(8px); }",
+      "  to   { opacity: 1; transform: scale(1) translateY(0); }",
+      "}",
+      ".fb-pin-head { display: flex; align-items: center; gap: 11px; margin-bottom: 12px; }",
+      ".fb-pin-ico {",
+      "  width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;",
+      "  background: linear-gradient(135deg, rgba(245,158,11,0.22), rgba(217,119,6,0.12));",
+      "  border: 1px solid rgba(245, 158, 11, 0.5);",
+      "  display: flex; align-items: center; justify-content: center; font-size: 20px;",
+      "}",
+      ".fb-pin-title { font-size: 16px; font-weight: 800; color: #f8fafc; line-height: 1.2; }",
+      ".fb-pin-badge {",
+      "  display: inline-block; margin-top: 2px; font-size: 11px; font-weight: 600;",
+      "  color: #fbbf24; word-break: break-all;",
+      "}",
+      ".fb-pin-input-wrap {",
+      "  position: relative; margin: 10px 0 14px;",
+      "}",
+      "#fbPinInput {",
+      "  width: 100%; padding: 12px 44px 12px 14px;",
+      "  border-radius: 12px;",
+      "  border: 1.5px solid rgba(148, 163, 184, 0.35);",
+      "  background: rgba(15, 23, 42, 0.9);",
+      "  color: #f8fafc; font-size: 18px; font-weight: 700;",
+      "  letter-spacing: 3px; text-align: center; outline: none;",
+      "  box-sizing: border-box;",
+      "}",
+      "#fbPinInput:focus {",
+      "  border-color: #f59e0b;",
+      "  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);",
+      "}",
+      ".fb-pin-eye {",
+      "  position: absolute; right: 10px; top: 50%; transform: translateY(-50%);",
+      "  background: transparent; border: none; color: #94a3b8;",
+      "  font-size: 17px; cursor: pointer; padding: 4px;",
+      "}",
+      ".fb-pin-actions { display: flex; gap: 10px; }",
+      ".fb-pin-btn {",
+      "  flex: 1; padding: 11px 12px; border-radius: 12px;",
+      "  font-size: 13.5px; font-weight: 700; cursor: pointer; border: none;",
+      "}",
+      ".fb-pin-cancel {",
+      "  background: rgba(148, 163, 184, 0.14); color: #cbd5e1;",
+      "  border: 1px solid rgba(148, 163, 184, 0.22);",
+      "}",
+      ".fb-pin-ok {",
+      "  background: linear-gradient(135deg, #f59e0b, #d97706);",
+      "  color: #0b1120; box-shadow: 0 6px 16px rgba(245, 158, 11, 0.32);",
+      "}"
+    ].join("\n");
+    document.head.appendChild(st);
+  }
+
+  function ensureModal() {
+    ensurePinModalStyles();
+    var bd = document.getElementById("fbPinBackdrop");
+    if (bd) return bd;
+    bd = document.createElement("div");
+    bd.id = "fbPinBackdrop";
+    bd.innerHTML =
+      '<div class="fb-pin-card" role="dialog" aria-modal="true">' +
+        '<div class="fb-pin-head">' +
+          '<div class="fb-pin-ico">🔐</div>' +
+          '<div>' +
+            '<div class="fb-pin-title">Admin Access</div>' +
+            '<div id="fbPinSub" class="fb-pin-badge">Verified Admin • Enter PIN</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="fb-pin-input-wrap">' +
+          '<input type="password" id="fbPinInput" inputmode="numeric" placeholder="••••" autocomplete="off" />' +
+          '<button type="button" id="fbPinEye" class="fb-pin-eye" aria-label="Show/Hide PIN">👁️</button>' +
+        '</div>' +
+        '<div class="fb-pin-actions">' +
+          '<button type="button" id="fbPinCancel" class="fb-pin-btn fb-pin-cancel">Cancel</button>' +
+          '<button type="button" id="fbPinOk" class="fb-pin-btn fb-pin-ok">Unlock</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(bd);
+    return bd;
+  }
+
+  window.fbAskAdminPin = function (messageText) {
+    return new Promise(function (resolve) {
+      var bd = ensureModal();
+      var sub = document.getElementById("fbPinSub");
+      var inp = document.getElementById("fbPinInput");
+      var eye = document.getElementById("fbPinEye");
+      var btnOk = document.getElementById("fbPinOk");
+      var btnCancel = document.getElementById("fbPinCancel");
+
+      if (sub) {
+        var clean = String(messageText || "Verified Admin • Enter PIN")
+          .replace(/Admin PIN डालें:?/i, "")
+          .trim();
+        sub.textContent = clean || "Verified Admin • Enter PIN";
+      }
+
+      inp.value = "";
+      inp.type = "password";
+      eye.textContent = "👁️";
+      bd.classList.add("open");
+      setTimeout(function () { inp.focus(); }, 60);
+
+      function close(val) {
+        bd.classList.remove("open");
+        btnOk.onclick = null;
+        btnCancel.onclick = null;
+        eye.onclick = null;
+        inp.onkeydown = null;
+        bd.onclick = null;
+        resolve(val);
+      }
+
+      eye.onclick = function () {
+        var show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        eye.textContent = show ? "🙈" : "👁️";
+        inp.focus();
+      };
+      btnOk.onclick = function () { close(inp.value); };
+      btnCancel.onclick = function () { close(null); };
+      inp.onkeydown = function (e) {
+        if (e.key === "Enter") close(inp.value);
+        else if (e.key === "Escape") close(null);
+      };
+      bd.onclick = function (e) {
+        if (e.target === bd) close(null);
+      };
+    });
+  };
+})();
+</script>
 </body>
 </html>
