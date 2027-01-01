@@ -1,9 +1,9 @@
-/* Focus Board - New Year 2027 EXACT Light Golden Metallic Pass (v2)
- * - Replaces the dark card look with the exact light golden metallic design.
- * - Keeps top-left Focus Board logo (./logo.png) and curved glowing Power button untouched.
+/* Focus Board - New Year 2027 Compact & Balanced Golden Pass (v3)
+ * - Slim 152px light golden metallic card (no bulky height).
+ * - Clean subject buttons: text on left, subtle PNG on right (no overlap/cut).
+ * - Keeps top-left Focus Board logo (./logo.png) and glowing Power button untouched.
  * - Auto-flips every 20 seconds + sweeps metallic shine.
  * - Shows Happy New Year 2027 ribbon ONLY on 1 Jan 2027 (auto-hides after midnight).
- * - Applies all 6 subject PNGs + Bihar Board logo (./bseb_logo.png).
  */
 (function () {
   "use strict";
@@ -23,121 +23,143 @@
     var st = document.createElement("style");
     st.id = "fbNY2027Styles";
     st.textContent = [
-      /* EXACT Light Golden Metallic Card (replaces old dark card) */
+      /* 1) Compact & Sleek Light Golden Metallic Card */
+      "#fbStudentFlipWrap {",
+      "  margin: 4px 0 10px !important;",
+      "}",
       "#fbStudentFlipWrap .fb-sc-inner {",
-      "  height: 192px !important;",
+      "  height: 152px !important;",
       "}",
       "#fbStudentFlipWrap .fb-sc-face {",
       "  background: linear-gradient(135deg, #fbf0c9 0%, #f1d98c 42%, #e0ba5c 78%, #d2a43c 100%) !important;",
-      "  border: 2px solid #b5892a !important;",
-      "  border-radius: 16px !important;",
-      "  padding: 14px 16px !important;",
+      "  border: 1.8px solid #b5892a !important;",
+      "  border-radius: 15px !important;",
+      "  padding: 11px 14px !important;",
       "  color: #3d2200 !important;",
-      "  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 0 0 4px rgba(255, 248, 220, 0.55), inset 0 0 0 5.5px rgba(146, 98, 12, 0.42) !important;",
+      "  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.42), inset 0 0 0 3px rgba(255, 248, 220, 0.5), inset 0 0 0 4.5px rgba(146, 98, 12, 0.35) !important;",
       "}",
-      /* Remove side notches for clean flat metallic border */
       "#fbStudentFlipWrap .fb-sc-notch-l,",
       "#fbStudentFlipWrap .fb-sc-notch-r {",
       "  display: none !important;",
       "}",
-      /* Metallic Shine Sweep */
       "#fbStudentFlipWrap .fb-sc-face::after {",
-      "  background: linear-gradient(110deg, transparent 0%, rgba(255,255,255,0.45) 48%, rgba(255,252,230,0.65) 52%, transparent 100%) !important;",
+      "  background: linear-gradient(110deg, transparent 0%, rgba(255,255,255,0.42) 48%, rgba(255,252,230,0.62) 52%, transparent 100%) !important;",
       "  animation: fbScShimmer 5s ease-in-out infinite !important;",
       "}",
-      /* Bihar Board Emblem / Medal on Left */
       "#fbStudentFlipWrap .fb-sc-medal {",
-      "  width: 54px !important;",
-      "  height: 54px !important;",
+      "  width: 44px !important;",
+      "  height: 44px !important;",
       "  background: #ffffff !important;",
-      "  border: 2px solid #8b1d1d !important;",
-      "  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.25) !important;",
+      "  border: 1.8px solid #8b1d1d !important;",
       "  padding: 2px !important;",
       "  overflow: hidden !important;",
       "}",
-      /* Card Title & Subtitle in Dark Brown */
       "#fbStudentFlipWrap .fb-sc-title {",
-      "  font-size: 19px !important;",
+      "  font-size: 16.5px !important;",
       "  font-weight: 800 !important;",
       "  color: #4a2c00 !important;",
       "  text-shadow: none !important;",
-      "  letter-spacing: -0.2px !important;",
       "}",
       "#fbStudentFlipWrap .fb-sc-sub {",
-      "  font-size: 10.5px !important;",
+      "  font-size: 9.5px !important;",
       "  font-weight: 800 !important;",
       "  color: #5c3a00 !important;",
       "  opacity: 1 !important;",
       "  text-transform: uppercase !important;",
-      "  letter-spacing: 0.3px !important;",
       "}",
-      /* Student Name & Verified Champion Pill */
-      "#fbStudentFlipWrap .fb-sc-label {",
-      "  display: none !important;",
-      "}",
+      "#fbStudentFlipWrap .fb-sc-label { display: none !important; }",
       "#fbStudentFlipWrap .fb-sc-name {",
-      "  font-size: 20px !important;",
+      "  font-size: 17.5px !important;",
       "  font-weight: 900 !important;",
       "  color: #3d2200 !important;",
       "  text-shadow: none !important;",
       "}",
       "#fbStudentFlipWrap .fb-sc-badge {",
-      "  background: rgba(255, 250, 230, 0.65) !important;",
-      "  border: 1.5px solid #9a701e !important;",
+      "  background: rgba(255, 250, 230, 0.72) !important;",
+      "  border: 1.2px solid #9a701e !important;",
       "  color: #4a2c00 !important;",
-      "  font-size: 10.5px !important;",
+      "  font-size: 9.5px !important;",
       "  font-weight: 800 !important;",
-      "  padding: 4px 10px !important;",
+      "  padding: 3px 8px !important;",
       "}",
-      "#fbStudentFlipWrap .fb-sc-chip {",
-      "  display: none !important;",
-      "}",
+      "#fbStudentFlipWrap .fb-sc-chip { display: none !important; }",
       "#fbStudentFlipWrap .fb-sc-id {",
       "  color: #5c3a00 !important;",
-      "  font-size: 11px !important;",
+      "  font-size: 10.5px !important;",
       "  font-weight: 800 !important;",
       "}",
       "#fbStudentFlipWrap .fb-sc-flip-btn {",
+      "  width: 28px !important;",
+      "  height: 28px !important;",
+      "  font-size: 13px !important;",
       "  background: rgba(74, 44, 0, 0.14) !important;",
-      "  border: 1.4px solid #8c6216 !important;",
+      "  border: 1.2px solid #8c6216 !important;",
       "  color: #4a2c00 !important;",
       "}",
-      /* Back side pills */
       "#fbStudentFlipWrap .fb-sc-pill {",
       "  background: rgba(74, 44, 0, 0.12) !important;",
-      "  border: 1px solid rgba(110, 72, 10, 0.45) !important;",
+      "  border: 1px solid rgba(110, 72, 10, 0.4) !important;",
       "  color: #3d2200 !important;",
+      "  font-size: 10px !important;",
+      "  padding: 4px 3px !important;",
       "}",
       "#fbStudentFlipWrap .fb-sc-cta {",
       "  background: linear-gradient(90deg, #5c3a00, #8a5a00, #5c3a00) !important;",
       "  color: #fef3c7 !important;",
+      "  padding: 8px 10px !important;",
+      "  font-size: 11.5px !important;",
       "}",
-      /* Golden New Year 2027 Ribbon Banner (Only 1 Jan 2027) */
+      /* Compact Golden New Year Ribbon */
       ".fb-ny-ribbon {",
       "  position: relative;",
       "  z-index: 4;",
       "  display: block;",
       "  width: 100%;",
-      "  margin-top: 6px;",
-      "  padding: 6px 10px;",
+      "  margin-top: 4px;",
+      "  padding: 3.5px 8px;",
       "  border-radius: 6px;",
       "  text-align: center;",
       "  background: linear-gradient(90deg, #c59b32 0%, #f5df94 25%, #e2bd56 50%, #f5df94 75%, #c59b32 100%);",
       "  border: 1px solid #9f751c;",
       "  color: #3d2200;",
-      "  font-size: 11.5px;",
+      "  font-size: 10.5px;",
       "  font-weight: 800;",
-      "  letter-spacing: 0.2px;",
-      "  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);",
+      "  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);",
       "}",
-      /* Subject cards PNG support */
-      ".subject-btn.hist { position: relative !important; overflow: hidden !important; background: url('./hist_gate.png') right 6px bottom 2px / 58px auto no-repeat, linear-gradient(135deg, #4f46e5, #312e81) !important; }",
-      ".subject-btn.geo  { position: relative !important; overflow: hidden !important; background: url('./geo_globe.png') right 6px bottom 2px / 58px auto no-repeat, linear-gradient(135deg, #0d9488, #115e59) !important; }",
-      ".subject-btn.pol  { position: relative !important; overflow: hidden !important; background: url('./pol_scale.png') right 6px bottom 2px / 58px auto no-repeat, linear-gradient(135deg, #d97706, #92400e) !important; }",
-      ".subject-btn.hin  { position: relative !important; overflow: hidden !important; background: url('./hin_book.png')  right 6px bottom 2px / 58px auto no-repeat, linear-gradient(135deg, #e11d48, #881337) !important; }",
-      ".subject-btn.eng  { position: relative !important; overflow: hidden !important; background: url('./eng_note.png')  right 6px bottom 2px / 58px auto no-repeat, linear-gradient(135deg, #0284c7, #0c4a6e) !important; }",
-      ".subject-btn.hsc  { position: relative !important; overflow: hidden !important; background: url('./hsc_house.png') right 6px bottom 2px / 58px auto no-repeat, linear-gradient(135deg, #7c3aed, #4c1d95) !important; }",
-      ".subject-btn > * { position: relative; z-index: 2; }"
+
+      /* 2) Clean, Non-Overlapping Subject Cards */
+      ".subject-grid {",
+      "  gap: 8px !important;",
+      "}",
+      ".subject-btn {",
+      "  position: relative !important;",
+      "  overflow: hidden !important;",
+      "  min-height: 62px !important;",
+      "  padding: 10px 44px 10px 12px !important;",
+      "  display: flex !important;",
+      "  align-items: center !important;",
+      "  justify-content: flex-start !important;",
+      "  text-align: left !important;",
+      "  border-radius: 14px !important;",
+      "}",
+      ".subject-btn > span:not(.sub-icon) {",
+      "  position: relative;",
+      "  z-index: 2;",
+      "  font-size: 13.5px !important;",
+      "  font-weight: 800 !important;",
+      "  line-height: 1.2 !important;",
+      "  text-shadow: 0 1px 4px rgba(0,0,0,0.45);",
+      "  white-space: normal !important;",
+      "}",
+      ".subject-btn .sub-icon {",
+      "  display: none !important;",
+      "}",
+      ".subject-btn.hist { background: url('./hist_gate.png') right 6px bottom 4px / 40px auto no-repeat, linear-gradient(135deg, #4f46e5, #312e81) !important; }",
+      ".subject-btn.geo  { background: url('./geo_globe.png') right 6px bottom 4px / 42px auto no-repeat, linear-gradient(135deg, #0d9488, #115e59) !important; }",
+      ".subject-btn.pol  { background: url('./pol_scale.png') right 6px bottom 4px / 40px auto no-repeat, linear-gradient(135deg, #d97706, #92400e) !important; }",
+      ".subject-btn.hin  { background: url('./hin_book.png')  right 6px bottom 4px / 44px auto no-repeat, linear-gradient(135deg, #e11d48, #881337) !important; }",
+      ".subject-btn.eng  { background: url('./eng_note.png')  right 6px bottom 4px / 40px auto no-repeat, linear-gradient(135deg, #0284c7, #0c4a6e) !important; }",
+      ".subject-btn.hsc  { background: url('./hsc_house.png') right 6px bottom 4px / 42px auto no-repeat, linear-gradient(135deg, #7c3aed, #4c1d95) !important; }"
     ].join("\n");
     document.head.appendChild(st);
   }
@@ -160,25 +182,21 @@
     var wrap = document.getElementById("fbStudentFlipWrap");
     if (!wrap) return;
 
-    /* 1) Title -> Focus Board Pass 2027 */
     var titleEl = wrap.querySelector(".fb-sc-front .fb-sc-title");
     if (titleEl && titleEl.textContent.indexOf("2027") === -1) {
       titleEl.textContent = "Focus Board Pass 2027";
     }
 
-    /* 2) Subtitle -> 2027 Bihar Board Target */
     var subEl = wrap.querySelector(".fb-sc-front .fb-sc-sub");
     if (subEl && subEl.textContent.indexOf("TARGET") === -1) {
       subEl.textContent = "2027 BIHAR BOARD TARGET • 450 / 500 (90%)";
     }
 
-    /* 3) Verified badge -> Verified Champion */
     var badgeEl = wrap.querySelector(".fb-sc-front .fb-sc-badge");
     if (badgeEl && badgeEl.textContent !== "Verified Champion") {
       badgeEl.textContent = "Verified Champion";
     }
 
-    /* 4) Bihar Board Logo inside medal */
     var medal = wrap.querySelector(".fb-sc-front .fb-sc-medal");
     if (medal && !medal.dataset.nyLogoDone) {
       medal.dataset.nyLogoDone = "1";
@@ -189,7 +207,6 @@
       img.src = "./bseb_logo.png";
     }
 
-    /* 5) New Year 2027 Ribbon Banner — ONLY on 1 Jan 2027 */
     var front = wrap.querySelector(".fb-sc-front");
     var existingRib = wrap.querySelector(".fb-ny-ribbon");
     if (isNewYearDay2027()) {
