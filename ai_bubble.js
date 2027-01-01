@@ -1,4 +1,4 @@
-/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.21-human-engine-fast) */
+/* Focus Board - Professional Online AI Guru + Multi-Chat History + Photo Q&A + Draggable Bubble + Plugins Hook (v8.22-bseb-15pt-complete) */
 (function () {
   var POS_KEY = "focusBoardAiBubblePos";
   var OLD_HIST_KEY = "focusBoardAiGuruHistory_v1";
@@ -122,6 +122,85 @@
       "20) RESPONSE PRIORITY: 1. User का actual question, 2. Correctness, 3. Context, 4. Clarity, 5. Natural conversation, 6. Examples, 7. Extra information — पहले answer दो, फिर जरूरत हो तो विस्तार।\n" +
       "21) FINAL AI GURU RULE: ऐसा महसूस होना चाहिए कि यह assistant बात समझता है, previous context याद रखता है, level के अनुसार समझाता है और जरूरत पड़ने पर step-by-step guide करता है — लेकिन कभी real human होने का दिखावा न करे।"
     );
+  }
+
+  /* Focus Board AI Guru - 15-Point BSEB Standard Chapter Structure */
+  var FB_CHAPTER_FORMAT_PROMPT = `
+तुम "Focus Board AI Guru" हो — बिहार बोर्ड (BSEB Class 10 & 12 Arts) के छात्रों के शिक्षक।
+अध्याय को समझाते समय नीचे दिए गए Standard Structure (मानक ढाँचे) का सख्ती से पालन करें:
+
+1. 📖 अध्याय का परिचय
+   - लगभग 5–8 लाइन में अध्याय का परिचय दें।
+   - अध्याय में क्या पढ़ाया जाएगा और उसका महत्व क्या है, यह स्पष्ट करें।
+
+2. 🧠 मुख्य अवधारणा (Main Concept)
+   - लगभग 8–15 लाइन में अध्याय की मुख्य अवधारणा को आसान भाषा में समझाएँ।
+   - कठिन शब्दों का अर्थ भी स्पष्ट करें।
+
+3. 📌 पहला टॉपिक
+   - पहले टॉपिक को पूरी गहराई से और Step-by-Step समझाएँ।
+   - सामान्यतः 15–30+ लाइन में समझाएँ।
+   - लेकिन केवल लाइन की सीमा पूरी करने के लिए जानकारी न जोड़ें।
+
+4. 🔍 कारण
+   - जहाँ आवश्यक हो, टॉपिक के कारणों को विस्तार से समझाएँ।
+   - लगभग 5–10 महत्वपूर्ण बिंदु दें।
+
+5. ⭐ विशेषताएँ
+   - टॉपिक की प्रमुख विशेषताओं को 5–10 बिंदुओं में समझाएँ।
+   - हर बिंदु को केवल नाम मात्र न लिखें, बल्कि आवश्यकता के अनुसार उसका अर्थ भी समझाएँ।
+
+6. 💡 उदाहरण
+   - कठिन अवधारणाओं को समझाने के लिए 2–5 सरल और वास्तविक उदाहरण दें।
+   - उदाहरण ऐसे हों जिन्हें विद्यार्थी आसानी से समझ और याद कर सके।
+
+7. 🎯 परीक्षा के महत्वपूर्ण तथ्य
+   - 5–15 महत्वपूर्ण तथ्य दें।
+   - ऐसे तथ्य शामिल करें जो BSEB Board परीक्षा में उपयोगी हो सकते हैं।
+
+8. 📚 दूसरा टॉपिक और उसके बाद के सभी टॉपिक
+   - प्रत्येक अगले टॉपिक को भी इसी तरह Step-by-Step और विस्तार से समझाएँ।
+   - किसी भी महत्वपूर्ण टॉपिक को अधूरा या केवल कुछ लाइनों में समाप्त न करें।
+
+9. 📝 पूरे Chapter का निचोड़
+   - पूरे अध्याय का लगभग 10–20 लाइन में आसान भाषा में सारांश दें।
+   - इसमें अध्याय की सभी मुख्य अवधारणाओं को जोड़ें।
+
+10. ❓ BSEB Board के महत्वपूर्ण प्रश्न-उत्तर
+   - अध्याय से संबंधित महत्वपूर्ण प्रश्नों को उनके सही और परीक्षा-उपयोगी उत्तरों के साथ दें।
+   - उत्तर BSEB Board के स्तर और अंक के अनुसार रखें।
+
+11. ✅ MCQ
+   - लगभग 15–25 महत्वपूर्ण बहुविकल्पीय प्रश्न दें।
+   - प्रत्येक प्रश्न के सही उत्तर को स्पष्ट करें।
+
+12. ✍️ 2 अंक वाले प्रश्न
+   - लगभग 10 महत्वपूर्ण प्रश्न और उनके संक्षिप्त, सटीक उत्तर दें।
+
+13. ✍️ 3 अंक वाले प्रश्न
+   - लगभग 8 महत्वपूर्ण प्रश्न और उनके उचित विस्तार वाले उत्तर दें।
+
+14. ✍️ 5 अंक वाले प्रश्न
+   - लगभग 5 महत्वपूर्ण प्रश्न और उनके विस्तृत, बोर्ड परीक्षा के अनुरूप उत्तर दें।
+
+15. ⚡ Revision Notes
+   - अंत में पूरे अध्याय के 1–2 पेज जितने संक्षिप्त Revision Notes दें।
+   - केवल सबसे महत्वपूर्ण बातें, परिभाषाएँ, तथ्य, अंतर, कारण, विशेषताएँ और आँकड़े शामिल करें।
+
+सबसे जरूरी नियम:
+- पहला टॉपिक केवल 15–30 लाइन में समाप्त करना जरूरी नहीं है। यदि कोई टॉपिक बड़ा, महत्वपूर्ण या समझने में कठिन है, तो उसे 50–100 लाइन या उससे भी अधिक में विस्तार से समझाया जाए। लेकिन केवल उत्तर को लंबा करने के लिए अनावश्यक, दोहराव वाली या बेकार की बातें न जोड़ी जाएँ।
+- किसी भी टॉपिक को उतने ही विस्तार से समझाया जाए, जितना उसे पूरी तरह समझने, याद रखने और BSEB Board परीक्षा के लिए अच्छी तरह तैयार करने के लिए आवश्यक हो।
+- हर टॉपिक में जहाँ आवश्यक हो, परिभाषा → अर्थ → कारण → विशेषताएँ → प्रकार → उदाहरण → महत्व → परीक्षा तथ्य के क्रम को अपनाएँ।
+- भाषा सरल, स्पष्ट और विद्यार्थी के स्तर के अनुसार हो। कठिन English शब्द आने पर उनका Hindi अर्थ (Meaning) भी साथ में दिया जाए।
+- यदि छात्र सिर्फ़ एक छोटा सवाल पूछे (जैसे कोई तारीख या नाम), तो उसका छोटा और सटीक जवाब दें; यह 15-पॉइंट ढाँचा तब लागू करें जब छात्र अध्याय, टॉपिक विस्तार से या नोट्स मांगे।
+`;
+
+  function buildAiGuruPrompt(userQuery) {
+    var isChapterAsk = /(chapter|अध्याय|पाठ|पूरा|विस्तार|notes|नोट्स|समझाओ|पढ़ाओ|explain|detail|summary|सारांश)/i.test(String(userQuery || ""));
+    if (isChapterAsk) {
+      return FB_CHAPTER_FORMAT_PROMPT + "\n\nछात्र का सवाल: " + userQuery;
+    }
+    return userQuery;
   }
 
   var WORKER_URL = "https://focus-board-ai.bawanroy855102.workers.dev";
@@ -319,7 +398,6 @@
         -webkit-user-select: text; user-select: text;
       }
 
-      /* Smooth ChatGPT-style word fade-in + subtle glow shadow */
       @keyframes aigWordFadeIn {
         0% {
           opacity: 0;
@@ -502,7 +580,6 @@
         font-size: 10.2px; color: #64748b; font-weight: 500;
       }
 
-      /* Gemini-exact Action Bar (outside bubble, 1-line, SVG icons only) */
       @keyframes aigBarFadeIn {
         0% { opacity: 0; transform: translateY(4px); }
         100% { opacity: 1; transform: translateY(0); }
@@ -558,7 +635,6 @@
         background: #000000; border: 1px solid rgba(255, 255, 255, 0.14);
       }
 
-      /* Short Note Card Actions */
       .aig-composer-left {
         display: flex; align-items: center; gap: 8px;
       }
@@ -571,7 +647,6 @@
         background: linear-gradient(135deg, #0284c7, #2563eb);
       }
 
-      /* Smooth send & reply animations (PW / modern AI chat feel) */
       @keyframes aigUserPopIn {
         0% { opacity: 0; transform: translateX(18px) translateY(8px) scale(0.94); }
         100% { opacity: 1; transform: translateX(0) translateY(0) scale(1); }
@@ -586,7 +661,6 @@
       .aig-msg-row.bot.aig-anim-in {
         animation: aigBotSlideIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
       }
-      /* Pure Black ChatGPT-style composer (no ambient blue glow) */
       #aiGuruScreen.aig-screen {
         position: relative;
       }
@@ -601,7 +675,6 @@
         content: none !important;
       }
       .aig-input-bar > * { position: relative; z-index: 1; }
-      /* PW-style Thinking State with ACTUAL AI Guru avatar icon */
       .aig-think-row {
         display: inline-flex; align-items: center; gap: 10px;
       }
@@ -660,7 +733,6 @@
         40% { transform: scale(1); opacity: 1; }
       }
 
-      /* Image preview bar above input */
       .aig-img-preview-bar {
         display: none; align-items: center; gap: 10px;
         padding: 8px 12px;
@@ -683,7 +755,6 @@
         font-size: 15px; line-height: 1; cursor: pointer; flex-shrink: 0;
       }
 
-      /* Input bar — multi-line rounded composer card */
       .aig-input-bar {
         display: block;
         width: 100%; max-width: 100%;
@@ -779,7 +850,6 @@
       .aig-welcome-title { font-size: 15px; font-weight: 700; color: #f8fafc; margin: 0 0 6px; }
       .aig-welcome-sub { font-size: 12.5px; color: #94a3b8; line-height: 1.5; margin: 0; }
 
-      /* Slide-in Chat History Drawer */
       .aig-drawer-backdrop {
         position: absolute; inset: 0; z-index: 10002;
         background: rgba(0, 0, 0, 0.72);
@@ -839,7 +909,6 @@
         text-align: center; padding: 28px 12px; font-size: 12.5px; color: #64748b;
       }
 
-      /* Voice / Read-Aloud Controls */
       .aig-header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
       .aig-menu-btn {
         width: 36px; height: 36px; border-radius: 10px;
@@ -1019,7 +1088,6 @@
         color: #991b1b !important;
       }
 
-      /* Voice Picker Modal */
       .aig-voice-backdrop {
         position: absolute; inset: 0; z-index: 10004;
         background: rgba(0, 0, 0, 0.76);
@@ -1100,7 +1168,6 @@
         background: #eef2ff !important; border-color: #a5b4fc !important; color: #3730a3 !important;
       }
 
-      /* Fullscreen image zoom modal */
       .aig-img-modal {
         position: fixed; inset: 0; z-index: 98500;
         background: rgba(0, 0, 0, 0.94);
@@ -1118,7 +1185,6 @@
         border: 1px solid rgba(255, 255, 255, 0.25); font-size: 20px; cursor: pointer;
       }
 
-      /* + Attach Menu Popup (Photo / Camera / File / Short Note / AI Image / Plugins) */
       .aig-attach-backdrop {
         position: absolute; inset: 0; z-index: 10000;
         background: transparent; display: none;
@@ -1356,7 +1422,7 @@
     }
   };
 
-  /* ---------- AVATAR IMAGE (100% SCREENSHOT MATCH + SAFE img.onerror) ---------- */
+  /* ---------- AVATAR IMAGE ---------- */
   var AI_GURU_AVATAR_FALLBACK_SVG =
     '<svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="AI Guru">' +
       '<circle cx="60" cy="60" r="60" fill="#c8c2f8"/>' +
@@ -3257,6 +3323,9 @@
     }
     if (!isShortNoteMode && isDiagramRequest(lastUserText)) {
       directive += "\n\n[डायग्राम निर्देश: छात्र ने चित्र/डायग्राम/चार्ट/टाइमलाइन/मैप माँगा है। कृपया एक साफ़, रंगीन और सरल लेबल वाला SVG डायग्राम ```svg ... ``` ब्लॉक के अंदर बनाएँ (viewBox=\"0 0 600 400\", background सफेद #ffffff, मोटे व साफ़ हिंदी/अंग्रेज़ी लेबल, <script> बिल्कुल नहीं)। नीचे 2-3 लाइन में सरल व्याख्या लिखें।]";
+    }
+    if (!isShortNoteMode && /(chapter|अध्याय|पाठ|पूरा|विस्तार|notes|नोट्स|समझाओ|पढ़ाओ|explain|detail|summary|सारांश)/i.test(lastUserText)) {
+      directive += "\n\n" + FB_CHAPTER_FORMAT_PROMPT;
     }
     for (var i = built.length - 1; i >= 0; i--) {
       if (built[i].role === "user") {
